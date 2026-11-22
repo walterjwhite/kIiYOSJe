@@ -248,6 +248,13 @@ export class GoalDetailPanel extends SectionPanel {
     }
     this.tab = "charter";
     await this.load();
+    // A charter started from a steer carries that note in as its first answer,
+    // rather than losing it when the panel closes.
+    const seeded = this.prefill.trim();
+    if (seeded) {
+      this.prefill = "";
+      await this.answerCharter(seeded);
+    }
   }
 
   private async abandonCharter(): Promise<void> {

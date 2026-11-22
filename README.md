@@ -91,8 +91,12 @@ themselves carry no instructions.
   (rendered locally with Piper). Items are drafted replies and surfaced
   signals nobody has acknowledged. Each item says when it needs you and why
   (some can wait), and offers the actions that fit it. Drag to reorder;
-  **Details** opens the conversation, thought, and history. Approving a
-  drafted reply here is the only place a send is authorized.
+  **Details** opens the conversation, thought, and history; **Regenerate with a
+  note** steers one reply without making the note a rule. Approving a drafted
+  reply here is the only place a send is authorized. Clicking a goal opens its
+  panel: **Details**, **Signals**, and **Charter** — a bounded exchange of at
+  most three questions that drafts a Direction at `autonomy: observe` for you
+  to preview, accept or abandon.
 - **Signals** — every signal, inbound and outbound; defaults to today, with
   a range control to widen it. Reclassify a signal from here if it matched
   the wrong Direction.
@@ -293,7 +297,10 @@ If outbound traffic goes through an HTTP/HTTPS proxy (`http_proxy`/
 `GET|PUT /admin/display`, `GET|PUT /admin/autolink`, `GET|PUT /admin/audio`,
 `GET /summary` (the transcript), `POST /summary/audio` (render it with Piper),
 `GET /summary/audio` (the WAV). `POST /thoughts` accepts `"state": "goal"` to
-create a goal.
+create a goal. Goal charters: `GET|POST /thoughts/:id/charters`,
+`GET /thoughts/:id/charters/:charterId`, and `POST .../ask`, `.../turns`,
+`.../propose`, `.../accept`, `.../abandon`; steering one reply is
+`POST /actions/:id/steer`.
 
 `POST /signals` returns the full ingest result — `disposition`, `signalId`,
 `thoughtId`, `actionId`, and `reason` — so a caller can follow the ids without

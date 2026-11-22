@@ -6,12 +6,12 @@
 
 ```
 packages/core       schema, config, credentials, logger, typed HTTP helpers
-packages/pipeline   dedupe → normalize → match → classify → decide → record
+packages/pipeline   dedupe → normalize → match → classify → decide → record; charter elicitation
 packages/adapters   gmail, outlook (Graph), gmessages (Matrix), calendar
 packages/server     Hono app, routes, auth, startup
 packages/cli        `mind` client for the local API
 packages/demo-data  synthetic personas replayed through the real pipeline
-extension           VS Code client: Queue, Thoughts, Signals, Journal, webviews
+extension           VS Code client: Queue, Thoughts, Signals, Journal, goal charter panel, webviews
 directions          operator-authored YAML (source of truth), hot-reloaded
 learnings           operator-authored Markdown notes added to classify and draft prompts
 mockup              standalone HTML/JS design prototype, no build step
@@ -34,6 +34,9 @@ scripts             repo checks with no build step (check-licenses.mjs)
   pure and unit-tested, network access stays in `client.ts`/`adapter.ts`.
 - Migrations live in `packages/core/migrations`; never edit an applied migration,
   add a new one.
+- A goal charter produces a draft Direction at `autonomy: observe`. Accepting it
+  opens the document for the operator to save; no code path writes
+  `directions/` or enables a send from a charter.
 
 ## Extension rules
 

@@ -6,7 +6,9 @@ an insufficient answer naming what is missing — and the goal panel's **Charter
 tab drives it: question, answers by author, preview, accept, abandon, and
 confirmations before discarding. Charter answers reach classify and draft for
 messages already linked to the goal, and a queue reply can be steered with one
-note. Left: the live-model and eval checks (13, 14), and the remaining docs in 12.
+note. A host test drives the panel through the real server and a live local model
+checked the prompt behaviour (`scripts/smoke-charter.mjs`). Left: the labelled
+eval (14).
 
 - [x] 1. Migration `0015_goal_charters.sql`: `charters` (thought FK cascade,
       `scope`, nullable `signal_id`, status, question count, turns JSON, draft JSON),
@@ -62,12 +64,14 @@ note. Left: the live-model and eval checks (13, 14), and the remaining docs in 1
 - [x] 11. Retention: charter turns and the unaccepted draft age out under the same
       setting as signal bodies (`runRetention`). The row, status, authors and times
       stay; the text becomes `[redacted after Nd]` and the event records the count.
-- [ ] 12. Docs: `CHANGELOG.md` and `USAGE.md` cover the charter tab and steering.
-      Still open: README, `structure.md`, `privacy-data.md` retention note, and the
-      demo script's goal panel section.
-- [ ] 13. Live-model check that a charter changes what the Direction proposes without
-      granting a capability. Unit tests show the text reaches the prompt, not that a
-      model follows it.
+- [x] 12. Docs: `CHANGELOG.md`, `USAGE.md`, README (Queue and API), `structure.md`,
+      the `privacy-data.md` charter row and prompt cap, and the demo script's goal
+      panel beat.
+- [x] 13. Live-model check: `node scripts/smoke-charter.mjs` runs two synthetic
+      drafts against a throwaway Ollama config. Passed 2026-11-22 with qwen3:8b — the
+      chartered reply changed and quoted the requested reference, and `decide()` for
+      the same Direction at `observe` returned `shouldSend=false`. Not part of
+      `vitest`, because tests must not call a real provider.
 - [ ] 14. Eval: run the labelled set against a charter-derived Direction before the
       feature is recommended (`eval-harness`). Not runnable today; the harness is not
       built.
