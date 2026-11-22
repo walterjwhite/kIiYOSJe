@@ -23,12 +23,13 @@ import {
   CHARTER_MAX_QUESTIONS,
   CHARTER_MAX_TURNS,
   charters,
+  directions,
   events,
   newId,
   ProposeCharterRequestSchema,
   thoughts,
 } from "@mind/core";
-import type { DirectionProposal } from "@mind/pipeline";
+import { askCharter, type DirectionProposal } from "@mind/pipeline";
 import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 
@@ -124,6 +125,69 @@ function resolvePending(
     count += 1;
   }
   return count;
+}
+
+type DraftValue = DirectionProposal["proposedValue"];
+
+/**
+ * Writes a drafted Direction as a proposal and marks the charter proposed. Both
+ * `POST .../propose` (a caller supplying a draft) and `POST .../ask` (the model
+ * producing one) go through here, so the proposal shape cannot drift.
+ */
+function proposeDraft(
+  db: Db,
+  row: CharterRow,
+  draft: DraftValue,
+): { proposalEventId: string; superseded: number } {
+  const superseded = resolvePending(db, row.id, "superseded");
+  const proposalEventId = newId();
+  const proposal: DirectionProposal = {
+    kind: "new",
+    directionId: null,
+    field: "direction",
+    currentValue: null,
+    proposedValue: draft,
+    rationale: `Drafted from goal charter ${row.id}. Intent, not counted evidence.`,
+    // Zeros are deliberate: a charter has no decision history behind it, and
+    // the proposals view must not present intent as a measured pattern.
+    evidence: { total: 0, discarded: 0, sent: 0, overrideRate: 0 },
+    source: "charter",
+    charterId: row.id,
+  };
+
+  db.insert(events)
+    .values({
+      id: proposalEventId,
+      actor: "system",
+      kind: "direction.proposal",
+      payload: JSON.stringify(proposal),
+    })
+    .run();
+
+  db.update(charters)
+    .set({
+      draft: JSON.stringify(draft),
+      status: "proposed",
+      updatedAt: new Date().toISOString(),
+    })
+    .where(eq(charters.id, row.id))
+    .run();
+
+  db.insert(events)
+    .values({
+      id: newId(),
+      actor: "system",
+      kind: "charter.proposed",
+      payload: JSON.stringify({
+        charterId: row.id,
+        thoughtId: row.thoughtId,
+        proposalEventId,
+        superseded,
+      }),
+    })
+    .run();
+
+  return { proposalEventId, superseded };
 }
 
 export function chartersRouter(db: Db) {
@@ -285,55 +349,8 @@ export function chartersRouter(db: Db) {
         );
       }
 
-      const superseded = resolvePending(db, row.id, "superseded");
-      const proposalEventId = newId();
-      const proposal: DirectionProposal = {
-        kind: "new",
-        directionId: null,
-        field: "direction",
-        currentValue: null,
-        proposedValue: draft,
-        rationale: `Drafted from goal charter ${row.id}. Intent, not counted evidence.`,
-        // Zeros are deliberate: a charter has no decision history behind it, and
-        // the proposals view must not present intent as a measured pattern.
-        evidence: { total: 0, discarded: 0, sent: 0, overrideRate: 0 },
-        source: "charter",
-        charterId: row.id,
-      };
-
-      db.insert(events)
-        .values({
-          id: proposalEventId,
-          actor: "system",
-          kind: "direction.proposal",
-          payload: JSON.stringify(proposal),
-        })
-        .run();
-
-      db.update(charters)
-        .set({
-          draft: JSON.stringify(draft),
-          status: "proposed",
-          updatedAt: new Date().toISOString(),
-        })
-        .where(eq(charters.id, row.id))
-        .run();
-
-      db.insert(events)
-        .values({
-          id: newId(),
-          actor: "system",
-          kind: "charter.proposed",
-          payload: JSON.stringify({
-            charterId: row.id,
-            thoughtId: row.thoughtId,
-            proposalEventId,
-            superseded,
-          }),
-        })
-        .run();
-
-      return c.json({ ok: true, status: "proposed", proposalEventId, superseded });
+      const result = proposeDraft(db, row, draft);
+      return c.json({ ok: true, status: "proposed", ...result });
     },
   );
 
@@ -406,6 +423,144 @@ export function chartersRouter(db: Db) {
       .run();
 
     return c.json({ ok: true, status: "abandoned", superseded });
+  });
+
+  // POST /thoughts/:id/charters/:charterId/ask — the next step of the exchange.
+  // One question (until the cap), a drafted Direction, or a terminal answer that
+  // names what is missing. The route persists the turn and never trusts the
+  // model with the cap or with autonomy.
+  app.post("/:id/charters/:charterId/ask", async (c) => {
+    const { id, charterId } = c.req.param();
+    const row = charterInThought(id, charterId);
+    if (!row) return c.json({ error: "Not found" }, 404);
+    if (TERMINAL.has(row.status)) return c.json({ error: `charter is ${row.status}` }, 409);
+
+    const thought = thoughtById(row.thoughtId);
+    if (!thought) return c.json({ error: "Not found" }, 404);
+    const parent = thought.parentId ? thoughtById(thought.parentId) : undefined;
+    const direction = thought.directionId
+      ? db.select().from(directions).where(eq(directions.id, thought.directionId)).get()
+      : undefined;
+
+    // An optional body: `{ proposeNow: true }` means "stop asking, propose".
+    const body: unknown = await c.req.json().catch(() => ({}));
+    const proposeNow =
+      body !== null &&
+      typeof body === "object" &&
+      (body as { proposeNow?: unknown }).proposeNow === true;
+
+    const turns = parseTurns(row);
+    const now = new Date().toISOString();
+    let outcome: Awaited<ReturnType<typeof askCharter>>;
+    try {
+      outcome = await askCharter({
+        goalTitle: thought.title,
+        goalBody: thought.body,
+        parentTitle: parent?.title ?? null,
+        directionId: direction?.id ?? null,
+        directionName: direction?.name ?? null,
+        directionMatchPrompt: direction?.matchPrompt ?? null,
+        directionStandard: direction?.standard ?? null,
+        turns,
+        questionCount: row.questionCount,
+        proposeNow,
+      });
+    } catch {
+      // The charter is unchanged: no half-written turn, no lost draft. The event
+      // records the failure without any of the text the call carried.
+      db.insert(events)
+        .values({
+          id: newId(),
+          actor: "system",
+          kind: "charter.turn_failed",
+          payload: JSON.stringify({ charterId: row.id, thoughtId: row.thoughtId }),
+        })
+        .run();
+      return c.json(
+        { error: "the model could not be reached; the charter is unchanged and can be retried" },
+        502,
+      );
+    }
+    if (!outcome) return c.json({ error: "no AI provider is configured" }, 503);
+
+    if (outcome.action === "question") {
+      if (turns.length >= CHARTER_MAX_TURNS) {
+        return c.json({ error: "charter is full", max: CHARTER_MAX_TURNS }, 422);
+      }
+      // Asking again after a draft supersedes it: the draft no longer reflects
+      // what the operator is discussing.
+      const superseded = row.status === "proposed" ? resolvePending(db, row.id, "superseded") : 0;
+      const status = row.status === "proposed" ? "collecting" : row.status;
+      const questionCount = row.questionCount + 1;
+      db.update(charters)
+        .set({
+          turns: JSON.stringify([
+            ...turns,
+            { at: now, author: "model", kind: "question", text: outcome.question },
+          ]),
+          questionCount,
+          status,
+          updatedAt: now,
+        })
+        .where(eq(charters.id, row.id))
+        .run();
+      db.insert(events)
+        .values({
+          id: newId(),
+          actor: "system",
+          kind: "charter.turn",
+          payload: JSON.stringify({
+            charterId: row.id,
+            thoughtId: row.thoughtId,
+            author: "model",
+            kind: "question",
+            questionCount,
+          }),
+        })
+        .run();
+      return c.json({
+        action: "question",
+        question: outcome.question,
+        questionCount,
+        status,
+        superseded,
+      });
+    }
+
+    if (outcome.action === "proposal") {
+      const result = proposeDraft(db, row, outcome.draft);
+      return c.json({ action: "proposal", status: "proposed", draft: outcome.draft, ...result });
+    }
+
+    // Insufficient ends the exchange, not the charter: the operator can edit the
+    // goal or start a new charter. It is stored as a model note so the panel can
+    // show it; the event carries ids and counts, never the text.
+    const stored =
+      turns.length < CHARTER_MAX_TURNS
+        ? [
+            ...turns,
+            { at: now, author: "model" as const, kind: "note" as const, text: outcome.missing },
+          ]
+        : turns;
+    if (stored !== turns) {
+      db.update(charters)
+        .set({ turns: JSON.stringify(stored), updatedAt: now })
+        .where(eq(charters.id, row.id))
+        .run();
+    }
+    db.insert(events)
+      .values({
+        id: newId(),
+        actor: "system",
+        kind: "charter.insufficient",
+        payload: JSON.stringify({
+          charterId: row.id,
+          thoughtId: row.thoughtId,
+          questionCount: row.questionCount,
+        }),
+      })
+      .run();
+    return c.json({ action: "insufficient", missing: outcome.missing, status: row.status });
   });
 
   return app;

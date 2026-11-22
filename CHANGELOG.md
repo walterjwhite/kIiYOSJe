@@ -11,13 +11,17 @@ versions while the project is `0.x`).
 
 - Goal charters (API only). A goal Thought can start a bounded exchange — three
   questions at most — that ends in a drafted Direction stored on the charter and
-  never enabled: `POST /thoughts/:id/charters`, turns under
-  `/charters/:charterId/turns`, then `/propose`, `/accept`, `/abandon`. Proposals
-  are written at `autonomy: observe`, appear in `/proposals` labelled
+  never enabled: `POST /thoughts/:id/charters`, `/ask` for the next question or
+  draft, turns under `/charters/:charterId/turns`, then `/propose`, `/accept`,
+  `/abandon`. `/ask` has the model ask one question at a time, or stop early with
+  an "insufficient" answer naming what is missing; a fourth question is refused by
+  the route, not by prompt wording. Proposals are written at `autonomy: observe`
+  (set in code, never read from model output), appear in `/proposals` labelled
   `source: "charter"` with zeroed evidence, and are superseded as soon as the
-  charter is edited. `POST /directions/preview` also accepts `draft`, so a Direction
-  can be tested against stored signals before it exists as a file. The goal panel
-  and the model that asks the questions are not built yet.
+  charter is edited. Charter turns and an unaccepted draft age out under the same
+  retention setting as message bodies. `POST /directions/preview` also accepts
+  `draft`, so a Direction can be tested against stored signals before it exists as
+  a file. The goal panel is not built yet.
 
 - Model calls are protected by one shared policy (`cockatiel`): a time limit, retries
   with backoff for a temporary failure (timeout, 429, 5xx, dropped connection), a

@@ -1,11 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as schema from "@mind/core";
+import { charters, events, signals, thoughts } from "@mind/core";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import * as schema from "@mind/core";
-import { signals, events } from "@mind/core";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runRetention } from "./retention.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -39,6 +39,28 @@ function insertSignal(
       urgencyHint: null,
       disposition: "new",
       dedupeKey: `test:${id}`,
+    })
+    .run();
+}
+
+function insertCharter(
+  db: ReturnType<typeof openTestDb>,
+  id: string,
+  updatedAt: Date,
+  turns: unknown[],
+  draft: unknown = { name: "a draft the operator never accepted" },
+) {
+  const thoughtId = `t-${id}`;
+  db.insert(thoughts).values({ id: thoughtId, title: "Goal" }).run();
+  db.insert(charters)
+    .values({
+      id,
+      thoughtId,
+      status: "proposed",
+      turns: JSON.stringify(turns),
+      draft: draft === null ? null : JSON.stringify(draft),
+      createdAt: updatedAt.toISOString(),
+      updatedAt: updatedAt.toISOString(),
     })
     .run();
 }
@@ -108,5 +130,77 @@ describe("runRetention", () => {
     expect(payload.count).toBe(2);
     expect(evs[0]?.kind).toBe("signals.redacted");
     expect(evs[0]?.actor).toBe("system");
+  });
+});
+
+describe("charter retention", () => {
+  // The env hook in the block above belongs to that describe only, so set it here too.
+  beforeEach(() => {
+    process.env["MIND_RETENTION_DAYS"] = String(RETENTION_DAYS);
+  });
+
+  afterEach(() => {
+    delete process.env["MIND_RETENTION_DAYS"];
+  });
+
+  const marker = `[redacted after ${RETENTION_DAYS}d]`;
+  const old = () => new Date(Date.now() - (RETENTION_DAYS + 1) * 24 * 60 * 60 * 1000);
+
+  it("redacts stale turns and drops the draft, keeping the row and its authors", () => {
+    const db = openTestDb();
+    insertCharter(db, "c-old", old(), [
+      { at: "2020-01-01T00:00:00Z", author: "operator", kind: "answer", text: "secret intent" },
+      { at: "2020-01-01T00:01:00Z", author: "model", kind: "question", text: "who reads it?" },
+    ]);
+
+    runRetention(db);
+
+    const row = db.select().from(charters).all()[0];
+    const turns = JSON.parse(row?.turns ?? "[]") as {
+      author: string;
+      kind: string;
+      text: string;
+    }[];
+    expect(turns.map((t) => t.text)).toEqual([marker, marker]);
+    expect(turns.map((t) => t.author)).toEqual(["operator", "model"]);
+    expect(row?.draft).toBeNull();
+
+    const event = db
+      .select()
+      .from(events)
+      .all()
+      .find((e) => e.kind === "charters.redacted");
+    expect(event?.actor).toBe("system");
+    expect(JSON.parse(event?.payload ?? "{}")).toEqual({ count: 1 });
+  });
+
+  it("leaves a charter inside the window alone", () => {
+    const db = openTestDb();
+    const recent = new Date(Date.now() - (RETENTION_DAYS - 1) * 24 * 60 * 60 * 1000);
+    insertCharter(db, "c-new", recent, [
+      { at: recent.toISOString(), author: "operator", kind: "answer", text: "keep me" },
+    ]);
+
+    runRetention(db);
+
+    const row = db.select().from(charters).all()[0];
+    expect(row?.turns).toContain("keep me");
+    expect(row?.draft).not.toBeNull();
+    expect(db.select().from(events).all()).toHaveLength(0);
+  });
+
+  it("does not redact an already-redacted charter twice", () => {
+    const db = openTestDb();
+    insertCharter(
+      db,
+      "c-done",
+      old(),
+      [{ at: "2020-01-01T00:00:00Z", author: "operator", kind: "answer", text: marker }],
+      null,
+    );
+
+    runRetention(db);
+
+    expect(db.select().from(events).all()).toHaveLength(0);
   });
 });

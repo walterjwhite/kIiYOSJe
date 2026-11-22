@@ -9,8 +9,6 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
-import { generateObject, generateText, type LanguageModel } from "ai";
-import { z } from "zod";
 import {
   aiBaseUrl,
   aiProvider,
@@ -20,6 +18,8 @@ import {
   isCliProvider,
   loadApiKey,
 } from "@mind/core";
+import { generateObject, generateText, type LanguageModel } from "ai";
+import { z } from "zod";
 import { acpAgent, acpPrompt } from "./acp.js";
 import { withResilience } from "./resilience.js";
 
@@ -35,7 +35,7 @@ export interface ModelRequest {
   onTrace?: (trace: ModelTrace) => void;
 }
 
-export type ModelOperation = "classify" | "draft" | "transform" | "link";
+export type ModelOperation = "classify" | "draft" | "transform" | "link" | "charter";
 
 /**
  * What happened on one model call: enough to show that the call went to the
