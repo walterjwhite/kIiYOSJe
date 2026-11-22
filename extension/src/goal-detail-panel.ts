@@ -1,5 +1,15 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
+import {
+  CHARTER_QUESTION_CAP,
+  type Charter,
+  type CharterDraft,
+  charterStage,
+  draftDocument,
+  latestNote,
+  latestQuestion,
+  questionsRemaining,
+} from "./charter-view.js";
 import { ago, channelLabel } from "./format.js";
 import type { Goal } from "./goals.js";
 import { QueuePanel } from "./queue-panel.js";
@@ -17,7 +27,7 @@ interface LinkedSignal {
   receivedAt: string;
 }
 
-type Tab = "details" | "signals";
+type Tab = "details" | "signals" | "charter";
 
 const STYLE = `
   .tabs { display: flex; gap: 6px; margin: 0 0 12px; }
@@ -50,18 +60,29 @@ export class GoalDetailPanel extends SectionPanel {
   private goal: Goal | undefined;
   private goals: Goal[] = [];
   private signals: LinkedSignal[] = [];
+  /** The newest charter: one goal has one working exchange at a time. */
+  private charter: Charter | undefined;
   private tab: Tab = "details";
+  private charterBusy = false;
+  private charterMessage: string | undefined;
+  /** Text placed in the answer box when the panel is opened from a steer. */
+  private prefill = "";
   private error: string | undefined;
   private gone = false;
 
-  static show(goalId: string): void {
+  static show(goalId: string, opts?: { tab?: Tab; answer?: string }): void {
     const existing = GoalDetailPanel.open.get(goalId);
     if (existing) {
+      if (opts?.tab) existing.tab = opts.tab;
+      if (opts?.answer) existing.prefill = opts.answer;
       existing.reveal();
       void existing.load();
       return;
     }
-    GoalDetailPanel.open.set(goalId, new GoalDetailPanel(goalId));
+    const panel = new GoalDetailPanel(goalId);
+    if (opts?.tab) panel.tab = opts.tab;
+    if (opts?.answer) panel.prefill = opts.answer;
+    GoalDetailPanel.open.set(goalId, panel);
   }
 
   /** Called by the Queue after it changes goals. */
@@ -79,27 +100,44 @@ export class GoalDetailPanel extends SectionPanel {
   }
 
   protected onMessage(msg: unknown): void {
-    const m = msg as { command?: string; value?: string; id?: string; tab?: string };
+    const m = msg as {
+      command?: string;
+      value?: string;
+      text?: string;
+      id?: string;
+      tab?: string;
+    };
     if (m.command === "refresh") void this.load();
-    else if (m.command === "tab" && (m.tab === "details" || m.tab === "signals")) {
+    else if (
+      m.command === "tab" &&
+      (m.tab === "details" || m.tab === "signals" || m.tab === "charter")
+    ) {
       this.tab = m.tab;
     } else if (m.command === "renameGoal" && typeof m.value === "string") {
       void this.rename(m.value);
     } else if (m.command === "open" && m.id) {
       void vscode.commands.executeCommand("mind.signal.open", m.id);
-    }
+    } else if (m.command === "newCharter") void this.newCharter();
+    else if (m.command === "answerCharter") void this.answerCharter(m.text ?? "");
+    else if (m.command === "askCharter") void this.askCharter(false);
+    else if (m.command === "proposeCharter") void this.askCharter(true);
+    else if (m.command === "acceptCharter") void this.acceptCharter();
+    else if (m.command === "abandonCharter") void this.abandonCharter();
+    else if (m.command === "previewCharter") void this.previewCharter();
   }
 
   private async load(): Promise<void> {
     try {
-      const [goals, signals] = await Promise.all([
+      const [goals, signals, charters] = await Promise.all([
         apiFetch<Goal[]>("/thoughts?state=goal"),
         apiFetch<LinkedSignal[]>(`/signals?range=all&thoughtId=${encodeURIComponent(this.goalId)}`),
+        apiFetch<Charter[]>(`/thoughts/${encodeURIComponent(this.goalId)}/charters`),
       ]);
       this.goals = goals;
       this.goal = goals.find((g) => g.id === this.goalId);
       this.gone = this.goal === undefined;
       this.signals = signals;
+      this.charter = charters[0];
       this.error = undefined;
       if (this.goal) this.panel.title = `${this.goal.title.slice(0, 40)} — Goal`;
     } catch (err) {
@@ -123,6 +161,161 @@ export class GoalDetailPanel extends SectionPanel {
       vscode.window.showErrorMessage(`mind: could not rename the goal. ${String(err)}`);
     }
     QueuePanel.refreshIfOpen();
+    await this.load();
+  }
+
+  /** Posts to the newest charter, keeping any explanatory message for the pane. */
+  private async charterPost(
+    path: string,
+    body?: Record<string, unknown>,
+  ): Promise<Record<string, unknown> | undefined> {
+    const charter = this.charter;
+    if (!charter) return undefined;
+    this.charterBusy = true;
+    this.charterMessage = undefined;
+    this.render();
+    try {
+      return await apiFetch<Record<string, unknown>>(
+        `/thoughts/${encodeURIComponent(this.goalId)}/charters/${encodeURIComponent(charter.id)}${path}`,
+        { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) },
+      );
+    } catch (err) {
+      this.charterMessage = String(err);
+      return undefined;
+    } finally {
+      this.charterBusy = false;
+    }
+  }
+
+  private async askCharter(proposeNow: boolean): Promise<void> {
+    const result = await this.charterPost("/ask", proposeNow ? { proposeNow: true } : {});
+    const missing = result?.["missing"];
+    if (result?.["action"] === "insufficient" && typeof missing === "string") {
+      this.charterMessage = `Nothing more to ask: ${missing}`;
+    }
+    await this.load();
+  }
+
+  private async answerCharter(text: string): Promise<void> {
+    const answer = text.trim();
+    if (answer === "") return;
+    const saved = await this.charterPost("/turns", {
+      author: "operator",
+      kind: "answer",
+      text: answer,
+    });
+    if (!saved) {
+      await this.load();
+      return;
+    }
+    this.prefill = "";
+    await this.askCharter(false);
+  }
+
+  /** Starting over asks first when a draft is sitting unaccepted (task 8). */
+  private async newCharter(): Promise<void> {
+    const current = this.charter;
+    if (current && current.status === "proposed" && current.draft) {
+      const choice = await vscode.window.showWarningMessage(
+        "This goal has a charter draft you have not accepted.",
+        {
+          modal: true,
+          detail:
+            "A new charter starts from nothing. The existing draft stays on its charter unless you discard it.",
+        },
+        "Keep for later",
+        "Discard draft",
+      );
+      if (choice === undefined) return;
+      if (choice === "Discard draft") {
+        const abandoned = await this.charterPost("/abandon");
+        if (!abandoned) {
+          await this.load();
+          return;
+        }
+      }
+    }
+    this.charterBusy = true;
+    try {
+      await apiFetch(`/thoughts/${encodeURIComponent(this.goalId)}/charters`, {
+        method: "POST",
+        body: "{}",
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not start a charter. ${String(err)}`);
+    } finally {
+      this.charterBusy = false;
+    }
+    this.tab = "charter";
+    await this.load();
+    // A charter started from a steer carries that note in as its first answer,
+    // rather than losing it when the panel closes.
+    const seeded = this.prefill.trim();
+    if (seeded) {
+      this.prefill = "";
+      await this.answerCharter(seeded);
+    }
+  }
+
+  private async abandonCharter(): Promise<void> {
+    const choice = await vscode.window.showWarningMessage(
+      "Abandon this charter?",
+      {
+        modal: true,
+        detail: "The draft stays on the charter for reference, but it can no longer be accepted.",
+      },
+      "Abandon",
+    );
+    if (choice !== "Abandon") return;
+    await this.charterPost("/abandon");
+    await this.load();
+  }
+
+  private async acceptCharter(): Promise<void> {
+    const draft = this.charter?.draft;
+    if (!draft) return;
+    const directionId = await vscode.window.showInputBox({
+      prompt: "Direction id to record (optional). You create directions/<id>.yaml yourself.",
+      placeHolder: "work/vendors",
+      ignoreFocusOut: true,
+    });
+    if (directionId === undefined) return;
+    const trimmed = directionId.trim();
+    const result = await this.charterPost("/accept", trimmed ? { directionId: trimmed } : {});
+    if (!result) {
+      await this.load();
+      return;
+    }
+    const document = await vscode.workspace.openTextDocument({
+      content: draftDocument(draft),
+      language: "yaml",
+    });
+    await vscode.window.showTextDocument(document);
+    await this.load();
+  }
+
+  private async previewCharter(): Promise<void> {
+    const draft = this.charter?.draft;
+    if (!draft) return;
+    this.charterBusy = true;
+    this.render();
+    try {
+      const preview = await apiFetch<{
+        sampled: number;
+        wouldMatch: number;
+        guardsTriggered: number;
+      }>("/directions/preview", {
+        method: "POST",
+        body: JSON.stringify({ draft, limit: 50 }),
+      });
+      this.charterMessage = `Preview: would match ${preview.wouldMatch} of ${preview.sampled} recent signals${
+        preview.guardsTriggered > 0 ? `, ${preview.guardsTriggered} with a guard triggered` : ""
+      }. Nothing was written.`;
+    } catch (err) {
+      this.charterMessage = String(err);
+    } finally {
+      this.charterBusy = false;
+    }
     await this.load();
   }
 
@@ -176,11 +369,87 @@ export class GoalDetailPanel extends SectionPanel {
     const tabButton = (id: Tab, label: string) =>
       `<button class="tab${this.tab === id ? " active" : ""}" data-tab="${id}">${label}</button>`;
 
+    const pending = this.charter?.status === "proposed" && this.charter.draft ? " •" : "";
     const body = `
       <h2 style="margin-top: 0;">${editableField(goal.title, "renameGoal", {})}</h2>
-      <div class="tabs">${tabButton("details", "Details")}${tabButton("signals", `Signals (${this.signals.length})`)}</div>
+      <div class="tabs">${tabButton("details", "Details")}${tabButton("signals", `Signals (${this.signals.length})`)}${tabButton("charter", `Charter${pending}`)}</div>
       <div class="pane" data-pane="details"${this.tab === "details" ? "" : " hidden"}>${details}</div>
-      <div class="pane" data-pane="signals"${this.tab === "signals" ? "" : " hidden"}>${signals}</div>`;
+      <div class="pane" data-pane="signals"${this.tab === "signals" ? "" : " hidden"}>${signals}</div>
+      <div class="pane" data-pane="charter"${this.tab === "charter" ? "" : " hidden"}>${this.charterPane()}</div>`;
     this.panel.webview.html = this.shell(goal.title.slice(0, 80), body, STYLE, SCRIPT);
+  }
+
+  private charterPane(): string {
+    const charter = this.charter;
+    const busy = this.charterBusy ? " disabled" : "";
+    const notice = this.charterMessage
+      ? `<div class="notice">${esc(this.charterMessage)}</div>`
+      : "";
+    if (!charter) {
+      return `${notice}
+        <p class="empty">A charter asks at most ${CHARTER_QUESTION_CAP} questions about this goal, then drafts a Direction at <code>autonomy: observe</code> for you to review. The questions come from the model; nothing is sent.</p>
+        <button data-action="newCharter"${busy}>Start a charter</button>`;
+    }
+
+    const stage = charterStage(charter);
+    const question = latestQuestion(charter);
+    const note = stage === "draft" ? undefined : latestNote(charter);
+    const remaining = questionsRemaining(charter);
+
+    const header = `<p><span class="badge">${esc(charter.status)}</span>
+      <span class="meta">${charter.questionCount} of ${CHARTER_QUESTION_CAP} questions asked</span></p>
+      ${notice}
+      ${note ? `<div class="notice">${esc(note.text)}</div>` : ""}`;
+
+    const turns = charter.turns
+      .map(
+        (t) => `<div class="card">
+          <div class="toolbar" style="margin-bottom: 4px;">
+            <span class="badge">${t.author === "operator" ? "You" : "Model"}</span>
+            <span class="meta">${esc(t.kind)} · ${esc(ago(t.at))}</span>
+          </div>
+          <div style="white-space: pre-wrap;">${esc(t.text)}</div>
+        </div>`,
+      )
+      .join("");
+    const exchange = turns === "" ? "" : `<h2>Exchange</h2>${turns}`;
+    const draftPane = charter.draft && stage === "draft" ? this.draftPane(charter.draft) : "";
+
+    const controls =
+      stage === "accepted" || stage === "abandoned"
+        ? `<p class="empty">This charter is ${esc(charter.status)}. Start a new one to keep working on this goal.</p>
+           <button data-action="newCharter"${busy}>Start a new charter</button>`
+        : `<div class="toolbar" style="margin-top: 10px;">
+             <textarea id="charter-answer" rows="3" placeholder="${question ? "Your answer" : "What should the charter know?"}" style="flex: 1; min-width: 240px;">${esc(this.prefill)}</textarea>
+             <button data-action="answerCharter" data-value-from="#charter-answer"${busy}>Send &amp; ask</button>
+           </div>
+           <div class="toolbar">
+             <button data-action="askCharter"${busy}>${question ? "Ask again" : "Ask the first question"}</button>
+             <button data-action="proposeCharter"${busy}>Propose now</button>
+             <button data-action="abandonCharter"${busy}>Abandon</button>
+             <span class="meta">${remaining} question${remaining === 1 ? "" : "s"} left</span>
+           </div>`;
+
+    return `${header}${draftPane}${exchange}${controls}`;
+  }
+
+  private draftPane(draft: CharterDraft): string {
+    const busy = this.charterBusy ? " disabled" : "";
+    const row = (label: string, value: string) => `<tr><th>${label}</th><td>${value}</td></tr>`;
+    return `<h2>Draft Direction</h2>
+      <table>
+        ${row("Name", esc(draft.name))}
+        ${row("Scope", `${esc(draft.scope.kind)}: ${esc(draft.scope.value)}`)}
+        ${row("Posture", `<span class="badge">${esc(draft.posture)}</span>`)}
+        ${row("Autonomy", `<span class="badge">${esc(draft.autonomy)}</span>`)}
+        ${row("Standard", `<span style="white-space: pre-wrap;">${esc(draft.standard)}</span>`)}
+        ${draft.matchPrompt ? row("Matches when", esc(draft.matchPrompt)) : ""}
+        ${draft.responsePrompt ? row("Response guidance", esc(draft.responsePrompt)) : ""}
+      </table>
+      <div class="toolbar">
+        <button data-action="previewCharter"${busy}>Preview against recent signals</button>
+        <button data-action="acceptCharter"${busy}>Accept…</button>
+        <button data-action="abandonCharter"${busy}>Abandon</button>
+      </div>`;
   }
 }

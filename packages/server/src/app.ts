@@ -11,12 +11,13 @@ import { bodyLimit, errorResponse } from "./errors.js";
 import { actionsRouter } from "./routes/actions.js";
 import { adminRouter } from "./routes/admin.js";
 import { briefRouter } from "./routes/brief.js";
+import { chartersRouter } from "./routes/charters.js";
 import { devicesRouter } from "./routes/devices.js";
 import { directionsRouter } from "./routes/directions.js";
 import { eventsRouter } from "./routes/events.js";
 import { healthRouter } from "./routes/health.js";
-import { metricsRouter } from "./routes/metrics.js";
 import { learningsRouter } from "./routes/learnings.js";
+import { metricsRouter } from "./routes/metrics.js";
 import { proposalsRouter } from "./routes/proposals.js";
 import { queueRouter } from "./routes/queue.js";
 import { signalsRouter } from "./routes/signals-ingress.js";
@@ -36,6 +37,9 @@ export function buildApp(db: Db, adapters: AdapterRegistry) {
   app.route("/health", healthRouter(adapters, db));
   app.route("/brief", briefRouter(db));
   app.route("/thoughts", thoughtsRouter(db));
+  // Same base path as thoughts: /thoughts/:id/charters. A charter is a child
+  // of one Thought, so its routes live under it rather than at /charters.
+  app.route("/thoughts", chartersRouter(db));
   app.route("/directions", directionsRouter(db));
   app.route("/actions", actionsRouter(db, adapters));
   app.route("/signals", signalsRouter(db, adapters));

@@ -1,10 +1,10 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { ago, channelLabel, timingLabel } from "./format.js";
-import { runItemAction, type QueueItem } from "./queue-actions.js";
+import { type QueueItem, runItemAction, steerAction } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { renderEventDetail } from "./signal-detail-panel.js";
-import { SectionPanel, esc } from "./webview-base.js";
+import { esc, SectionPanel } from "./webview-base.js";
 
 interface Detail {
   item: QueueItem;
@@ -74,7 +74,7 @@ export class QueueDetailPanel extends SectionPanel {
     const existing = QueueDetailPanel.open.get(itemId);
     if (existing) {
       existing.reveal();
-      existing.load();
+      void existing.load();
       return;
     }
     QueueDetailPanel.open.set(itemId, new QueueDetailPanel(itemId));
@@ -82,7 +82,7 @@ export class QueueDetailPanel extends SectionPanel {
 
   private constructor(private readonly itemId: string) {
     super(`mind.queue.item.${itemId}`, "Queue item — mind");
-    this.load();
+    void this.load();
   }
 
   protected onDispose(): void {
@@ -91,8 +91,9 @@ export class QueueDetailPanel extends SectionPanel {
 
   protected onMessage(msg: unknown): void {
     const m = msg as { command?: string; act?: string; id?: string };
-    if (m.command === "refresh") this.load();
-    else if (m.command === "itemAction" && m.act) this.runAction(m.act);
+    if (m.command === "refresh") void this.load();
+    else if (m.command === "itemAction" && m.act) void this.runAction(m.act);
+    else if (m.command === "steer") void this.steer();
     else if (m.command === "open" && m.id) {
       vscode.commands.executeCommand("mind.signal.open", m.id);
     }
@@ -110,6 +111,16 @@ export class QueueDetailPanel extends SectionPanel {
       else this.error = String(err);
     }
     this.render();
+  }
+
+  /** One draft, one note: the reply is regenerated in place and stays proposed. */
+  private async steer(): Promise<void> {
+    const item = this.data?.item;
+    if (!item) return;
+    if (await steerAction(item)) {
+      QueuePanel.refreshIfOpen();
+      await this.load();
+    }
   }
 
   private async runAction(actionId: string): Promise<void> {
@@ -142,12 +153,18 @@ export class QueueDetailPanel extends SectionPanel {
     if (!d) return;
     const { item, signal } = d;
 
-    const buttons = item.actions
-      .filter((a) => a.kind !== "openLink" || a.linkAvailable !== false)
-      .map(
-        (a) => `<button data-action="itemAction" data-act="${esc(a.id)}">${esc(a.label)}</button>`,
-      )
-      .join("");
+    const steerButton =
+      item.actionId && item.type === "reply"
+        ? '<button data-action="steer">Regenerate with a note…</button>'
+        : "";
+    const buttons =
+      item.actions
+        .filter((a) => a.kind !== "openLink" || a.linkAvailable !== false)
+        .map(
+          (a) =>
+            `<button data-action="itemAction" data-act="${esc(a.id)}">${esc(a.label)}</button>`,
+        )
+        .join("") + steerButton;
 
     const a = item.assessment;
     const assessment = a

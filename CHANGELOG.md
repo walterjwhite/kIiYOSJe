@@ -17,6 +17,32 @@ versions while the project is `0.x`).
   and queued, and how many signals are held for the model.
 - Prompt versions are recorded on every `signal.processed` event (`promptVersions`),
   and the evaluation report prints them.
+
+- Goal charters (API only). A goal Thought can start a bounded exchange — three
+  questions at most — that ends in a drafted Direction stored on the charter and
+  never enabled: `POST /thoughts/:id/charters`, `/ask` for the next question or
+  draft, turns under `/charters/:charterId/turns`, then `/propose`, `/accept`,
+  `/abandon`. `/ask` has the model ask one question at a time, or stop early with
+  an "insufficient" answer naming what is missing; a fourth question is refused by
+  the route, not by prompt wording. Proposals are written at `autonomy: observe`
+  (set in code, never read from model output), appear in `/proposals` labelled
+  `source: "charter"` with zeroed evidence, and are superseded as soon as the
+  charter is edited. Charter turns and an unaccepted draft age out under the same
+  retention setting as message bodies. `POST /directions/preview` also accepts
+  `draft`, so a Direction can be tested against stored signals before it exists as
+  a file. The goal panel has a **Charter** tab: the current question, answers
+  labelled by author, the draft with a preview, and accept, abandon and start-over
+  (which asks before discarding an unaccepted draft). Charter answers also reach
+  the classifier and drafter for messages already linked to the goal.
+
+- Per-message steering: `POST /actions/:id/steer` regenerates one proposed reply
+  with an operator note. The note applies to that draft only and is not carried to
+  the next message, so a throwaway remark does not become standing policy; the
+  audit event keeps a fingerprint of the note, not its text. The Queue item's
+  detail panel offers **Regenerate with a note…**, and steering twice with the same
+  note offers to make it part of the goal charter. Steering never sends and never
+  changes the send gates.
+
 - Model calls are protected by one shared policy (`cockatiel`): a time limit, retries
   with backoff for a temporary failure (timeout, 429, 5xx, dropped connection), a
   pause after several failures in a row, and a cap on calls at once. Defaults: 120 s,
@@ -149,7 +175,6 @@ versions while the project is `0.x`).
   last ran, lists pending suggestions before answered ones, and labels the model's
   text as commentary.
 
-
 - The demo server could poll configured mail and calendar accounts into
   `demo.db`, mixing real messages with the synthetic personas. `npm run
   demo:serve` now sets `MIND_ADAPTERS=none`, and the server registers no live
@@ -173,7 +198,6 @@ versions while the project is `0.x`).
   Change the window in Settings (Learning loop) or `learning.json`
   (`GET`/`PUT /admin/learning`). `GET /proposals/schedule` returns the window
   and the last run. A manual run does not use up the night's run.
-
 
 - Device pairing. **Devices** in the extension is a real registry: choose a
   name and scopes, show a six-digit code, and the new client exchanges it for

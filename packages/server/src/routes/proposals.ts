@@ -10,18 +10,20 @@
  * SIGHUP reload would silently revert the accepted change.
  */
 
-import { Hono } from "hono";
-import { eq } from "drizzle-orm";
-import { directions, events, learningSettings, newId } from "@mind/core";
 import type { Db } from "@mind/core";
-import { isLearningRunning, lastLearningRun, runLearningCycle } from "@mind/pipeline";
+import { directions, events, learningSettings, newId } from "@mind/core";
 import type { DirectionProposal } from "@mind/pipeline";
+import { isLearningRunning, lastLearningRun, runLearningCycle } from "@mind/pipeline";
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
 
 interface StoredProposal {
   eventId: string;
   at: string;
   proposal: DirectionProposal;
-  status: "pending" | "accepted" | "rejected";
+  status: "pending" | "accepted" | "rejected" | "superseded";
+  /** "loop" proposals count decisions; "charter" proposals record operator intent. */
+  source: "loop" | "charter";
   yamlChange?: string | null;
 }
 
@@ -29,6 +31,9 @@ const APPLICABLE_FIELDS = new Set(["confidenceMin", "autonomy"]);
 
 /** The hand edit that makes an accepted proposal permanent. Null when nothing is applicable. */
 function yamlChangeFor(p: DirectionProposal): string | null {
+  // A charter draft becomes a file when the operator accepts it and picks an
+  // id; there is no one-line YAML edit to hand back from here.
+  if (p.field === "direction") return null;
   if (p.kind !== "new" && p.directionId && APPLICABLE_FIELDS.has(p.field)) {
     return `In directions/${p.directionId}.yaml set ${p.field}: ${JSON.stringify(p.proposedValue)}`;
   }
@@ -40,12 +45,12 @@ function yamlChangeFor(p: DirectionProposal): string | null {
 
 function loadProposals(db: Db): StoredProposal[] {
   const all = db.select().from(events).all();
-  const resolved = new Map<string, "accepted" | "rejected">();
+  const resolved = new Map<string, "accepted" | "rejected" | "superseded">();
   for (const e of all) {
     if (e.kind !== "direction.proposal.resolved") continue;
     const p = JSON.parse(e.payload) as {
       proposalEventId: string;
-      resolution: "accepted" | "rejected";
+      resolution: "accepted" | "rejected" | "superseded";
     };
     resolved.set(p.proposalEventId, p.resolution);
   }
@@ -59,6 +64,7 @@ function loadProposals(db: Db): StoredProposal[] {
         at: e.at,
         proposal,
         status,
+        source: proposal.source ?? "loop",
         yamlChange: status === "accepted" ? yamlChangeFor(proposal) : null,
       };
     });

@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { extractLink } from "./link-extract.js";
 import type { TimingBucket } from "./format.js";
+import { extractLink } from "./link-extract.js";
 
 /** Shapes returned by GET /queue (see packages/server/src/routes/queue.ts). */
 export interface ItemAction {
@@ -73,6 +73,55 @@ export async function openLinkAction(
   );
   if (choice !== "Open") return;
   await vscode.env.openExternal(vscode.Uri.parse(link, true));
+}
+
+/** One regeneration's result (POST /actions/:id/steer). */
+export interface SteerResult {
+  ok: boolean;
+  body: string;
+  repeatSteers: number;
+  goalId: string | null;
+}
+
+/**
+ * Regenerates one proposed reply with an operator note. The note guides this
+ * draft only — it is not carried to the next signal, so a throwaway remark does
+ * not become standing policy. A repeated identical note is offered as charter
+ * material instead, which is the point at which it clearly was not throwaway.
+ */
+export async function steerAction(item: QueueItem): Promise<boolean> {
+  if (!item.actionId) {
+    vscode.window.showErrorMessage("mind: this item has no draft to regenerate.");
+    return false;
+  }
+  const note = await vscode.window.showInputBox({
+    prompt: "How should this reply change?",
+    placeHolder: "Shorter, and ask for the invoice number",
+    ignoreFocusOut: true,
+  });
+  if (note === undefined || note.trim() === "") return false;
+  try {
+    const result = await apiFetch<SteerResult>(`/actions/${item.actionId}/steer`, {
+      method: "POST",
+      body: JSON.stringify({ note: note.trim() }),
+    });
+    if (result.repeatSteers > 1) {
+      const choice = await vscode.window.showWarningMessage(
+        "You have steered with this same note before. Make it part of a goal charter?",
+        "Open goal",
+        "Not now",
+      );
+      if (choice === "Open goal" && result.goalId) {
+        // Imported here to avoid a module cycle: the goal panel reads the Queue.
+        const { GoalDetailPanel } = await import("./goal-detail-panel.js");
+        GoalDetailPanel.show(result.goalId, { tab: "charter", answer: note.trim() });
+      }
+    }
+    return true;
+  } catch (err) {
+    vscode.window.showErrorMessage(String(err));
+    return true;
+  }
 }
 
 /**

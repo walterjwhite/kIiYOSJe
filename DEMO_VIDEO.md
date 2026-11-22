@@ -131,7 +131,7 @@ that explanation is not a good demo beat.
 | 0:00 | Title card over Queue | Hold still; fade in |
 | 0:10 | Diagram | Four boxes animate in as they are named |
 | 0:42 | VS Code, Activity Bar | Click the mind icon; hover each sidebar row |
-| 0:52 | Queue | Drag one item onto a goal; open Details; scroll history |
+| 0:52 | Queue | Drag one item onto a goal; open Details; scroll history; open the goal's Charter tab, show the draft and run Preview |
 | 1:08 | Queue item | Click Transcript; if available, play a few seconds of Audio |
 | 1:20 | Queue item | Approve a drafted reply; show it leave the queue |
 | 1:36 | Signals | Switch range from today to 7d; hover an account label |
@@ -174,8 +174,10 @@ Times are approximate; trim words rather than speeding up.
 > themselves when the model is confident enough. Transcript gives you the day
 > in text. Audio reads exactly that text aloud, rendered on this machine with
 > Piper — nothing is uploaded. Details opens the conversation, the thought,
-> and the history. Approve a draft, and that is the only place a send is
-> authorised.
+> and the history. A goal also has a Charter tab: at most three questions, one
+> at a time, and then a drafted Direction at observe that you can preview
+> against past signals before you accept it. Approve a draft, and that is the
+> only place a send is authorised.
 
 **1:36–1:54**
 > Signals lists every signal, inbound and outbound, today by default. If one

@@ -7,10 +7,9 @@
  * when no other direction matches, giving explicit directions full priority.
  */
 
-import { eq } from "drizzle-orm";
-import type { Db } from "@mind/core";
+import type { Db, NewSignal } from "@mind/core";
 import { directions } from "@mind/core";
-import type { NewSignal } from "@mind/core";
+import { eq } from "drizzle-orm";
 import { FALLBACK_DIRECTION_ID } from "./fallback-direction.js";
 import { containsPhrase } from "./text-match.js";
 
@@ -38,7 +37,7 @@ export function matchSignal(db: Db, signal: NewSignal): MatchResult | null {
     // The catch-all only matches if nothing else does.
     if (dir.id === FALLBACK_DIRECTION_ID) continue;
 
-    if (!matchesScope(dir, signal) && !matchesPrompt(dir, signal)) continue;
+    if (!matchesDirection(dir, signal)) continue;
     const specificity = SPECIFICITY[dir.scopeKind] ?? 0;
     if (best === null || specificity > best.specificity) {
       best = { direction: dir, specificity, isFallback: false };
@@ -56,7 +55,22 @@ export function matchSignal(db: Db, signal: NewSignal): MatchResult | null {
   return best;
 }
 
-function matchesScope(dir: DirectionRow, signal: NewSignal): boolean {
+/**
+ * The fields a scope match reads. A stored Direction and a charter's drafted
+ * config both satisfy it, so a draft is judged by the same rules as a file.
+ */
+export interface ScopeMatcher {
+  scopeKind: string;
+  scopeValue: string;
+  matchPrompt?: string | null;
+}
+
+/** Would this scope catch this signal? The rule the matcher uses, exported for draft previews. */
+export function matchesDirection(dir: ScopeMatcher, signal: NewSignal): boolean {
+  return matchesScope(dir, signal) || matchesPrompt(dir, signal);
+}
+
+function matchesScope(dir: ScopeMatcher, signal: NewSignal): boolean {
   const v = dir.scopeValue.toLowerCase();
   switch (dir.scopeKind) {
     case "person":
@@ -92,7 +106,7 @@ function matchesScope(dir: DirectionRow, signal: NewSignal): boolean {
  * any phrase found in the signal body is enough, literally or as the same
  * words in other forms (text-match.ts). Synonyms still have to be listed.
  */
-function matchesPrompt(dir: DirectionRow, signal: NewSignal): boolean {
+function matchesPrompt(dir: ScopeMatcher, signal: NewSignal): boolean {
   if (!dir.matchPrompt) return false;
   const body = signal.body.toLowerCase();
   const phrases = dir.matchPrompt

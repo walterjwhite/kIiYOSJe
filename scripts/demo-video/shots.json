@@ -31,7 +31,7 @@
       "id": "05-details",
       "duration": 12,
       "caption": "Transcript, Audio, Details",
-      "narration": "Transcript gives you the day in text. Audio reads exactly that text aloud, rendered on this machine with Piper. Details opens the conversation, the thought, and the history."
+      "narration": "Transcript gives you the day in text. Audio reads exactly that text aloud, rendered on this machine with Piper. Details opens the conversation, the thought, and the history. A goal's Charter tab asks at most three questions, then drafts a Direction at observe that you preview before accepting."
     },
     {
       "id": "06-approve",

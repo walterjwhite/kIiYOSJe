@@ -11,18 +11,18 @@
 
 import { unclassified } from "./classifier-stub.js";
 import { DATA_RULE, untrusted } from "./prompt-data.js";
-import { ModelDeferral, deferralReason, describeModelError } from "./resilience.js";
 import {
-  ClassifierOutputSchema,
   aiConfigured,
   aiProvider,
+  ClassifierOutputSchema,
   contextTokens,
   logger,
 } from "@mind/core";
 import type { z } from "zod";
 import { bodyBudget, fitToTokens, withShrinkingBody } from "./fit.js";
-import { generateStructured } from "./model.js";
 import type { ModelTrace } from "./model.js";
+import { generateStructured } from "./model.js";
+import { deferralReason, describeModelError, ModelDeferral } from "./resilience.js";
 
 export type ClassifierOutput = z.infer<typeof ClassifierOutputSchema>;
 
@@ -38,6 +38,11 @@ export interface ClassifyInput {
   learnings?: string;
   /** Names of the operator's enabled sensitive topics. The model tags a message with the exact names that apply. */
   sensitiveTopicNames?: readonly string[];
+  /**
+   * Goal charter answers for the thread this message belongs to
+   * (charter-context.ts), already delimited. Empty or absent adds nothing.
+   */
+  charter?: string;
   /** Receives a trace of the model call (timing, model, provider). */
   onTrace?: (trace: ModelTrace) => void;
 }
@@ -78,7 +83,7 @@ function buildPrompt(input: ClassifyInput): string {
 
   return `Current date/time (use this to resolve relative deadlines): ${input.receivedAt.toISOString()}
 
-${directionContext}${matchContext}${input.learnings ? `\n${input.learnings}` : ""}${topicContext(input.sensitiveTopicNames)}
+${directionContext}${matchContext}${input.learnings ? `\n${input.learnings}` : ""}${input.charter ? `\n${input.charter}` : ""}${topicContext(input.sensitiveTopicNames)}
 From: ${input.sender}
 
 ${untrusted(input.signalBody)}
