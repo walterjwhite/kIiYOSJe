@@ -25,7 +25,6 @@ import {
   actions,
   aiConfigured,
   autolinkSettings,
-  type directions,
   events,
   globalSendEnabled,
   isOpenCommitment,
@@ -33,9 +32,9 @@ import {
   newCommitment,
   newId,
   operatorAddresses,
-  sensitiveSettings,
   parseCommitment,
   sameCommitmentText,
+  sensitiveSettings,
   serializeCommitment,
   signals,
   supersedeCommitment,
@@ -44,28 +43,26 @@ import {
 } from "@mind/core";
 import { and, desc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { AdapterRegistry } from "./adapter-registry.js";
-import { learningsForPrompt } from "./learnings.js";
 import type { ClassifierOutput } from "./classify.js";
 import { classify, unclassified } from "./classify.js";
+import { groundDeadline, isPlausibleDate } from "./deadlines.js";
 import { decide } from "./decide.js";
 import { dedupeKey, isDuplicate } from "./dedupe.js";
+import { deferSignal, MAX_DEFER_ATTEMPTS } from "./deferral.js";
 import { draft } from "./draft.js";
 import { computeEscalateBy } from "./escalation.js";
+import { INJECTION_HOLD, scanForInjection } from "./injection.js";
+import { learningsForPrompt } from "./learnings.js";
 import type { LinkOutput } from "./link.js";
 import { chooseLink, LINK_PROMPT_VERSION, proposeLink } from "./link.js";
 import { rankGoals } from "./link-candidates.js";
 import { loadLinkContext } from "./link-context.js";
 import { matchSignal } from "./match.js";
 import type { ModelTrace } from "./model.js";
-import { groundDeadline, isPlausibleDate } from "./deadlines.js";
-import { MAX_DEFER_ATTEMPTS, deferSignal } from "./deferral.js";
-import { INJECTION_HOLD, scanForInjection } from "./injection.js";
-import { findSensitiveTopics } from "./sensitive.js";
 import { normalize } from "./normalize.js";
 import { ModelDeferral } from "./resilience.js";
+import { findSensitiveTopics } from "./sensitive.js";
 import { transform } from "./transform.js";
-
-type DirectionRow = typeof directions.$inferSelect;
 
 export interface IngestOverrides {
   /** Skip the real classifier call and use this result instead. For tests and demo data. */
@@ -790,7 +787,9 @@ export function markThreadAwaitingReply(
 }
 
 export function evaluateGuards(
-  dir: DirectionRow,
+  // Only the guards matter here, so a drafted config can be checked before it
+  // exists as a row (draft preview for goal charters).
+  dir: { guards: string | null },
   signal: NewSignal,
   db: Db,
 ): { triggered: boolean } {

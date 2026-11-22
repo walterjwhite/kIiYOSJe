@@ -217,6 +217,36 @@ export const UpdateThoughtRequestSchema = z.object({
   parentId: z.string().nullable().optional(),
 });
 
+// ── goal charters ───────────────────────────────────────────────────────────
+// A charter asks at most three questions, then proposes a Direction. The cap
+// is a constant the route enforces, not a sentence in a prompt: a model that
+// keeps asking is refused by the server. See .kiro/specs/goal-charters.
+
+/** Questions a charter may ask before it must propose something or stop. */
+export const CHARTER_MAX_QUESTIONS = 3;
+/** Hard ceiling on turns, so one charter cannot grow without bound. */
+export const CHARTER_MAX_TURNS = 40;
+
+export const CharterStatusSchema = z.enum(["collecting", "proposed", "accepted", "abandoned"]);
+export const CharterTurnAuthorSchema = z.enum(["operator", "model"]);
+export const CharterTurnKindSchema = z.enum(["question", "answer", "note"]);
+
+// POST /thoughts/:id/charters/:charterId/turns — one turn. `model` turns are
+// written by the server when it calls the model; accepting them here keeps the
+// cap testable without a live provider, and the same validation applies either way.
+export const AddCharterTurnRequestSchema = z.object({
+  text: z.string().trim().min(1).max(2000),
+  author: CharterTurnAuthorSchema.default("operator"),
+  kind: CharterTurnKindSchema.default("note"),
+});
+
+// POST /thoughts/:id/charters/:charterId/propose — the drafted Direction.
+// Validated with the same schema a file would be, because it is destined to
+// become one; `autonomy` is checked separately by the route.
+export const ProposeCharterRequestSchema = z.object({
+  draft: DirectionConfigSchema,
+});
+
 // POST /events/notes — an operator-written journal note. Distinct from the
 // system audit log the rest of /events exposes: a note is free text, dated,
 // never tied to a signal/direction/thought, and never generated — just
@@ -229,10 +259,21 @@ export const CreateJournalNoteRequestSchema = z.object({
 //
 // The id is in the body, not the path, because Direction ids contain slashes
 // (`work/boss`, `system/catch-all`) — a path segment cannot carry one.
-export const PreviewDirectionRequestSchema = z.object({
-  directionId: z.string().min(1),
-  limit: z.number().int().min(1).max(200).optional(),
-  since: z.string().datetime().optional(),
-  /** Run the real classifier over the would-match samples (slow, capped at 10). */
-  classify: z.boolean().optional(),
-});
+export const PreviewDirectionRequestSchema = z
+  .object({
+    /** An existing Direction, read from the database. */
+    directionId: z.string().min(1).optional(),
+    /**
+     * A Direction that does not exist yet — a goal charter's draft. Matched in
+     * memory against stored signals: no `directions` row and no file is written.
+     */
+    draft: DirectionConfigSchema.optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+    since: z.string().datetime().optional(),
+    /** Run the real classifier over the would-match samples (slow, capped at 10). */
+    classify: z.boolean().optional(),
+  })
+  .refine((v) => (v.directionId === undefined) !== (v.draft === undefined), {
+    message: "provide exactly one of directionId or draft",
+    path: ["directionId"],
+  });

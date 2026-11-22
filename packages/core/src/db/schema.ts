@@ -117,6 +117,36 @@ export const thoughts = sqliteTable("thoughts", {
 
 // ── actions ──────────────────────────────────────────────────────────────────
 
+// ── charters (goal scope, migration 0015) ───────────────────────────────────
+// A charter is a child of one Thought, never stored in `thoughts.body`: body is
+// the operator's own notes and is rendered verbatim, so mixing model turns into
+// it would destroy provenance. Cascade delete keeps the lifecycle simple — no
+// charter outlives its goal.
+
+export const charters = sqliteTable(
+  "charters",
+  {
+    id: text("id").primaryKey(),
+    thoughtId: text("thought_id")
+      .notNull()
+      .references(() => thoughts.id, { onDelete: "cascade" }),
+    // Reserved: v1 only writes "goal". A per-message charter is a later
+    // behaviour change, not a second migration.
+    scope: text("scope").notNull().default("goal"),
+    signalId: text("signal_id").references(() => signals.id),
+    status: text("status").notNull().default("collecting"), // CharterStatus
+    questionCount: integer("question_count").notNull().default(0),
+    turns: text("turns").notNull().default("[]"), // JSON CharterTurn[]
+    // The drafted Direction as JSON. Stored on the row, not in panel state, so
+    // closing the editor loses nothing (requirement 4).
+    draft: text("draft"),
+    acceptedDirectionId: text("accepted_direction_id"),
+    createdAt: text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+  },
+  (t) => [index("charters_thought_id_idx").on(t.thoughtId)],
+);
+
 export const actions = sqliteTable(
   "actions",
   {

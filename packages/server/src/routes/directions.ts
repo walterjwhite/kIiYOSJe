@@ -1,30 +1,31 @@
-import { Hono } from "hono";
-import { desc, eq, gte, sql } from "drizzle-orm";
+import { existsSync } from "node:fs";
 import { zValidator } from "@hono/zod-validator";
+import type { Db, NewSignal } from "@mind/core";
 import {
+  actions,
+  DirectionConfigSchema,
   directions,
   events,
+  logger,
+  newId,
+  PreviewDirectionRequestSchema,
   signals,
   thoughts,
-  actions,
-  newId,
-  logger,
-  DirectionConfigSchema,
   UpdateDirectionRequestSchema,
-  PreviewDirectionRequestSchema,
 } from "@mind/core";
-import type { Db, NewSignal } from "@mind/core";
 import {
   classify,
   createDirectionFile,
   evaluateGuards,
   isValidDirectionId,
   loadDirections,
+  matchesDirection,
   matchSignal,
   patchDirectionFile,
   retireDirectionFile,
 } from "@mind/pipeline";
-import { existsSync } from "node:fs";
+import { desc, eq, gte, sql } from "drizzle-orm";
+import { Hono } from "hono";
 import { z } from "zod";
 import { directionsRoot } from "../directions-dir.js";
 
@@ -239,10 +240,6 @@ export function directionsRouter(db: Db) {
    */
   app.post("/preview", zValidator("json", PreviewDirectionRequestSchema), async (c) => {
     const body = c.req.valid("json");
-    const id = body.directionId;
-
-    const dir = db.select().from(directions).where(eq(directions.id, id)).get();
-    if (!dir) return c.json({ error: "Not found" }, 404);
 
     const limit = body.limit ?? 50;
     const since = body.since ?? new Date(Date.now() - 30 * 86_400_000).toISOString();
@@ -254,6 +251,115 @@ export function directionsRouter(db: Db) {
       .orderBy(desc(signals.receivedAt))
       .limit(limit)
       .all();
+
+    // A draft config is judged before it exists: no `directions` row, no YAML
+    // file, and no write outside the audit event. This is what a charter asks
+    // before handover — "would this have caught anything?".
+    if (body.draft) {
+      const draft = body.draft;
+      const guardSource = { guards: draft.guards ? JSON.stringify(draft.guards) : null };
+      // The draft's scope is nested; the matcher reads the stored Direction's
+      // flat columns, so translate rather than duplicate the matching rules.
+      const matcher = {
+        scopeKind: draft.scope.kind,
+        scopeValue: draft.scope.value,
+        matchPrompt: draft.matchPrompt ?? null,
+      };
+
+      const evaluated = rows.map((row) => {
+        const candidate = toNewSignal(row);
+        return {
+          row,
+          candidate,
+          matchedDirectionId: null,
+          matchedByFallback: false,
+          wouldMatch: matchesDirection(matcher, candidate),
+          guardTriggered: evaluateGuards(guardSource, candidate, db).triggered,
+        };
+      });
+
+      const wouldMatch = evaluated.filter((e) => e.wouldMatch);
+
+      const classification: Array<{
+        signalId: string;
+        confidence: number;
+        signalKind: string;
+        answerable: boolean;
+        answerBlocker: string | null;
+        wouldEscalate: boolean;
+        wouldDispute: boolean;
+      }> = [];
+      if (body.classify) {
+        for (const sample of wouldMatch.slice(0, 10)) {
+          const output = await classify({
+            signalBody: sample.row.body,
+            sender: sample.row.sender,
+            standard: draft.standard,
+            receivedAt: new Date(sample.row.receivedAt),
+            matchPrompt: draft.matchPrompt ?? null,
+          });
+          classification.push({
+            signalId: sample.row.id,
+            confidence: output.confidence,
+            signalKind: output.signalKind,
+            answerable: output.answerable,
+            answerBlocker: output.answerBlocker,
+            wouldEscalate: output.confidence < draft.confidenceMin,
+            wouldDispute:
+              (output.signalKind === "question" || output.signalKind === "task") &&
+              !output.answerable &&
+              output.answerBlocker !== null,
+          });
+        }
+      }
+
+      db.insert(events)
+        .values({
+          id: newId(),
+          actor: "user",
+          kind: "direction.previewed",
+          payload: JSON.stringify({
+            source: "charter",
+            directionId: null,
+            name: draft.name,
+            sampled: evaluated.length,
+            wouldMatch: wouldMatch.length,
+            guardsTriggered: wouldMatch.filter((e) => e.guardTriggered).length,
+            classified: classification.length,
+          }),
+        })
+        .run();
+
+      return c.json({
+        directionId: null,
+        source: "charter",
+        name: draft.name,
+        sampleWindow: { since, limit },
+        sampled: evaluated.length,
+        wouldMatch: wouldMatch.length,
+        matchedByFallback: 0,
+        guardsTriggered: wouldMatch.filter((e) => e.guardTriggered).length,
+        classification,
+        samples: evaluated.map((e) => ({
+          signalId: e.row.id,
+          receivedAt: e.row.receivedAt,
+          adapter: e.row.adapter,
+          sender: e.row.sender,
+          kind: e.row.kind,
+          disposition: e.row.disposition,
+          matchedDirectionId: null,
+          matchedByFallback: false,
+          wouldMatch: e.wouldMatch,
+          guardTriggered: e.guardTriggered,
+        })),
+      });
+    }
+
+    const id = body.directionId;
+    if (!id) return c.json({ error: "provide exactly one of directionId or draft" }, 400);
+
+    const dir = db.select().from(directions).where(eq(directions.id, id)).get();
+    if (!dir) return c.json({ error: "Not found" }, 404);
 
     const evaluated = rows.map((row) => {
       const candidate = toNewSignal(row);

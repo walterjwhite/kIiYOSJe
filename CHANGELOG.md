@@ -9,6 +9,16 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Goal charters (API only). A goal Thought can start a bounded exchange — three
+  questions at most — that ends in a drafted Direction stored on the charter and
+  never enabled: `POST /thoughts/:id/charters`, turns under
+  `/charters/:charterId/turns`, then `/propose`, `/accept`, `/abandon`. Proposals
+  are written at `autonomy: observe`, appear in `/proposals` labelled
+  `source: "charter"` with zeroed evidence, and are superseded as soon as the
+  charter is edited. `POST /directions/preview` also accepts `draft`, so a Direction
+  can be tested against stored signals before it exists as a file. The goal panel
+  and the model that asks the questions are not built yet.
+
 - Model calls are protected by one shared policy (`cockatiel`): a time limit, retries
   with backoff for a temporary failure (timeout, 429, 5xx, dropped connection), a
   pause after several failures in a row, and a cap on calls at once. Defaults: 120 s,

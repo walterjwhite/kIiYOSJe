@@ -33,6 +33,14 @@ export interface DirectionProposal {
     sent: number;
     overrideRate: number;
   };
+  /**
+   * Where the proposal came from. The nightly loop counts decisions; a goal
+   * charter records operator intent. The proposals view labels them differently
+   * so an intent-derived proposal is never shown as counted evidence.
+   */
+  source?: "loop" | "charter";
+  /** Charter that produced this proposal. Suppression keys on it, not on the Direction. */
+  charterId?: string;
 }
 
 const WINDOW_DAYS = 7;
@@ -113,6 +121,7 @@ export function runLearningLoop(db: Db, options: LearningLoopOptions = {}): Dire
       if (proposed !== current) {
         proposals.push({
           kind: "narrow",
+          source: "loop",
           directionId: dir.id,
           field: "confidenceMin",
           currentValue: current,
@@ -126,6 +135,7 @@ export function runLearningLoop(db: Db, options: LearningLoopOptions = {}): Dire
       if (dir.autonomy === "observe") {
         proposals.push({
           kind: "widen",
+          source: "loop",
           directionId: dir.id,
           field: "autonomy",
           currentValue: "observe",
@@ -136,6 +146,7 @@ export function runLearningLoop(db: Db, options: LearningLoopOptions = {}): Dire
       } else if (dir.autonomy === "draft") {
         proposals.push({
           kind: "widen",
+          source: "loop",
           directionId: dir.id,
           field: "autonomy",
           currentValue: "draft",
@@ -241,6 +252,7 @@ function proposeFromUnmatched(db: Db, since: string): DirectionProposal[] {
 
   return rows.map((row) => ({
     kind: "new" as const,
+    source: "loop",
     directionId: null,
     field: "scope.value",
     currentValue: null,
