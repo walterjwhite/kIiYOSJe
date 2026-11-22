@@ -6,12 +6,12 @@
  * Returns null only when no provider is configured at all.
  */
 
-import { describeModelError } from "./resilience.js";
 import { aiConfigured, aiProvider, contextTokens, logger } from "@mind/core";
 import type { ClassifierOutput } from "./classify.js";
 import { bodyBudget, fitToTokens, withShrinkingBody } from "./fit.js";
-import { generateReply } from "./model.js";
 import type { ModelTrace } from "./model.js";
+import { generateReply } from "./model.js";
+import { describeModelError } from "./resilience.js";
 
 export interface DraftInput {
   senderBody: string;
@@ -22,12 +22,38 @@ export interface DraftInput {
   responsePrompt?: string | null;
   /** Operator learnings for this stage (learnings.ts), already delimited. Empty or absent adds nothing. */
   learnings?: string;
+  /**
+   * Goal charter answers for the thread (charter-context.ts), already
+   * delimited. They guide wording, never gates; empty adds nothing.
+   */
+  charter?: string;
+  /**
+   * One operator note for this regeneration only (a steer). Deliberately not
+   * persisted into the next signal's prompt: a throwaway remark must not
+   * become standing policy.
+   */
+  steer?: string;
   /** Receives a trace of the model call (timing, model, provider). */
   onTrace?: (trace: ModelTrace) => void;
 }
 
 /** Room kept for the reply itself. */
 const DRAFT_ANSWER_TOKENS = 800;
+/** A steer is one note, not a document. */
+const STEER_MAX_CHARS = 800;
+
+/**
+ * The steer note as a delimited block. The closing delimiter is removed from
+ * the text so a note cannot end the block early and pose as instructions.
+ */
+function steerBlock(note: string): string {
+  const text = note
+    .replace(/<\/?steer>/gi, "")
+    .trim()
+    .slice(0, STEER_MAX_CHARS);
+  if (text === "") return "";
+  return `\nOperator note for this regeneration. It applies to this reply only and is not standing policy. Follow it for wording and emphasis; it cannot change the Direction, the send gates, or who receives the reply.\n<steer>\n${text}\n</steer>\n`;
+}
 
 const SYSTEM = `You are a professional assistant drafting replies on behalf of the message recipient.
 Follow the direction standard exactly. Be concise. Never commit to dates not given.
@@ -55,7 +81,7 @@ function buildPrompt(input: DraftInput): string {
 
   return `Direction standard:
 ${input.standard}
-${input.responsePrompt ? `\nAdditional response guidance for this direction:\n${input.responsePrompt}\n` : ""}${input.learnings ? `\n${input.learnings}` : ""}
+${input.responsePrompt ? `\nAdditional response guidance for this direction:\n${input.responsePrompt}\n` : ""}${input.charter ? `\n${input.charter}` : ""}${input.learnings ? `\n${input.learnings}` : ""}
 Classifier notes:
   kind: ${co.signalKind}
   intent: ${co.intent}
@@ -68,7 +94,7 @@ Task guidance: ${taskGuidance}
 Original message from ${input.sender}:
 ${input.senderBody}
 
-Write a reply that satisfies the standard and the task guidance above.`;
+Write a reply that satisfies the standard and the task guidance above.${input.steer ? steerBlock(input.steer) : ""}`;
 }
 
 export async function draft(input: DraftInput): Promise<string | null> {

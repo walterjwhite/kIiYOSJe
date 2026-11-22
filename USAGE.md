@@ -11,12 +11,20 @@ Two columns.
 
 - **Goals (left).** A Goal is a Thought you have decided to focus on. Type a
   name in the box and press Enter or **Add**. Double-click a goal's name to
-  rename it; click it to open its details (an editable name, and a **Signals**
-  tab with every signal linked to it). A goal shows a flag when its deadline has
+  rename it; click it to open its details (an editable name, and **Details**,
+  **Signals** and **Charter** tabs). A goal shows a flag when its deadline has
   passed or its review is due. Drag a goal onto another goal to make it a
   sub-goal, or onto the **Goals** heading to make it top-level; sub-goals are
   indented below their parent. **Show linked** shows or hides the records linked
   to every goal at once; they are hidden by default.
+- **Chartering a goal.** The goal panel's **Charter** tab asks at most three
+  questions, one at a time, then drafts a Direction at `autonomy: observe` for
+  you to preview, accept or abandon. The draft stays on the goal until you
+  decide, and starting a new charter asks before discarding it. Nothing is sent
+  from this tab.
+- **Steering a reply.** Open a Queue item's detail and use **Regenerate with a
+  note…**. The note shapes that one reply and is not carried to the next message;
+  steering twice with the same note offers to make it part of a goal charter.
 - **Not linked to a goal (right).** Everything awaiting action that is not
   linked to a goal. The tabs (Today, Upcoming, Backlog, All) are your plan for
   the day. The **Filter signals** box narrows the current tab to items that

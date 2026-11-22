@@ -1,16 +1,65 @@
-import { Hono } from "hono";
-import { eq, sql } from "drizzle-orm";
-import { z } from "zod";
+import { createHash } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
-import { actions, directions, events, signals, newId, isPaused, logger } from "@mind/core";
-import type { Db } from "@mind/core";
-import { markThreadAwaitingReply } from "@mind/pipeline";
-import type { AdapterRegistry } from "@mind/pipeline";
-import type { OutboundDraft } from "@mind/core";
+import type { Db, OutboundDraft } from "@mind/core";
+import {
+  actions,
+  directions,
+  events,
+  isPaused,
+  logger,
+  newId,
+  signals,
+  thoughts,
+} from "@mind/core";
+import type { AdapterRegistry, ClassifierOutput } from "@mind/pipeline";
+import {
+  charterTextForGoal,
+  draft,
+  learningsForPrompt,
+  markThreadAwaitingReply,
+} from "@mind/pipeline";
+import { eq, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
 
 const PatchActionSchema = z.object({
   body: z.string().min(1),
 });
+
+const SteerActionRequestSchema = z.object({
+  note: z.string().trim().min(1).max(800),
+});
+
+/**
+ * The classifier's answer is not stored on the action, and a regeneration does
+ * not need all of it: `draft()` uses intent, kind, urgency and answerability as
+ * guidance, and the reply was already drafted once. The kind and urgency are
+ * the stored values; the rest is labelled honestly rather than invented in
+ * detail. Nothing here can change a disposition, a gate or a recipient.
+ */
+function classifierForSignal(row: typeof signals.$inferSelect): ClassifierOutput {
+  const hint = row.urgencyHint;
+  return {
+    confidence: 0.5,
+    intent: "regenerated from an operator note",
+    signalKind: (row.signalKind ?? "other") as ClassifierOutput["signalKind"],
+    urgency: hint === null ? "low" : hint >= 0.7 ? "high" : hint >= 0.4 ? "medium" : "low",
+    commitment: null,
+    commitmentDueDate: null,
+    escalateBy: row.escalateBy,
+    sensitiveTopics: [],
+    answerable: true,
+    answerBlocker: null,
+  };
+}
+
+/** A stable fingerprint of a note, so the audit log never stores its text. */
+function noteHash(note: string): string {
+  return createHash("sha256")
+    .update(note.replace(/\s+/g, " ").trim().toLowerCase())
+    .digest("hex")
+    .slice(0, 16);
+}
 
 export function actionsRouter(db: Db, adapters: AdapterRegistry) {
   const app = new Hono();
@@ -18,12 +67,9 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
   // GET /actions?status=
   app.get("/", (c) => {
     const status = c.req.query("status");
-    let rows;
-    if (status) {
-      rows = db.select().from(actions).where(eq(actions.status, status)).all();
-    } else {
-      rows = db.select().from(actions).all();
-    }
+    const rows = status
+      ? db.select().from(actions).where(eq(actions.status, status)).all()
+      : db.select().from(actions).all();
     return c.json(rows);
   });
 
@@ -54,9 +100,10 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
     }
 
     const now = new Date().toISOString();
-    let result;
+    const sender = adapter.send;
+    let result: Awaited<ReturnType<typeof sender>>;
     try {
-      result = await adapter.send(draft);
+      result = await sender(draft);
     } catch (err) {
       db.update(actions).set({ status: "failed" }).where(eq(actions.id, id)).run();
       db.insert(events)
@@ -184,6 +231,107 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
     }
 
     return c.json({ ok: true });
+  });
+
+  // POST /actions/:id/steer — regenerate this one proposed reply with an
+  // operator note. The note goes into the drafter's prompt once and is never
+  // carried to the next signal's prompt: a throwaway remark must not become
+  // standing policy. The action stays proposed and is never sent here, so the
+  // send gates and the pause flag are untouched.
+  app.post("/:id/steer", zValidator("json", SteerActionRequestSchema), async (c) => {
+    const { id } = c.req.param();
+    const { note } = c.req.valid("json");
+
+    const action = db.select().from(actions).where(eq(actions.id, id)).get();
+    if (!action) return c.json({ error: "Not found" }, 404);
+    if (action.status !== "proposed")
+      return c.json({ error: "Action is not in proposed state" }, 409);
+    if (!action.signalId) return c.json({ error: "Action has no signal to regenerate" }, 409);
+    if (action.kind !== "reply") return c.json({ error: "Only a reply draft can be steered" }, 422);
+
+    let outbound: OutboundDraft;
+    try {
+      outbound = JSON.parse(action.payload) as OutboundDraft;
+    } catch {
+      return c.json({ error: "Malformed action payload" }, 500);
+    }
+
+    const signal = db.select().from(signals).where(eq(signals.id, action.signalId)).get();
+    if (!signal) return c.json({ error: "Not found" }, 404);
+
+    const thought = action.thoughtId
+      ? db.select().from(thoughts).where(eq(thoughts.id, action.thoughtId)).get()
+      : undefined;
+    const directionId = signal.directionId ?? thought?.directionId ?? null;
+    const direction = directionId
+      ? db.select().from(directions).where(eq(directions.id, directionId)).get()
+      : undefined;
+    if (!direction) {
+      return c.json({ error: "No Direction is linked to this message" }, 422);
+    }
+
+    const body = await draft({
+      senderBody: signal.body,
+      sender: signal.sender,
+      standard: direction.standard,
+      classifierOutput: classifierForSignal(signal),
+      responsePrompt: direction.responsePrompt,
+      charter: charterTextForGoal(db, thought?.state === "goal" ? thought.id : null),
+      learnings: learningsForPrompt("draft", direction.id).text,
+      steer: note,
+    });
+    if (body === null || body.trim() === "") {
+      return c.json(
+        { error: "the model could not be reached; the draft is unchanged and can be retried" },
+        502,
+      );
+    }
+
+    outbound.body = body;
+    db.update(actions)
+      .set({ payload: JSON.stringify(outbound) })
+      .where(eq(actions.id, id))
+      .run();
+
+    // "Same note again" is the signal that a remark was not throwaway. The
+    // count is per goal when there is one, so the extension can offer to make
+    // the note part of a charter (task 9) — the note itself is only a hash.
+    const hash = noteHash(note);
+    const subjectKey = action.thoughtId ?? action.signalId ?? id;
+    let prior = 0;
+    for (const e of db.select().from(events).all()) {
+      if (e.kind !== "action.steer") continue;
+      try {
+        const p = JSON.parse(e.payload) as { subjectKey?: unknown; noteHash?: unknown };
+        if (p.subjectKey === subjectKey && p.noteHash === hash) prior += 1;
+      } catch {
+        /* an unreadable steer event counts for nothing */
+      }
+    }
+    const repeatSteers = prior + 1;
+
+    db.insert(events)
+      .values({
+        id: newId(),
+        actor: "user",
+        kind: "action.steer",
+        payload: JSON.stringify({
+          actionId: id,
+          signalId: action.signalId,
+          thoughtId: action.thoughtId,
+          subjectKey,
+          noteHash: hash,
+          repeatSteers,
+        }),
+      })
+      .run();
+
+    return c.json({
+      ok: true,
+      body,
+      repeatSteers,
+      goalId: thought?.state === "goal" ? thought.id : null,
+    });
   });
 
   // PATCH /actions/:id — edit draft body before sending

@@ -43,6 +43,7 @@ import {
 } from "@mind/core";
 import { and, desc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { AdapterRegistry } from "./adapter-registry.js";
+import { charterTextForThread } from "./charter-context.js";
 import type { ClassifierOutput } from "./classify.js";
 import { classify, unclassified } from "./classify.js";
 import { groundDeadline, isPlausibleDate } from "./deadlines.js";
@@ -130,6 +131,11 @@ export async function ingest(
   // ── 3. Match ─────────────────────────────────────────────────────────────
   const match = matchSignal(db, signal);
 
+  // The goal charter for this thread, if an earlier message already linked it
+  // to a goal. A new thread has none yet: the link is made after the draft, so
+  // there is nothing to read at this point. Delimited text, never a rule.
+  const charterText = charterTextForThread(db, signal.threadId);
+
   // ── 4. Classify ──────────────────────────────────────────────────────────
   const classifyLearnings = learningsForPrompt("classify", match?.direction.id ?? null);
   const learningIds: { classify: string[]; draft: string[] } = {
@@ -159,6 +165,7 @@ export async function ingest(
         receivedAt: signal.receivedAt,
         matchPrompt: match?.direction.matchPrompt ?? null,
         learnings: classifyLearnings.text,
+        charter: charterText,
         onTrace: (t) => aiCalls.push(t),
       }));
   } catch (err) {
@@ -464,6 +471,7 @@ export async function ingest(
             classifierOutput: classifierOut,
             responsePrompt: dir.responsePrompt,
             learnings: draftLearnings.text,
+            charter: charterText,
             onTrace: (t) => aiCalls.push(t),
           });
     if (overrides?.draftBody !== undefined) aiSkipped["draft"] = "override supplied";

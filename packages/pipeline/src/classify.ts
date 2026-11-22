@@ -9,18 +9,18 @@
  * provider, so classify() calls a real model out of the box at zero cost.
  */
 
-import { ModelDeferral, deferralReason, describeModelError } from "./resilience.js";
 import {
-  ClassifierOutputSchema,
   aiConfigured,
   aiProvider,
+  ClassifierOutputSchema,
   contextTokens,
   logger,
 } from "@mind/core";
 import type { z } from "zod";
 import { bodyBudget, fitToTokens, withShrinkingBody } from "./fit.js";
-import { generateStructured } from "./model.js";
 import type { ModelTrace } from "./model.js";
+import { generateStructured } from "./model.js";
+import { deferralReason, describeModelError, ModelDeferral } from "./resilience.js";
 
 export type ClassifierOutput = z.infer<typeof ClassifierOutputSchema>;
 
@@ -34,6 +34,11 @@ export interface ClassifyInput {
   matchPrompt?: string | null;
   /** Operator learnings for this stage (learnings.ts), already delimited. Empty or absent adds nothing. */
   learnings?: string;
+  /**
+   * Goal charter answers for the thread this message belongs to
+   * (charter-context.ts), already delimited. Empty or absent adds nothing.
+   */
+  charter?: string;
   /** Receives a trace of the model call (timing, model, provider). */
   onTrace?: (trace: ModelTrace) => void;
 }
@@ -63,7 +68,7 @@ function buildPrompt(input: ClassifyInput): string {
 
   return `Current date/time (use this to resolve relative deadlines): ${input.receivedAt.toISOString()}
 
-${directionContext}${matchContext}${input.learnings ? `\n${input.learnings}` : ""}
+${directionContext}${matchContext}${input.learnings ? `\n${input.learnings}` : ""}${input.charter ? `\n${input.charter}` : ""}
 From: ${input.sender}
 
 Message:

@@ -21,7 +21,18 @@ versions while the project is `0.x`).
   charter is edited. Charter turns and an unaccepted draft age out under the same
   retention setting as message bodies. `POST /directions/preview` also accepts
   `draft`, so a Direction can be tested against stored signals before it exists as
-  a file. The goal panel is not built yet.
+  a file. The goal panel has a **Charter** tab: the current question, answers
+  labelled by author, the draft with a preview, and accept, abandon and start-over
+  (which asks before discarding an unaccepted draft). Charter answers also reach
+  the classifier and drafter for messages already linked to the goal.
+
+- Per-message steering: `POST /actions/:id/steer` regenerates one proposed reply
+  with an operator note. The note applies to that draft only and is not carried to
+  the next message, so a throwaway remark does not become standing policy; the
+  audit event keeps a fingerprint of the note, not its text. The Queue item's
+  detail panel offers **Regenerate with a note…**, and steering twice with the same
+  note offers to make it part of the goal charter. Steering never sends and never
+  changes the send gates.
 
 - Model calls are protected by one shared policy (`cockatiel`): a time limit, retries
   with backoff for a temporary failure (timeout, 429, 5xx, dropped connection), a

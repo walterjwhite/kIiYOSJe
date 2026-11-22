@@ -1,10 +1,12 @@
 # Tasks — goal charters
 
-Status: the charter is a working exchange on the server. `POST .../ask` asks the
-model for the next step — one question, a drafted Direction at `observe`, or an
-insufficient answer naming what is missing — and stores it on the row. Nothing is
-in the extension yet: the panel (task 10) and the confirmations (task 8) are the
-next visible work, and without them the API is only reachable with `curl`.
+Status: the charter works end to end for one goal at a time. `POST .../ask` asks
+the model for the next step — one question, a drafted Direction at `observe`, or
+an insufficient answer naming what is missing — and the goal panel's **Charter**
+tab drives it: question, answers by author, preview, accept, abandon, and
+confirmations before discarding. Charter answers reach classify and draft for
+messages already linked to the goal, and a queue reply can be steered with one
+note. Left: the live-model and eval checks (13, 14), and the remaining docs in 12.
 
 - [x] 1. Migration `0015_goal_charters.sql`: `charters` (thought FK cascade,
       `scope`, nullable `signal_id`, status, question count, turns JSON, draft JSON),
@@ -36,28 +38,33 @@ next visible work, and without them the API is only reachable with `curl`.
       the draft is matched in memory by the same scope rules as a stored Direction,
       writes no `directions` row and no file, and records `direction.previewed` with
       `source: "charter"` and no draft text. Both-given and neither-given are 400.
-- [ ] 7. Charter turns in prompts: `charterForPrompt` produces the delimited
+- [x] 7. Charter turns in prompts: `charterForPrompt` produces the delimited
       `<charter>` block, strips the closing delimiter and keeps to the budget it is
-      given. It is used by the charter's own call. It is NOT yet wired into
-      `classify()`/`draft()`: that needs a draft regenerated for a goal-linked
-      signal, which arrives with steering (task 9). Do not claim this is done.
-- [ ] 8. Confirmation before discarding: preview close asks and keeps the draft;
-      abandon and new-charter-over-unaccepted-draft ask with "keep for later" and
-      "discard". The storage half is done (the draft lives on the row, so closing
-      loses nothing); the confirmations are extension work.
-- [ ] 9. Per-message steer: regenerate one pending action with an operator note,
-      recorded as an event; not carried to the next signal; second identical steer
-      offers promotion to a goal charter. No route regenerates a draft today, so
-      this is the next server task before the panel can steer anything.
-- [ ] 10. Goal panel tab: current question or proposal, answers labelled by author,
-      preview, accept, abandon. No free-form history. `goal-detail-panel.ts` already
-      has `details`/`signals` tabs to add a third beside.
+      given. `charter-context.ts` reads the newest charter for a goal, and for a
+      thread it reads the newest charter among the goals an earlier message in that
+      thread was linked to (a new thread has no link yet, so no block). `classify()`
+      and `draft()` carry it; a redaction marker is never sent. Steering adds the
+      same block for the action's goal.
+- [x] 8. Confirmation before discarding: abandon asks, and starting a new charter
+      over an unaccepted draft offers "Keep for later" or "Discard draft". The draft
+      lives on the row, so closing the panel loses nothing; the preview is a computed
+      result and keeps the draft by design. The tab's own close button still cannot
+      prompt (task 15).
+- [x] 9. Per-message steer: `POST /actions/:id/steer` regenerates one proposed
+      reply with an operator note, records `action.steer` with a note fingerprint
+      (never the text), and leaves the action proposed. The note reaches only that
+      call. A second identical note returns `repeatSteers` and the goal id, and the
+      Queue detail offers to carry it into the goal charter.
+- [x] 10. Goal panel tab: current question or proposal, answers labelled by author,
+      preview, accept, abandon, start over. No free-form history: one answer box and
+      the decision buttons. The derived state lives in `charter-view.ts`, tested
+      without a webview.
 - [x] 11. Retention: charter turns and the unaccepted draft age out under the same
       setting as signal bodies (`runRetention`). The row, status, authors and times
       stay; the text becomes `[redacted after Nd]` and the event records the count.
-- [ ] 12. Docs: README, `CHANGELOG.md` (user-visible), `structure.md`,
-      `privacy-data.md` retention note, and the goal panel section of the demo script.
-      `CHANGELOG.md` has the charter API; the rest waits for the panel.
+- [ ] 12. Docs: `CHANGELOG.md` and `USAGE.md` cover the charter tab and steering.
+      Still open: README, `structure.md`, `privacy-data.md` retention note, and the
+      demo script's goal panel section.
 - [ ] 13. Live-model check that a charter changes what the Direction proposes without
       granting a capability. Unit tests show the text reaches the prompt, not that a
       model follows it.
