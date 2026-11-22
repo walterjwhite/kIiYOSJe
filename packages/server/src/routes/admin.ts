@@ -37,6 +37,15 @@ import {
   DisplaySettingsSchema,
   autolinkSettings,
   sensitiveSettings,
+  focusSettings,
+  writeFocusSettings,
+  FocusSettingsSchema,
+  triageSettings,
+  writeTriageSettings,
+  TriageSettingsSchema,
+  digestPreferences,
+  writeDigestPreferences,
+  DigestPreferencesSchema,
   resilienceSettings,
   writeResilienceSettings,
   ResilienceSettingsSchema,
@@ -161,6 +170,29 @@ export function adminRouter() {
   app.get("/autolink", (c) => c.json(autolinkSettings()));
   app.put("/autolink", zValidator("json", AutolinkSettingsSchema), (c) => {
     writeAutolinkSettings(c.req.valid("json"));
+    return c.json({ ok: true });
+  });
+
+  // GET/PUT /admin/focus — how many Goals may be in focus (default 3), when a Goal
+  // counts as stale, and how near a deadline brings a Later Goal back.
+  app.get("/focus", (c) => c.json(focusSettings()));
+  app.put("/focus", zValidator("json", FocusSettingsSchema), (c) => {
+    writeFocusSettings(c.req.valid("json"));
+    return c.json({ ok: true });
+  });
+
+  // GET/PUT /admin/triage — whether adverts, news, and newsletters are filed to the
+  // digest, and the least confidence at which they are.
+  app.get("/triage", (c) => c.json(triageSettings()));
+  app.put("/triage", zValidator("json", TriageSettingsSchema), (c) => {
+    writeTriageSettings(c.req.valid("json"));
+    return c.json({ ok: true });
+  });
+
+  // GET/PUT /admin/digest — the operator's interests and mute words for the digest.
+  app.get("/digest", (c) => c.json(digestPreferences()));
+  app.put("/digest", zValidator("json", DigestPreferencesSchema), (c) => {
+    writeDigestPreferences(c.req.valid("json"));
     return c.json({ ok: true });
   });
 

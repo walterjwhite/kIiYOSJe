@@ -5,9 +5,12 @@ import { ago, channelLabel, timingLabel } from "./format.js";
 import {
   canMoveUnder,
   type Goal,
+  focusView,
   goalFlags,
   goalTree,
   itemsForGoal,
+  parseFocusFull,
+  reasonText,
   sortGoals,
   unlinkedItems,
 } from "./goals.js";
@@ -84,6 +87,10 @@ const QUEUE_STYLE = `
   .strip { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 12px; }
   #transcript { white-space: pre-wrap; margin: 6px 0; padding: 8px 10px; background: var(--mind-row-alt); border-radius: 4px; }
   #audio-box audio { width: 100%; max-width: 480px; }
+  .goal-actions { display: flex; gap: 6px; margin-top: 4px; }
+  .col-sub { margin: 10px 0 4px; font-size: 0.9em; opacity: 0.8; font-weight: 600; }
+  .prune-card { border-left: 3px solid var(--mind-yellow); }
+  .look .goal-card { border-left-color: var(--mind-yellow); }
   .flag { font-size: 0.85em; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; }
   .flag.overdue { color: var(--mind-red); }
   .flag.review { color: var(--mind-yellow); }
@@ -476,10 +483,13 @@ export class QueuePanel extends SectionPanel {
   private static showLinked = false;
   /** Goals in both columns, so a record can be dragged from one goal to another. */
   private static goalsBothSides = false;
+  /** Whether Goals outside the focus set are listed. Never shown with a count. */
+  private static showLater = false;
   /** Scroll offset of each column, kept so a re-render does not send them back to the top. */
   private static scroll: number[] = [0, 0];
   private items: QueueItem[] = [];
   private goals: Goal[] = [];
+  private focusLimit = 3;
   private summary: { absorbedToday: number } = { absorbedToday: 0 };
   private loadError: string | undefined;
 
@@ -522,6 +532,7 @@ export class QueuePanel extends SectionPanel {
       state?: string;
       items?: unknown;
       tops?: unknown[];
+      choice?: string;
     };
     const itemIds = Array.isArray(m.items)
       ? m.items.filter((v): v is string => typeof v === "string")
@@ -536,6 +547,21 @@ export class QueuePanel extends SectionPanel {
       void vscode.commands.executeCommand("mind.goal.open", m.goal);
     } else if (m.command === "moveGoal" && m.goal && m.parent !== undefined) {
       void this.moveGoal(m.goal, m.parent);
+    } else if (m.command === "focusGoal" && m.goal) {
+      void this.focusGoal(m.goal);
+    } else if (m.command === "laterGoal" && m.goal) {
+      void this.laterGoal(m.goal);
+    } else if (m.command === "toggleLater") {
+      QueuePanel.showLater = !QueuePanel.showLater;
+      this.render();
+    } else if (
+      m.command === "prune" &&
+      m.goal &&
+      (m.choice === "keep" || m.choice === "later" || m.choice === "drop")
+    ) {
+      void this.pruneGoal(m.goal, m.choice);
+    } else if (m.command === "goalDates" && m.goal) {
+      void this.setGoalDates(m.goal);
     } else if (m.command === "linkedOpen") QueuePanel.showLinked = m.open === true;
     else if (m.command === "toggleGoalsBothSides") {
       QueuePanel.goalsBothSides = !QueuePanel.goalsBothSides;
@@ -576,13 +602,15 @@ export class QueuePanel extends SectionPanel {
 
   private async load(): Promise<void> {
     try {
-      const [items, goals, summary] = await Promise.all([
+      const [items, goals, summary, focus] = await Promise.all([
         apiFetch<QueueItem[]>("/queue"),
-        apiFetch<Goal[]>("/thoughts?state=goal"),
+        apiFetch<Goal[]>("/goals"),
         apiFetch<{ absorbedToday: number }>("/summary"),
+        apiFetch<{ limit: number }>("/admin/focus").catch(() => ({ limit: 3 })),
       ]);
       this.items = items;
       this.goals = goals;
+      this.focusLimit = focus.limit;
       this.summary = summary;
       this.loadError = undefined;
     } catch (err) {
@@ -621,7 +649,12 @@ export class QueuePanel extends SectionPanel {
   }
 
   /** undefined = cancelled, null = backlog, otherwise a date. */
-  private async pickDate(today: string): Promise<string | null | undefined> {
+  private async pickDate(
+    today: string,
+    placeHolder = "Plan this for…",
+    noneLabel = "Backlog",
+    noneDescription = "no plan",
+  ): Promise<string | null | undefined> {
     const fmt = (d: string) => planLabel(d, today);
     const choices: Array<{ label: string; description?: string; date: string | null | "custom" }> =
       [
@@ -630,9 +663,9 @@ export class QueuePanel extends SectionPanel {
         { label: "Next Monday", description: fmt(nextMonday(today)), date: nextMonday(today) },
         { label: "In a week", description: fmt(addDays(today, 7)), date: addDays(today, 7) },
         { label: "Pick a date…", date: "custom" },
-        { label: "Backlog", description: "no plan", date: null },
+        { label: noneLabel, description: noneDescription, date: null },
       ];
-    const picked = await vscode.window.showQuickPick(choices, { placeHolder: "Plan this for…" });
+    const picked = await vscode.window.showQuickPick(choices, { placeHolder });
     if (!picked) return undefined;
     if (picked.date !== "custom") return picked.date;
     const typed = await vscode.window.showInputBox({
@@ -723,6 +756,87 @@ export class QueuePanel extends SectionPanel {
     }
     GoalDetailPanel.refreshIfOpen();
     this.load();
+  }
+
+  /** Puts a Goal in focus. When the set is full, asks which Goal to move to Later. */
+  private async focusGoal(goalId: string): Promise<void> {
+    try {
+      await apiFetch(`/goals/${encodeURIComponent(goalId)}/focus`, { method: "POST" });
+    } catch (err) {
+      const full = parseFocusFull(err);
+      if (!full) {
+        vscode.window.showErrorMessage(`mind: could not focus the goal. ${String(err)}`);
+        this.load();
+        return;
+      }
+      const choice = await vscode.window.showQuickPick(
+        full.focused.map((g) => ({ label: g.title, id: g.id })),
+        {
+          placeHolder: `Focus is full (${full.limit}). Move which goal to Later?`,
+        },
+      );
+      if (choice) {
+        try {
+          await apiFetch(`/goals/${encodeURIComponent(choice.id)}/focus`, { method: "DELETE" });
+          await apiFetch(`/goals/${encodeURIComponent(goalId)}/focus`, { method: "POST" });
+        } catch (swapErr) {
+          vscode.window.showErrorMessage(`mind: could not swap the goals. ${String(swapErr)}`);
+        }
+      }
+    }
+    this.load();
+  }
+
+  private async laterGoal(goalId: string): Promise<void> {
+    try {
+      await apiFetch(`/goals/${encodeURIComponent(goalId)}/focus`, { method: "DELETE" });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not move the goal to Later. ${String(err)}`);
+    }
+    this.load();
+  }
+
+  /** Answers "still want this?". Dropping closes the goal and keeps its signals. */
+  private async pruneGoal(goalId: string, choice: "keep" | "later" | "drop"): Promise<void> {
+    try {
+      await apiFetch(`/goals/${encodeURIComponent(goalId)}/prune`, {
+        method: "POST",
+        body: JSON.stringify({ choice }),
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not update the goal. ${String(err)}`);
+    }
+    GoalDetailPanel.refreshIfOpen();
+    this.load();
+  }
+
+  /** Sets or clears a Goal's review date and deadline. Both are optional hints. */
+  private async setGoalDates(goalId: string): Promise<void> {
+    const what = await vscode.window.showQuickPick(
+      [
+        { label: "Review on…", field: "reviewAt" as const },
+        { label: "Due by…", field: "escalateBy" as const },
+      ],
+      { placeHolder: "Which date?" },
+    );
+    if (!what) return;
+    const today = localDate(new Date());
+    const date = await this.pickDate(
+      today,
+      what.field === "reviewAt" ? "Look at this goal again on…" : "This goal is due by…",
+      "Clear",
+      "remove the date",
+    );
+    if (date === undefined) return;
+    // A review date is the start of that day; a deadline is the end of it.
+    const [y, m, d] = (date ?? "").split("-").map(Number);
+    const when =
+      date === null
+        ? null
+        : what.field === "reviewAt"
+          ? new Date(y as number, (m as number) - 1, d as number, 9, 0, 0).toISOString()
+          : new Date(y as number, (m as number) - 1, d as number, 17, 0, 0).toISOString();
+    await this.patchGoal(goalId, { [what.field]: when }, "save the date");
   }
 
   private post(message: unknown): void {
@@ -825,7 +939,13 @@ export class QueuePanel extends SectionPanel {
     };
 
     const tree = goalTree(this.goals, now);
-    const goalCards = tree.map((n) => this.renderGoal(n.goal, n.depth, today, now)).join("");
+    const fv = focusView(this.goals, QueuePanel.showLater);
+    const shownTree = goalTree(fv.shown, now);
+    const goalCards = shownTree.map((n) => this.renderGoal(n.goal, n.depth, today, now)).join("");
+    const pruneCards = fv.prune.map((g) => this.renderPrune(g)).join("");
+    const lookCards = fv.needsLook
+      .map((g) => this.renderGoal(g, 0, today, now, true, true))
+      .join("");
     // The second goals column is only somewhere to drop records, so it shows no records.
     const dropGoalCards = tree
       .map((n) => this.renderGoal(n.goal, n.depth, today, now, false))
@@ -857,7 +977,20 @@ export class QueuePanel extends SectionPanel {
           </div>`
               : ""
           }
-          ${(primary ? goalCards : dropGoalCards) || '<p class="empty">No goals yet.</p>'}
+          ${primary && pruneCards ? `<div class="prune"><h4 class="col-sub">Still want these?</h4>${pruneCards}</div>` : ""}
+          ${primary && lookCards ? `<div class="look"><h4 class="col-sub">Needs a look</h4>${lookCards}</div>` : ""}
+          ${
+            primary && fv.choosing
+              ? `<p class="sub">Choose up to ${this.focusLimit} goals to focus on with Focus. The rest move to Later, and come back when a signal arrives or a date nears.</p>`
+              : ""
+          }
+          ${
+            (primary ? goalCards : dropGoalCards) ||
+            (primary && fv.hasLater
+              ? '<p class="empty">Nothing in focus. Focus a goal, or show the later ones.</p>'
+              : '<p class="empty">No goals yet.</p>')
+          }
+          ${primary && fv.hasLater ? `<div class="toolbar"><button data-action="toggleLater">${QueuePanel.showLater ? "Hide later goals" : "Show later goals"}</button></div>` : ""}
         </section>`;
 
     const body = `
@@ -920,6 +1053,7 @@ export class QueuePanel extends SectionPanel {
     today: string,
     now: Date,
     withRecords = true,
+    showWhy = false,
   ): string {
     const linked = itemsForGoal(this.items, goal.id);
     const flags = goalFlags(goal, now)
@@ -933,8 +1067,33 @@ export class QueuePanel extends SectionPanel {
         <strong class="goal-title" title="Click for details, double-click to rename">${esc(goal.title)}</strong>
         <span>${flags}</span>
       </div>
+      ${showWhy && goal.resurfaced?.length ? `<div class="meta">Why: ${esc(reasonText(goal.resurfaced))}</div>` : ""}
       ${goal.nextAction ? `<div class="meta">Next: ${esc(goal.nextAction)}</div>` : ""}
+      ${
+        withRecords
+          ? `<div class="goal-actions">
+        ${
+          goal.focused
+            ? `<button data-action="laterGoal" data-goal="${esc(goal.id)}" title="Move to Later">Later</button>`
+            : `<button data-action="focusGoal" data-goal="${esc(goal.id)}" title="Put this goal in focus">Focus</button>`
+        }
+        <button data-action="goalDates" data-goal="${esc(goal.id)}" title="Set a review date or deadline">Dates…</button>
+      </div>`
+          : ""
+      }
       ${withRecords && linked.length > 0 ? `<div class="linked">${linked.map((i) => this.renderItem(i, today, true, false, true)).join("")}</div>` : ""}
+    </div>`;
+  }
+
+  private renderPrune(goal: Goal): string {
+    return `<div class="card prune-card">
+      <div><strong>${esc(goal.title)}</strong></div>
+      <div class="meta">No activity for a while. Still want this?</div>
+      <div class="goal-actions">
+        <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="keep">Keep</button>
+        <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="later">Later</button>
+        <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="drop" title="Closes the goal. Its signals stay.">Drop</button>
+      </div>
     </div>`;
   }
 

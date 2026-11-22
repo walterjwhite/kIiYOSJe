@@ -1,0 +1,110 @@
+# Requirements — focus set and triage
+
+## Introduction
+
+The operator uses the Queue as a list of Goals with the signals that belong to each. An
+unbounded list is overwhelming, and so is a stream of advertising, newsletters, and
+company news mixed in with messages that need an answer. This spec keeps what is in front
+of the operator small, without a rigid schedule, and sorts incoming signals by what they
+need from the person and when.
+
+It follows the product rule that nothing is pushed: everything here is seen when the
+operator opens the Queue or the digest. No badge, counter, or notification is added.
+
+## Requirement 1 — A focus set with a cap
+
+1. A Goal MAY be marked as in focus. Goals that are not in focus are "Later".
+2. The number of Goals in focus SHALL NOT exceed the operator's limit. The limit is a
+   setting, default 3, from 1 to 20.
+3. WHEN the operator tries to focus a Goal while the set is full THEN the server SHALL
+   refuse with 409 and name the Goals currently in focus, so the operator can choose one
+   to move to Later.
+4. The Queue SHALL show only Goals in focus (and their sub-goals) by default. Later Goals
+   SHALL be one toggle away. The toggle and the list SHALL NOT show how many Goals are in
+   Later.
+5. WHEN no Goal has ever been focused THEN the Queue SHALL show every Goal and say how to
+   choose, so existing Goals do not vanish on upgrade.
+6. A sub-goal SHALL be shown under its parent whenever the parent is shown. Focus is set on
+   a Goal, and the limit counts Goals marked in focus, not their sub-goals.
+7. Moving a Goal in or out of focus SHALL be one action and SHALL take effect at once. No
+   date is required or asked for.
+
+## Requirement 2 — Later Goals resurface for a reason
+
+1. A Later Goal SHALL be listed under "Needs a look", above the focus set, when at least
+   one of these holds:
+   - a signal linked to it arrived after the operator last touched the Goal (`new_signal`);
+   - its deadline (`escalateBy`) has passed (`deadline_passed`) or is within the deadline
+     window (`deadline_near`, setting `deadlineDays`, default 3);
+   - its review date (`reviewAt`) has passed (`review_due`).
+2. Each listed Goal SHALL say why, in words.
+3. A Goal SHALL leave "Needs a look" when the operator touches it: focuses it, keeps it, or
+   edits it. Touching a Goal updates its `updatedAt`.
+4. Resurfacing SHALL be rule based. A model SHALL NOT decide it in this version (see
+   "Not decided").
+5. Resurfacing SHALL NOT notify. It is visible only when the Queue is open.
+
+## Requirement 3 — Pruning
+
+1. A Goal with no activity for `staleDays` (setting, default 30) is stale. Activity is the
+   latest of the Goal's `updatedAt` and the receipt time of any signal linked to it.
+2. A stale Goal SHALL be offered back once the Queue opens, as "Still want this?", with
+   Keep, Later, and Drop. At most 3 are shown at a time.
+3. Keep SHALL touch the Goal. Later SHALL remove it from focus. Drop SHALL close it
+   (state `closed`) and keep its linked signals. Nothing is deleted.
+4. Each choice SHALL be recorded as a `goal.pruned` event with the Goal id and the choice,
+   and no title or content.
+
+## Requirement 4 — Triage by what a signal needs
+
+1. The classifier SHALL return a `category`: `action`, `meeting`, `news`, `newsletter`,
+   `advert`, or `other`. A missing category is `other`.
+2. A signal SHALL be filed (disposition `filed`), not turned into a Thought, when all hold:
+   - its category is `news`, `newsletter`, or `advert`;
+   - the classifier's confidence is at least `filingConfidence` (setting, default 0.85);
+   - its kind is `information` or `other`, never a question, task, acknowledgement, or event;
+   - it has no commitment and no deadline;
+   - it matched no authored Direction (the catch-all matched), because the operator's own
+     rules take precedence;
+   - it was not held for a sensitive topic or for possible injection.
+3. A filed signal SHALL be drafted for and sent to nobody.
+4. A signal that does not meet all of these SHALL be handled as before. A wrong filing
+   costs more than an extra Thought, so any doubt means no filing.
+5. Filing SHALL be reversible: the operator can move a filed signal into the Queue from the
+   digest, and that is recorded as a `signal.unfiled` event.
+6. The signal's category SHALL be stored on the signal, and the decision SHALL be recorded
+   on `signal.processed` with the reason. No message text is recorded.
+
+## Requirement 5 — The end-of-day digest
+
+1. The digest SHALL list the signals filed today, grouped as news and newsletters first and
+   adverts last, and SHALL be pulled, never pushed.
+2. The operator's interests (a settings list of words and phrases) SHALL put matching items
+   under "For you", matched on whole words and word forms. A mute list SHALL move matching
+   items to the end. Neither SHALL remove an item: everything filed today is in the digest.
+3. The operator SHALL be able to mark today's digest as read. That SHALL set `reviewedAt` on
+   each item and the digest SHALL then show nothing for today until something new is filed.
+4. On request, the digest SHALL summarize the "For you" news and newsletter items, at most
+   10 per request, with the configured model through the resilience policy. The summary SHALL
+   be stored as the signal's `transformedSummary`, and the original SHALL stay one click away.
+5. A model failure SHALL leave the items without a summary and SHALL NOT fail the digest.
+6. Message text sent for summarizing SHALL be wrapped as data, like every prompt.
+
+## Requirement 6 — Records and privacy
+
+1. A setting file for each of focus, triage, and the digest preferences SHALL live in the
+   config directory, be validated with zod, and fall back to defaults when invalid.
+2. Events SHALL carry ids, categories, reasons, and counts, not titles, subjects, senders,
+   or text.
+3. The digest preferences (interests and mute words) are the operator's own text and are
+   not sent to the model except as the instruction for a summary the operator requested.
+
+## Not decided
+
+- **Meetings.** Showing a meeting only when preparation is due or it is imminent needs the
+  event's start time on the signal. That is a follow-up, as is whether an imminent event may
+  ever interrupt (it would be a deliberate exception to "nothing is pushed", recorded in
+  `DIRECTION.md`). In this version it is pull only, and `meeting` is a stored category.
+- **A model deciding when a Goal resurfaces.** Rules first, measure, then consider it.
+- **Preferences as a file.** A settings list now. A YAML file later if it grows.
+- **Filing newsletters to the knowledge base.** Parked with the knowledge base.

@@ -174,6 +174,16 @@ export const SignalKindSchema = z.enum([
   "other",
 ]);
 
+/** What a message is for, so adverts and newsletters can wait for the digest. */
+export const CategorySchema = z.enum([
+  "action",
+  "meeting",
+  "news",
+  "newsletter",
+  "advert",
+  "other",
+]);
+
 export const ClassifierOutputSchema = z.object({
   confidence: z.number().min(0).max(1),
   intent: z.string(),
@@ -194,6 +204,11 @@ export const ClassifierOutputSchema = z.object({
   answerable: z.boolean(),
   /** If answerable=false, what specifically needs human judgement. */
   answerBlocker: z.string().nullable(),
+  /**
+   * What the message is for. Optional in a model's answer: a missing category is
+   * `other`, which is never filed to the digest.
+   */
+  category: CategorySchema.optional(),
 });
 
 // HTTP request/response schemas
@@ -211,6 +226,8 @@ export const UpdateThoughtRequestSchema = z.object({
   state: ThoughtStateSchema.optional(),
   nextAction: z.string().nullable().optional(),
   reviewAt: z.string().datetime().nullable().optional(),
+  /** The deadline. A Goal outside focus resurfaces as it nears. Null clears it. */
+  escalateBy: z.string().datetime().nullable().optional(),
   /** Renames the thought. */
   title: z.string().trim().min(1).optional(),
   /** Moves a goal under another goal, or to top level with null. */

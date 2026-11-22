@@ -14,6 +14,27 @@ export interface Goal {
   readonly escalateBy: string | null;
   /** The goal this one is a sub-goal of, or null for a top-level goal. */
   readonly parentId: string | null;
+  /** In the focus set. Absent when the server did not say. */
+  readonly focused?: boolean;
+  /** Why a Later goal deserves a look now. */
+  readonly resurfaced?: readonly ResurfaceReason[];
+  /** No activity for the stale period: offer it back with "still want this?". */
+  readonly stale?: boolean;
+  readonly lastActivityAt?: string;
+}
+
+export type ResurfaceReason = "new_signal" | "deadline_passed" | "deadline_near" | "review_due";
+
+const REASON_TEXT: Record<ResurfaceReason, string> = {
+  new_signal: "A new signal arrived",
+  deadline_passed: "The deadline has passed",
+  deadline_near: "The deadline is near",
+  review_due: "Review date reached",
+};
+
+/** Words for why a Later goal came back, in the order the server gave them. */
+export function reasonText(reasons: readonly ResurfaceReason[]): string {
+  return reasons.map((r) => REASON_TEXT[r]).join(" · ");
 }
 
 export interface Linkable {
@@ -113,4 +134,92 @@ export function goalTree<T extends Goal>(goals: readonly T[], now: Date): GoalNo
     }
   }
   return out;
+}
+
+/** Most "still want this?" cards shown at once. */
+export const PRUNE_LIMIT = 3;
+
+export interface FocusView<T extends Goal> {
+  /** Goals to list as the main set: the focus set and its sub-goals, or all of them. */
+  readonly shown: T[];
+  /** Later goals that deserve a look, with the reasons on each. */
+  readonly needsLook: T[];
+  /** Stale goals offered back, oldest activity first. */
+  readonly prune: T[];
+  /** Whether any goal is outside `shown`, so the "later" toggle is worth offering. */
+  readonly hasLater: boolean;
+  /** No goal has been focused yet: everything is shown and the operator is asked to choose. */
+  readonly choosing: boolean;
+}
+
+const REASON_RANK: Record<ResurfaceReason, number> = {
+  deadline_passed: 0,
+  deadline_near: 1,
+  review_due: 2,
+  new_signal: 3,
+};
+
+/**
+ * What the Queue lists. Goals in focus come first with their sub-goals. Later
+ * goals are hidden unless `showLater`, except those with a reason to come back.
+ * Before anything has been focused every goal is shown, so existing goals do not
+ * vanish. Never returns a count of hidden goals: only whether any exist.
+ */
+export function focusView<T extends Goal>(goals: readonly T[], showLater: boolean): FocusView<T> {
+  const prune = goals
+    .filter((g) => g.stale === true)
+    .sort((a, b) => (a.lastActivityAt ?? "").localeCompare(b.lastActivityAt ?? ""))
+    .slice(0, PRUNE_LIMIT);
+
+  if (!goals.some((g) => g.focused === true)) {
+    return { shown: [...goals], needsLook: [], prune, hasLater: false, choosing: goals.length > 0 };
+  }
+
+  const byId = new Map(goals.map((g) => [g.id, g]));
+  const inFocus = (g: T): boolean => {
+    const seen = new Set<string>();
+    for (let cursor: T | undefined = g; cursor && !seen.has(cursor.id); ) {
+      if (cursor.focused === true) return true;
+      seen.add(cursor.id);
+      cursor = cursor.parentId === null ? undefined : byId.get(cursor.parentId);
+    }
+    return false;
+  };
+
+  const focused = goals.filter(inFocus);
+  const later = goals.filter((g) => !inFocus(g));
+  const needsLook = later
+    .filter((g) => (g.resurfaced?.length ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        Math.min(...(a.resurfaced ?? []).map((r) => REASON_RANK[r])) -
+          Math.min(...(b.resurfaced ?? []).map((r) => REASON_RANK[r])) ||
+        a.title.localeCompare(b.title),
+    );
+  return {
+    shown: showLater ? [...goals] : focused,
+    needsLook,
+    prune,
+    hasLater: later.length > 0,
+    choosing: false,
+  };
+}
+
+/** The 409 the server sends when the focus set is full: its limit and who is in it. */
+export function parseFocusFull(
+  err: unknown,
+): { limit: number; focused: { id: string; title: string }[] } | null {
+  const text = String(err);
+  const start = text.indexOf("{");
+  if (start < 0 || !text.includes("Focus is full")) return null;
+  try {
+    const body = JSON.parse(text.slice(start)) as {
+      limit?: number;
+      focused?: { id: string; title: string }[];
+    };
+    if (typeof body.limit !== "number" || !Array.isArray(body.focused)) return null;
+    return { limit: body.limit, focused: body.focused };
+  } catch {
+    return null;
+  }
 }

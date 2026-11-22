@@ -1,0 +1,272 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as schema from "@mind/core";
+import { AdapterRegistry } from "@mind/pipeline";
+import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "./app.js";
+import * as auth from "./auth.js";
+
+process.env["MIND_TEST_TOKEN"] = "test-token";
+
+const MIGRATIONS_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "core",
+  "migrations",
+);
+
+beforeEach(() => {
+  process.env["MIND_CONFIG_DIR"] = mkdtempSync(join(tmpdir(), "mind-goals-config-"));
+  process.env["MIND_DATA_DIR"] = mkdtempSync(join(tmpdir(), "mind-goals-data-"));
+});
+
+function setup() {
+  const sqlite = new Database(":memory:");
+  sqlite.pragma("foreign_keys = ON");
+  const db = drizzle(sqlite, { schema });
+  migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+  return { db, app: buildApp(db, new AdapterRegistry()) };
+}
+const headers = () => ({
+  Authorization: `Bearer ${auth.getToken()}`,
+  "Content-Type": "application/json",
+});
+type Setup = ReturnType<typeof setup>;
+
+function addGoal(
+  db: Setup["db"],
+  id: string,
+  over: Partial<typeof schema.thoughts.$inferInsert> = {},
+) {
+  db.insert(schema.thoughts)
+    .values({ id, title: `Goal ${id}`, body: "", state: "goal", ...over })
+    .run();
+}
+function addSignal(db: Setup["db"], id: string, goalId: string, receivedAt: string) {
+  db.insert(schema.signals)
+    .values({
+      id,
+      adapter: "t",
+      externalId: id,
+      sender: "a@example.test",
+      recipients: "[]",
+      kind: "email",
+      body: "b",
+      receivedAt,
+      disposition: "escalated",
+      thoughtId: goalId,
+      dedupeKey: id,
+    })
+    .run();
+}
+const post = (app: Setup["app"], path: string, body?: unknown) =>
+  app.request(path, {
+    method: "POST",
+    headers: headers(),
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+const list = async (app: Setup["app"]) =>
+  (await (await app.request("/goals", { headers: headers() })).json()) as {
+    id: string;
+    focused: boolean;
+    resurfaced: string[];
+    stale: boolean;
+  }[];
+
+describe("/goals focus set", () => {
+  it("requires the token", async () => {
+    expect((await setup().app.request("/goals")).status).toBe(401);
+  });
+
+  it("lists goals as Later until they are focused", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a");
+    expect(await list(app)).toEqual([expect.objectContaining({ id: "a", focused: false })]);
+  });
+
+  it("focuses and unfocuses a goal, and records each", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a");
+    expect((await post(app, "/goals/a/focus")).status).toBe(200);
+    expect((await list(app))[0]?.focused).toBe(true);
+    const del = await app.request("/goals/a/focus", { method: "DELETE", headers: headers() });
+    expect(del.status).toBe(200);
+    expect((await list(app))[0]?.focused).toBe(false);
+    const kinds = db
+      .select()
+      .from(schema.events)
+      .all()
+      .map((e) => e.kind);
+    expect(kinds).toEqual(expect.arrayContaining(["goal.focused", "goal.unfocused"]));
+  });
+
+  it("refuses a fourth goal at the default limit of 3 and names who is in focus", async () => {
+    const { db, app } = setup();
+    for (const id of ["a", "b", "c", "d"]) addGoal(db, id);
+    for (const id of ["a", "b", "c"])
+      expect((await post(app, `/goals/${id}/focus`)).status).toBe(200);
+
+    const res = await post(app, "/goals/d/focus");
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { limit: number; focused: { id: string; title: string }[] };
+    expect(body.limit).toBe(3);
+    expect(body.focused.map((g) => g.id).sort()).toEqual(["a", "b", "c"]);
+    expect((await list(app)).find((g) => g.id === "d")?.focused).toBe(false);
+  });
+
+  it("follows the limit setting", async () => {
+    const { db, app } = setup();
+    schema.writeFocusSettings({ limit: 1, staleDays: 30, deadlineDays: 3 });
+    addGoal(db, "a");
+    addGoal(db, "b");
+    expect((await post(app, "/goals/a/focus")).status).toBe(200);
+    expect((await post(app, "/goals/b/focus")).status).toBe(409);
+  });
+
+  it("lets a goal already in focus be focused again when the set is full", async () => {
+    const { db, app } = setup();
+    schema.writeFocusSettings({ limit: 1, staleDays: 30, deadlineDays: 3 });
+    addGoal(db, "a");
+    await post(app, "/goals/a/focus");
+    expect((await post(app, "/goals/a/focus")).status).toBe(200);
+  });
+
+  it("404s for an unknown goal and for a thought that is not a goal", async () => {
+    const { db, app } = setup();
+    db.insert(schema.thoughts).values({ id: "t", title: "T", body: "", state: "seedling" }).run();
+    expect((await post(app, "/goals/nope/focus")).status).toBe(404);
+    expect((await post(app, "/goals/t/focus")).status).toBe(404);
+  });
+});
+
+describe("/goals resurfacing", () => {
+  it("explains why a Later goal deserves a look", async () => {
+    const { db, app } = setup();
+    const old = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    addGoal(db, "sig", { updatedAt: old });
+    addSignal(db, "s1", "sig", new Date().toISOString());
+    addGoal(db, "late", {
+      updatedAt: old,
+      escalateBy: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+    addGoal(db, "quiet", { updatedAt: new Date().toISOString() });
+
+    const goals = await list(app);
+    expect(goals.find((g) => g.id === "sig")?.resurfaced).toEqual(["new_signal"]);
+    expect(goals.find((g) => g.id === "late")?.resurfaced).toEqual(["deadline_passed"]);
+    expect(goals.find((g) => g.id === "quiet")?.resurfaced).toEqual([]);
+  });
+
+  it("does not resurface a goal that is in focus", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a", { updatedAt: new Date(Date.now() - 5 * 86_400_000).toISOString() });
+    addSignal(db, "s1", "a", new Date().toISOString());
+    await post(app, "/goals/a/focus");
+    expect((await list(app))[0]?.resurfaced).toEqual([]);
+  });
+
+  it("stops resurfacing once the operator touches the goal", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a", { updatedAt: new Date(Date.now() - 5 * 86_400_000).toISOString() });
+    addSignal(db, "s1", "a", new Date().toISOString());
+    expect((await list(app))[0]?.resurfaced).toEqual(["new_signal"]);
+    await post(app, "/goals/a/prune", { choice: "keep" });
+    expect((await list(app))[0]?.resurfaced).toEqual([]);
+  });
+});
+
+describe("/goals pruning", () => {
+  const stale = () => new Date(Date.now() - 45 * 86_400_000).toISOString();
+
+  it("marks a goal with no activity for the stale period", async () => {
+    const { db, app } = setup();
+    addGoal(db, "old", { updatedAt: stale() });
+    addGoal(db, "fresh");
+    const goals = await list(app);
+    expect(goals.find((g) => g.id === "old")?.stale).toBe(true);
+    expect(goals.find((g) => g.id === "fresh")?.stale).toBe(false);
+  });
+
+  it("keep touches the goal so it is no longer stale", async () => {
+    const { db, app } = setup();
+    addGoal(db, "old", { updatedAt: stale() });
+    await post(app, "/goals/old/prune", { choice: "keep" });
+    expect((await list(app))[0]?.stale).toBe(false);
+  });
+
+  it("later removes it from focus", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a");
+    await post(app, "/goals/a/focus");
+    await post(app, "/goals/a/prune", { choice: "later" });
+    expect((await list(app))[0]?.focused).toBe(false);
+  });
+
+  it("drop closes the goal, keeps its signals, and records only the id and the choice", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a", { title: "Secret project name" });
+    addSignal(db, "s1", "a", new Date().toISOString());
+    await post(app, "/goals/a/prune", { choice: "drop" });
+
+    expect(await list(app)).toEqual([]);
+    expect(db.select().from(schema.signals).where(eq(schema.signals.id, "s1")).all()).toHaveLength(
+      1,
+    );
+    const event = db
+      .select()
+      .from(schema.events)
+      .all()
+      .find((e) => e.kind === "goal.pruned");
+    expect(JSON.parse(event?.payload ?? "{}")).toEqual({ goalId: "a", choice: "drop" });
+    expect(event?.payload).not.toContain("Secret");
+  });
+
+  it("rejects an unknown choice", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a");
+    expect((await post(app, "/goals/a/prune", { choice: "delete" })).status).toBe(400);
+  });
+});
+
+describe("setting a goal's dates", () => {
+  it("accepts a deadline and a review date, and clears them with null", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a");
+    const patch = (body: unknown) =>
+      app.request("/thoughts/a", {
+        method: "PATCH",
+        headers: headers(),
+        body: JSON.stringify(body),
+      });
+    const when = new Date(Date.now() + 86_400_000).toISOString();
+
+    expect((await patch({ escalateBy: when, reviewAt: when })).status).toBe(200);
+    const row = db.select().from(schema.thoughts).where(eq(schema.thoughts.id, "a")).get();
+    expect(row?.escalateBy).toBe(when);
+    expect(row?.reviewAt).toBe(when);
+
+    expect((await patch({ escalateBy: null })).status).toBe(200);
+    expect(
+      db.select().from(schema.thoughts).where(eq(schema.thoughts.id, "a")).get()?.escalateBy,
+    ).toBeNull();
+    expect((await patch({ escalateBy: "tomorrow" })).status).toBe(400);
+  });
+
+  it("a deadline within the window brings a Later goal back", async () => {
+    const { db, app } = setup();
+    addGoal(db, "a");
+    await app.request("/thoughts/a", {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({ escalateBy: new Date(Date.now() + 2 * 86_400_000).toISOString() }),
+    });
+    expect((await list(app))[0]?.resurfaced).toEqual(["deadline_near"]);
+  });
+});

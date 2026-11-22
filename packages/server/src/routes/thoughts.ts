@@ -96,6 +96,7 @@ export function thoughtsRouter(db: Db) {
         ...(body.state !== undefined ? { state: body.state } : {}),
         ...(body.nextAction !== undefined ? { nextAction: body.nextAction } : {}),
         ...(body.reviewAt !== undefined ? { reviewAt: body.reviewAt } : {}),
+        ...(body.escalateBy !== undefined ? { escalateBy: body.escalateBy } : {}),
         updatedAt: now,
       })
       .where(eq(thoughts.id, id))

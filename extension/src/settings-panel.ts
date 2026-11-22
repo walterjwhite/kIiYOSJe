@@ -15,6 +15,22 @@ interface AutolinkSettings {
   threshold: number;
 }
 
+interface FocusSettings {
+  limit: number;
+  staleDays: number;
+  deadlineDays: number;
+}
+
+interface TriageSettings {
+  filingEnabled: boolean;
+  filingConfidence: number;
+}
+
+interface DigestPreferences {
+  interests: string[];
+  mute: string[];
+}
+
 interface ResilienceSettings {
   timeoutSeconds: number;
   retries: number;
@@ -74,6 +90,25 @@ const SETTINGS_SCRIPT = `
       minGapMinutes: Number(val('li-gap'))
     });
   });
+  var focus = document.getElementById('save-focus');
+  if (focus) focus.addEventListener('click', function () {
+    post({
+      command: 'saveFocus',
+      limit: Number(val('fo-limit')),
+      staleDays: Number(val('fo-stale')),
+      deadlineDays: Number(val('fo-deadline'))
+    });
+  });
+  var triage = document.getElementById('save-triage');
+  if (triage) triage.addEventListener('click', function () {
+    post({
+      command: 'saveTriage',
+      filingEnabled: document.getElementById('tr-on').checked,
+      filingConfidence: Number(val('tr-conf')),
+      interests: val('tr-int'),
+      mute: val('tr-mute')
+    });
+  });
   var resilience = document.getElementById('save-resilience');
   if (resilience) resilience.addEventListener('click', function () {
     post({
@@ -127,6 +162,9 @@ export class SettingsPanel extends SectionPanel {
   private learning: LearningSettings | undefined;
   private sensitive: SensitiveSettings | undefined;
   private resilience: ResilienceSettings | undefined;
+  private focus: FocusSettings | undefined;
+  private triage: TriageSettings | undefined;
+  private digest: DigestPreferences | undefined;
   private notice: string | undefined;
   private loadError: string | undefined;
 
@@ -170,6 +208,13 @@ export class SettingsPanel extends SectionPanel {
       breakerFailures?: number;
       breakerResetSeconds?: number;
       maxConcurrent?: number;
+      limit?: number;
+      staleDays?: number;
+      deadlineDays?: number;
+      filingEnabled?: boolean;
+      filingConfidence?: number;
+      interests?: string;
+      mute?: string;
     };
     if (m.command === "refresh") this.load();
     else if (m.command === "toggleField" && m.field) this.toggleField(m.field);
@@ -200,6 +245,40 @@ export class SettingsPanel extends SectionPanel {
         "Learning settings saved.",
         (v) => (this.learning = v),
       );
+    } else if (m.command === "saveFocus" && this.focus) {
+      void this.save(
+        "/admin/focus",
+        {
+          limit: Number(m.limit),
+          staleDays: Number(m.staleDays),
+          deadlineDays: Number(m.deadlineDays),
+        },
+        "Focus settings saved.",
+        (v) => (this.focus = v),
+      );
+    } else if (m.command === "saveTriage" && this.triage && this.digest) {
+      const lines = (text: string | undefined) =>
+        String(text ?? "")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l !== "");
+      void (async () => {
+        await this.save(
+          "/admin/triage",
+          {
+            filingEnabled: m.filingEnabled === true,
+            filingConfidence: Number(m.filingConfidence),
+          },
+          "Filing settings saved.",
+          (v) => (this.triage = v),
+        );
+        await this.save(
+          "/admin/digest",
+          { interests: lines(m.interests), mute: lines(m.mute) },
+          "Digest settings saved.",
+          (v) => (this.digest = v),
+        );
+      })();
     } else if (m.command === "saveResilience" && this.resilience) {
       void this.save(
         "/admin/resilience",
@@ -248,6 +327,9 @@ export class SettingsPanel extends SectionPanel {
           apiFetch<LearningSettings>("/admin/learning"),
           apiFetch<SensitiveSettings>("/admin/sensitive"),
           apiFetch<ResilienceSettings>("/admin/resilience"),
+          apiFetch<FocusSettings>("/admin/focus"),
+          apiFetch<TriageSettings>("/admin/triage"),
+          apiFetch<DigestPreferences>("/admin/digest"),
         ],
       );
       this.loadError = undefined;
@@ -314,7 +396,10 @@ export class SettingsPanel extends SectionPanel {
     const w = this.learning;
     const sens = this.sensitive;
     const r = this.resilience;
-    if (!s || !a || !l || !w || !sens || !r) return;
+    const f = this.focus;
+    const tr = this.triage;
+    const dg = this.digest;
+    if (!s || !a || !l || !w || !sens || !r || !f || !tr || !dg) return;
 
     const topicRow = (t: SensitiveTopic | undefined, i: number) => `
         <tr class="st-row">
@@ -371,6 +456,34 @@ export class SettingsPanel extends SectionPanel {
         <div class="sub">A decision is a reply you approve, a draft you discard, or a signal you move to another Direction. Idle means no signal was processed and nothing was decided for the idle time.</div>
         <span></span>
         <div><button id="save-learning">Save learning settings</button></div>
+      </div>
+
+      <h2>Focus</h2>
+      <p class="sub">The Queue lists only the goals you put in focus. The others are Later: they come back by themselves when a signal arrives, a deadline nears, or a review date passes. A goal nobody has touched for a long time is offered back once, with Keep, Later, and Drop.</p>
+      <div class="form">
+        <label for="fo-limit">Goals in focus at most</label>
+        <input id="fo-limit" type="number" min="1" max="20" step="1" value="${f.limit}" />
+        <label for="fo-stale">Ask "still want this?" after (days)</label>
+        <input id="fo-stale" type="number" min="7" max="365" step="1" value="${f.staleDays}" />
+        <label for="fo-deadline">Bring a goal back this many days before its deadline</label>
+        <input id="fo-deadline" type="number" min="1" max="60" step="1" value="${f.deadlineDays}" />
+        <span></span>
+        <div><button id="save-focus">Save focus settings</button></div>
+      </div>
+
+      <h2>Adverts, news, and newsletters</h2>
+      <p class="sub">When the model is confident a message is an advert, news, or a newsletter, and it needs no reply and has no deadline, it is filed to the digest instead of the Queue. Your own Directions always take precedence. Everything filed is in the digest; nothing is hidden. List words or phrases you care about (one per line) and matching items are shown under "For you". Words to mute move items to the end.</p>
+      <div class="form">
+        <label for="tr-on">File them to the digest</label>
+        <div><input id="tr-on" type="checkbox"${tr.filingEnabled ? " checked" : ""} /></div>
+        <label for="tr-conf">Least confidence to file (0.5 to 1)</label>
+        <input id="tr-conf" type="number" min="0.5" max="1" step="0.05" value="${tr.filingConfidence}" />
+        <label for="tr-int">Interests, one per line</label>
+        <textarea id="tr-int" rows="4" spellcheck="false">${esc(dg.interests.join("\n"))}</textarea>
+        <label for="tr-mute">Mute, one per line</label>
+        <textarea id="tr-mute" rows="3" spellcheck="false">${esc(dg.mute.join("\n"))}</textarea>
+        <span></span>
+        <div><button id="save-triage">Save</button></div>
       </div>
 
       <h2>Model calls</h2>

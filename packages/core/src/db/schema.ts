@@ -68,6 +68,8 @@ export const signals = sqliteTable(
     thoughtId: text("thought_id").references(() => thoughts.id),
     directionId: text("direction_id").references(() => directions.id),
     signalKind: text("signal_kind"), // SignalKind from classifier
+    // What the classifier says it is: action, meeting, news, newsletter, advert, other (migration 0016).
+    category: text("category"),
     escalateBy: text("escalate_by"), // ISO-8601, computed at ingest
     dedupeKey: text("dedupe_key").notNull(),
     // Two-sided reply tracking: set when a reply to this thread went out,
@@ -103,6 +105,8 @@ export const thoughts = sqliteTable("thoughts", {
   parentId: text("parent_id"),
   nextAction: text("next_action"),
   reviewAt: text("review_at"),
+  // Set when a Goal is in the operator's focus set (migration 0016); null means Later.
+  focusedAt: text("focused_at"),
   escalateBy: text("escalate_by"), // deadline; checker promotes thought when this passes
   // Commitment JSON (packages/core/src/commitments.ts). States are replaced,
   // previousStates is append-only, so a changed promise keeps its history.

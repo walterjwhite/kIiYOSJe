@@ -106,3 +106,45 @@ describe("/admin/resilience", () => {
     expect((await put({ maxConcurrent: 50 })).status).toBe(400);
   });
 });
+
+describe("/admin/focus, /admin/triage, /admin/digest", () => {
+  const put = (app: ReturnType<typeof appWithDb>, path: string, body: unknown) =>
+    app.request(path, { method: "PUT", headers: headers(), body: JSON.stringify(body) });
+  const get = async (app: ReturnType<typeof appWithDb>, path: string) =>
+    (await (await app.request(path, { headers: headers() })).json()) as Record<string, unknown>;
+
+  it("focus: default limit 3, can be changed, rejects 0", async () => {
+    const app = appWithDb();
+    expect((await get(app, "/admin/focus"))["limit"]).toBe(3);
+    expect((await put(app, "/admin/focus", { limit: 5 })).status).toBe(200);
+    expect((await get(app, "/admin/focus"))["limit"]).toBe(5);
+    expect((await put(app, "/admin/focus", { limit: 0 })).status).toBe(400);
+  });
+
+  it("triage: filing on at 0.85 by default, rejects a confidence below 0.5", async () => {
+    const app = appWithDb();
+    expect(await get(app, "/admin/triage")).toMatchObject({
+      filingEnabled: true,
+      filingConfidence: 0.85,
+    });
+    expect((await put(app, "/admin/triage", { filingConfidence: 0.3 })).status).toBe(400);
+  });
+
+  it("digest: saves interests and mute words", async () => {
+    const app = appWithDb();
+    expect(
+      (await put(app, "/admin/digest", { interests: ["kubernetes"], mute: ["webinar"] })).status,
+    ).toBe(200);
+    expect(await get(app, "/admin/digest")).toEqual({
+      interests: ["kubernetes"],
+      mute: ["webinar"],
+    });
+  });
+
+  it("all three require the token", async () => {
+    const app = appWithDb();
+    for (const path of ["/admin/focus", "/admin/triage", "/admin/digest"]) {
+      expect((await app.request(path)).status).toBe(401);
+    }
+  });
+});
