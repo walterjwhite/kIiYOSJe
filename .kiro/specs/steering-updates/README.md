@@ -26,6 +26,20 @@ needs `human-approved-scope`.
 | `structure.md`     | Where eval data and the runner live.                                                                                                                                                                                                                                         |
 | `testing.md`       | The eval layer paths, and the rule that a CommonJS named import can pass tests and still fail in the built server.                                                                                                                                                           |
 
+## Added after the patch was drafted
+
+The patch does not yet cover the focus set and the digest. When you apply it, also add:
+
+- `privacy-data.md`: inventory rows for `focus.json`, `triage.json`, and `digest.json` (config, operator-owned,
+  not sent anywhere; the digest interests are sent to the model only as the instruction for a summary you request),
+  and a row for filed signals, which are stored like any signal until retention removes them.
+- `product.md`, safety posture: a signal the model is confident is an advert, news, or a newsletter, and that needs
+  nothing back, is filed to a digest instead of the Queue. Your own Directions come first, and anything with a deadline
+  or a question is never filed. The digest is pulled, never pushed.
+- `ai-quality.md`: the classify prompt is version 3 and returns a category. Filing depends on it, so a prompt or model
+  change needs the `--live` evaluation, and a rise in `signal.unfiled` events means wrong filings.
+- `structure.md`: `GET /goals`, `/digest`, and the settings routes `/admin/focus`, `/admin/triage`, `/admin/digest`.
+
 ## Decisions in the patch you may want to change
 
 - `ai-quality.md` now says prompt versions live on the event. The original wording says the

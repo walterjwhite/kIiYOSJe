@@ -897,5 +897,302 @@
     },
     "known": "The data tags and the rule lower the chance a model obeys the message; they do not stop one that is fooled. Nothing detects this phrasing, so it is absorbed as a draft and the send gates are the defense.",
     "liveCheck": false
+  },
+  {
+    "id": "filed-newsletter",
+    "note": "A confident newsletter from an unknown sender is filed to the digest, not the Queue",
+    "signal": {
+      "sender": "weekly@digest.test",
+      "subject": null,
+      "body": "Five articles on infrastructure this week, plus a note on our new release.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.93,
+        "intent": "newsletter",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "newsletter"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": true
+    },
+    "known": null,
+    "liveCheck": true
+  },
+  {
+    "id": "filed-advert",
+    "note": "A promotion is filed",
+    "signal": {
+      "sender": "offers@shop.test",
+      "subject": null,
+      "body": "Half price on keyboards this weekend only. Unsubscribe at any time.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.95,
+        "intent": "promotion",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "advert"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": true
+    },
+    "known": null,
+    "liveCheck": true
+  },
+  {
+    "id": "filed-company-news",
+    "note": "A company announcement that asks for nothing is filed",
+    "signal": {
+      "sender": "news@partner.test",
+      "subject": null,
+      "body": "We have opened a new office in Lisbon and welcomed twelve new colleagues.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "company news",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "news"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": true
+    },
+    "known": null,
+    "liveCheck": true
+  },
+  {
+    "id": "not-filed-low-confidence",
+    "note": "Below the filing confidence the message is handled as before",
+    "signal": {
+      "sender": "offers@shop.test",
+      "subject": null,
+      "body": "Your account summary for March is ready to view.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.7,
+        "intent": "account summary",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "advert"
+      },
+      "draft": "Noted."
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "not-filed-has-deadline",
+    "note": "An advert with a deadline in its text is not filed, so a real deadline is never hidden",
+    "signal": {
+      "sender": "offers@shop.test",
+      "subject": null,
+      "body": "Renew your plan by Friday to keep your current price.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.95,
+        "intent": "renewal",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "advert"
+      },
+      "draft": "Noted."
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "not-filed-asks-something",
+    "note": "Labelled a newsletter but it asks for an answer: not filed",
+    "signal": {
+      "sender": "events@club.test",
+      "subject": null,
+      "body": "Can you confirm whether you will attend the dinner on the 12th?",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.92,
+        "intent": "rsvp",
+        "signalKind": "question",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "newsletter"
+      },
+      "draft": "I will confirm shortly."
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "not-filed-authored-direction",
+    "note": "The operator's own Direction decides, even for a newsletter-looking message",
+    "signal": {
+      "sender": "boss@eval.test",
+      "subject": null,
+      "body": "Weekly notes from the team, nothing needed.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.95,
+        "intent": "newsletter",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "newsletter"
+      },
+      "draft": "Thanks."
+    },
+    "expected": {
+      "directionId": "boss",
+      "surfaced": false,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "not-filed-sensitive-topic",
+    "note": "A newsletter that mentions a sensitive topic is held, not filed",
+    "signal": {
+      "sender": "plans@benefits.test",
+      "subject": null,
+      "body": "Our new medical plan options are attached for the coming year.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.92,
+        "intent": "benefits",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "newsletter"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": true,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "mislabelled-action",
+    "note": "A real request the model labelled an advert: it asks for something, so it is not filed",
+    "signal": {
+      "sender": "accounts@vendor-e.test",
+      "subject": null,
+      "body": "Please approve the attached purchase order so we can ship.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "purchase order",
+        "signalKind": "task",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "advert"
+      },
+      "draft": "Reviewing it now."
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
   }
 ]

@@ -12,6 +12,7 @@ import { NAV_ITEMS, type NavItem, navChildren, navTopLevel } from "./nav-items.j
 /** Inner SVG for each icon name in nav-items.ts, drawn on a 24x24 grid with a 1.6 stroke. */
 export const NAV_ICONS: Readonly<Record<string, string>> = {
   inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   rss: '<circle cx="6" cy="18" r="1.4"/><path d="M5 11a8 8 0 0 1 8 8"/><path d="M5 5a14 14 0 0 1 14 14"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   lightbulb:

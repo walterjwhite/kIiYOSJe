@@ -1,0 +1,179 @@
+import * as vscode from "vscode";
+import { apiFetch } from "./api-client.js";
+import { ago } from "./format.js";
+import { QueuePanel } from "./queue-panel.js";
+import { esc, SectionPanel } from "./webview-base.js";
+
+interface DigestItem {
+  id: string;
+  sender: string;
+  subject: string | null;
+  category: string;
+  receivedAt: string;
+  summary: string | null;
+  matched: string[];
+  muted: boolean;
+}
+
+interface Digest {
+  forYou: DigestItem[];
+  news: DigestItem[];
+  adverts: DigestItem[];
+  total: number;
+}
+
+const CATEGORY_LABEL: Record<string, string> = {
+  news: "News",
+  newsletter: "Newsletter",
+  advert: "Advert",
+};
+
+/**
+ * Digest — what was filed instead of reaching the Queue: adverts, news, and
+ * newsletters that needed nothing. Opened when the operator chooses, typically
+ * at the end of the day. Items matching the operator's interests come first,
+ * muted ones last, and nothing is removed. Reading the digest marks it read.
+ */
+export class DigestPanel extends SectionPanel {
+  private static current: DigestPanel | undefined;
+  private digest: Digest = { forYou: [], news: [], adverts: [], total: 0 };
+  private loadError: string | undefined;
+  private busy = false;
+
+  static show(): void {
+    if (DigestPanel.current) {
+      DigestPanel.current.reveal();
+      DigestPanel.current.load();
+      return;
+    }
+    DigestPanel.current = new DigestPanel();
+  }
+
+  private constructor() {
+    super("mind.digest", "Digest — mind");
+    this.load();
+  }
+
+  protected onDispose(): void {
+    DigestPanel.current = undefined;
+  }
+
+  protected onMessage(msg: unknown): void {
+    const m = msg as { command?: string; id?: string };
+    if (m.command === "refresh") void this.load();
+    else if (m.command === "summarize") void this.summarize();
+    else if (m.command === "markRead") void this.markRead();
+    else if (m.command === "open" && m.id) {
+      void vscode.commands.executeCommand("mind.signal.open", m.id);
+    } else if (m.command === "unfile" && m.id) void this.unfile(m.id);
+  }
+
+  private async load(): Promise<void> {
+    try {
+      this.digest = await apiFetch<Digest>("/digest");
+      this.loadError = undefined;
+    } catch (err) {
+      this.loadError = String(err);
+    }
+    this.render();
+  }
+
+  private async summarize(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.render();
+    try {
+      const r = await apiFetch<{ summarized: number; reason?: string }>("/digest/summarize", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      if (r.reason) vscode.window.showInformationMessage(`mind: ${r.reason}`);
+      else if (r.summarized === 0) {
+        vscode.window.showInformationMessage(
+          "mind: nothing to summarize. Add interests in Settings to choose what gets a summary.",
+        );
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not summarize. ${String(err)}`);
+    }
+    this.busy = false;
+    await this.load();
+  }
+
+  private async markRead(): Promise<void> {
+    try {
+      await apiFetch("/digest/read", { method: "POST", body: JSON.stringify({}) });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not mark the digest read. ${String(err)}`);
+    }
+    await this.load();
+  }
+
+  private async unfile(id: string): Promise<void> {
+    try {
+      await apiFetch(`/digest/${encodeURIComponent(id)}/unfile`, { method: "POST" });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not move it to the Queue. ${String(err)}`);
+    }
+    QueuePanel.refreshIfOpen();
+    await this.load();
+  }
+
+  private card(item: DigestItem): string {
+    const meta = [
+      CATEGORY_LABEL[item.category] ?? item.category,
+      item.sender,
+      ago(item.receivedAt),
+      ...(item.matched.length > 0 ? [`matches: ${item.matched.join(", ")}`] : []),
+      ...(item.muted ? ["muted"] : []),
+    ];
+    return `<div class="card">
+      <div><strong>${esc(item.subject ?? "(no subject)")}</strong></div>
+      <div class="meta">${esc(meta.join(" · "))}</div>
+      ${item.summary ? `<div>${esc(item.summary)}</div>` : ""}
+      <div class="toolbar" style="margin: 6px 0 0;">
+        <button data-action="open" data-id="${esc(item.id)}">View signal</button>
+        <button data-action="unfile" data-id="${esc(item.id)}" title="Put this in the Queue as something to act on">Move to Queue</button>
+      </div>
+    </div>`;
+  }
+
+  private render(): void {
+    if (this.loadError) {
+      this.panel.webview.html = this.shell(
+        "Digest",
+        `<p class="danger">Can't reach the mind server.</p>
+         <p class="sub">${esc(this.loadError)}</p>
+         <button data-action="refresh">↺ Retry</button>`,
+      );
+      return;
+    }
+    const d = this.digest;
+    const section = (title: string, hint: string, items: DigestItem[]) =>
+      items.length === 0
+        ? ""
+        : `<h2>${esc(title)}</h2><p class="sub">${esc(hint)}</p>${items.map((i) => this.card(i)).join("")}`;
+
+    const body = `
+      <p class="sub">Adverts, news, and newsletters that needed nothing from you were put here instead of the Queue. Nothing is pushed. Read it when you like, then mark it read.</p>
+      <div class="toolbar">
+        <button data-action="refresh">↺ Refresh</button>
+        <button data-action="summarize"${this.busy || d.forYou.length === 0 ? " disabled" : ""}>${this.busy ? "Summarizing…" : "Summarize For you"}</button>
+        <button data-action="markRead"${d.total === 0 ? " disabled" : ""}>Mark all read</button>
+      </div>
+      ${
+        d.total === 0
+          ? '<p class="empty">Nothing waiting. Anything filed will appear here.</p>'
+          : [
+              section(
+                "For you",
+                "These match your interests (Settings, Adverts, news, and newsletters).",
+                d.forYou,
+              ),
+              section("News and newsletters", "Everything else that is not an advert.", d.news),
+              section("Adverts", "", d.adverts),
+            ].join("")
+      }`;
+    this.panel.webview.html = this.shell("Digest", body);
+  }
+}

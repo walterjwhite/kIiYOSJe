@@ -47,6 +47,7 @@ export const INJECTION_HOLD: ClassifierOutput = {
   sensitiveTopics: [],
   answerable: false,
   answerBlocker: null,
+  category: "other",
 };
 
 // Pattern layer only. Created once; it holds compiled patterns, no per-message state.

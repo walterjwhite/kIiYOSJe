@@ -1,7 +1,7 @@
 {
   "name": "mind-vscode",
   "displayName": "mind",
-  "description": "Local attention manager — Queue, Signals, Directions, Learnings, Analytics, Journal, Devices",
+  "description": "Local attention manager — Queue, Digest, Signals, Directions, Learnings, Analytics, Journal, Devices",
   "version": "0.0.1",
   "publisher": "mind-local",
   "license": "BSD-3-Clause",
@@ -37,6 +37,10 @@
       {
         "command": "mind.analytics",
         "title": "mind: Open Analytics"
+      },
+      {
+        "command": "mind.digest",
+        "title": "mind: Open Digest"
       },
       {
         "command": "mind.journal",

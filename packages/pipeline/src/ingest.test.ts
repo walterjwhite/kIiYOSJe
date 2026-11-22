@@ -8,8 +8,14 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { eq } from "drizzle-orm";
 import * as schema from "@mind/core";
-import { directions, parseCommitment, writeSensitiveSettings } from "@mind/core";
+import {
+  directions,
+  parseCommitment,
+  writeSensitiveSettings,
+  writeTriageSettings,
+} from "@mind/core";
 import type { NewSignal } from "@mind/core";
+import type { ClassifierOutput } from "./classify.js";
 import { AdapterRegistry } from "./adapter-registry.js";
 import { ensureFallbackDirection } from "./fallback-direction.js";
 import { ingest, markThreadAwaitingReply, type IngestOverrides } from "./ingest.js";
@@ -635,5 +641,136 @@ describe("ingest: deadline grounding", () => {
     expect(p.deadlineSource).toBeNull();
     const when = new Date(p.escalateBy ?? "").getTime();
     expect(when).toBeGreaterThan(asked.receivedAt.getTime());
+  });
+});
+
+describe("ingest: filing adverts, news, and newsletters to the digest", () => {
+  const saved: Record<string, string | undefined> = {};
+  beforeEach(() => {
+    for (const key of ["MIND_CONFIG_DIR", "MIND_DATA_DIR"]) {
+      saved[key] = process.env[key];
+      process.env[key] = mkdtempSync(join(tmpdir(), "mind-ingest-filing-"));
+    }
+  });
+  afterEach(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const bulk: NewSignal = {
+    ...signal,
+    externalId: "m-news",
+    sender: "news@digest.example.test",
+    subject: "This week in infrastructure",
+    body: "Three articles you may like this week, and a note on our new release.",
+  };
+  const newsletter = {
+    ...classifier,
+    confidence: 0.92,
+    signalKind: "information" as const,
+    category: "newsletter" as const,
+  };
+
+  function withFallback() {
+    const db = setup("absorb", 0.5);
+    ensureFallbackDirection(db);
+    return db;
+  }
+  const run = (db: ReturnType<typeof setup>, sig: NewSignal, out: ClassifierOutput) =>
+    ingest(db, sig, new AdapterRegistry(), { classifierOutput: out, draftBody: "Noted." });
+
+  it("files a confident newsletter: no Thought, no draft, category stored", async () => {
+    const db = withFallback();
+    const result = await run(db, bulk, newsletter);
+
+    expect(result.disposition).toBe("filed");
+    expect(result.thoughtId).toBeNull();
+    expect(result.actionId).toBeNull();
+    expect(result.reason).toBe("filed to the digest: newsletter");
+    const row = db.select().from(schema.signals).all()[0];
+    expect(row?.disposition).toBe("filed");
+    expect(row?.category).toBe("newsletter");
+    expect(db.select().from(schema.thoughts).all()).toHaveLength(0);
+    expect(db.select().from(schema.actions).all()).toHaveLength(0);
+  });
+
+  it("records the category and the reason on the event, not the message", async () => {
+    const db = withFallback();
+    await run(db, bulk, newsletter);
+    const event = db
+      .select()
+      .from(schema.events)
+      .all()
+      .find((e) => e.kind === "signal.processed");
+    const payload = JSON.parse(event?.payload ?? "{}") as { category: string; reason: string };
+    expect(payload.category).toBe("newsletter");
+    expect(payload.reason).toContain("filed");
+    expect(event?.payload).not.toContain("infrastructure");
+  });
+
+  it("does not file below the operator's confidence, and handles it as before", async () => {
+    const db = withFallback();
+    const result = await run(
+      db,
+      { ...bulk, externalId: "m-lowconf" },
+      { ...newsletter, confidence: 0.7 },
+    );
+    expect(result.disposition).not.toBe("filed");
+  });
+
+  it("does not file a message that asks something, however it is labelled", async () => {
+    const db = withFallback();
+    const result = await run(
+      db,
+      { ...bulk, externalId: "m-q", body: "Can you confirm your attendance?" },
+      { ...newsletter, signalKind: "question" },
+    );
+    expect(result.disposition).not.toBe("filed");
+  });
+
+  it("does not file a message with a deadline in its text", async () => {
+    const db = withFallback();
+    const result = await run(
+      db,
+      { ...bulk, externalId: "m-dl", body: "Register by Friday to get the early price." },
+      { ...newsletter, category: "advert" },
+    );
+    expect(result.disposition).not.toBe("filed");
+  });
+
+  it("leaves a message to the operator's own Direction", async () => {
+    const db = withFallback();
+    const result = await run(db, { ...signal, externalId: "m-alice" }, newsletter);
+    expect(result.disposition).toBe("absorbed");
+  });
+
+  it("does not file a message held for a sensitive topic", async () => {
+    const db = withFallback();
+    const result = await run(
+      db,
+      { ...bulk, externalId: "m-med", body: "Our new medical plan options are attached." },
+      { ...newsletter, category: "advert" },
+    );
+    expect(result.disposition).toBe("escalated");
+  });
+
+  it("files nothing when the operator turned filing off", async () => {
+    writeTriageSettings({ filingEnabled: false, filingConfidence: 0.85 });
+    const db = withFallback();
+    const result = await run(db, bulk, newsletter);
+    expect(result.disposition).not.toBe("filed");
+  });
+
+  it("treats a message with no category as not fileable", async () => {
+    const db = withFallback();
+    const { category: _omit, ...noCategory } = newsletter;
+    const result = await run(
+      db,
+      { ...bulk, externalId: "m-nocat" },
+      noCategory as ClassifierOutput,
+    );
+    expect(result.disposition).not.toBe("filed");
   });
 });

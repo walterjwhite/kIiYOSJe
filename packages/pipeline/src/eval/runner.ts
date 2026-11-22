@@ -91,6 +91,7 @@ async function runOne(
     known: fixture.known,
     expectedDirectionId: fixture.expected.directionId,
     expectedSurfaced: fixture.expected.surfaced,
+    expectedFiled: fixture.expected.filed,
   };
   const { db, close } = openDb();
   try {

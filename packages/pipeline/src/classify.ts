@@ -99,7 +99,8 @@ it ("I'll send it Friday", "by end of week"), compute that ISO-8601 datetime
 the same way. This is the promise date, which is not always the reply deadline.
 Return null when no date is given — do not invent one.
 For signalKind: question | task | acknowledgement | information | event | other.
-For answerBlocker: if answerable=false, name the single thing that blocks an answer.`;
+For answerBlocker: if answerable=false, name the single thing that blocks an answer.
+For category, choose one: action (the recipient is asked to do, answer, or decide something), meeting (an invitation or a change to a meeting), news (a company or industry announcement), newsletter (a recurring bulk digest or mailing list), advert (marketing or a promotion), other. If the message asks the recipient for anything, the category is action, whatever else it contains.`;
 }
 
 export async function classify(input: ClassifyInput): Promise<ClassifierOutput> {

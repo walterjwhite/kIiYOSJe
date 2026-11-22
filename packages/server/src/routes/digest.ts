@@ -1,0 +1,145 @@
+/**
+ * /digest — what was filed instead of reaching the Queue, read once a day.
+ *
+ * GET  /digest              unread filed signals, grouped (For you, news, adverts)
+ * POST /digest/read         mark items (or all unread) as read
+ * POST /digest/:id/unfile   move a filed signal into the Queue as a Thought
+ * POST /digest/summarize    summarize up to 10 items with the configured model
+ *
+ * Pulled, never pushed. Nothing here is removed: reading marks `reviewedAt`.
+ * See `.kiro/specs/focus-and-triage`.
+ */
+
+import { zValidator } from "@hono/zod-validator";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
+import { aiConfigured, digestPreferences, events, newId, signals, thoughts } from "@mind/core";
+import type { Db } from "@mind/core";
+import { buildDigest, summarizeForDigest } from "@mind/pipeline";
+
+/** Most items one request lists or summarizes. */
+const LIST_LIMIT = 300;
+const SUMMARY_LIMIT = 10;
+
+export interface DigestDeps {
+  readonly summarize: typeof summarizeForDigest;
+}
+
+const IdsSchema = z.object({ ids: z.array(z.string()).max(LIST_LIMIT).optional() });
+
+function unread(db: Db) {
+  return db
+    .select()
+    .from(signals)
+    .where(and(eq(signals.disposition, "filed"), isNull(signals.reviewedAt)))
+    .orderBy(desc(signals.receivedAt))
+    .limit(LIST_LIMIT)
+    .all();
+}
+
+const toDigestSignal = (r: typeof signals.$inferSelect) => ({
+  id: r.id,
+  sender: r.sender,
+  subject: r.subject,
+  body: r.body,
+  category: r.category,
+  receivedAt: r.receivedAt,
+  summary: r.transformedSummary,
+});
+
+function record(db: Db, kind: string, payload: Record<string, unknown>): void {
+  db.insert(events)
+    .values({ id: newId(), actor: "user", kind, payload: JSON.stringify(payload) })
+    .run();
+}
+
+export function digestRouter(db: Db, deps: DigestDeps = { summarize: summarizeForDigest }) {
+  const app = new Hono();
+
+  app.get("/", (c) => {
+    return c.json(buildDigest(unread(db).map(toDigestSignal), digestPreferences()));
+  });
+
+  app.post("/read", zValidator("json", IdsSchema), (c) => {
+    const { ids } = c.req.valid("json");
+    const targets = ids
+      ? db
+          .select({ id: signals.id })
+          .from(signals)
+          .where(
+            and(
+              inArray(signals.id, ids),
+              eq(signals.disposition, "filed"),
+              isNull(signals.reviewedAt),
+            ),
+          )
+          .all()
+      : unread(db);
+    const now = new Date().toISOString();
+    for (const t of targets) {
+      db.update(signals).set({ reviewedAt: now }).where(eq(signals.id, t.id)).run();
+    }
+    record(db, "digest.read", { count: targets.length });
+    return c.json({ ok: true, count: targets.length });
+  });
+
+  app.post("/:id/unfile", (c) => {
+    const { id } = c.req.param();
+    const row = db.select().from(signals).where(eq(signals.id, id)).get();
+    if (!row || row.disposition !== "filed") return c.json({ error: "Not a filed signal" }, 404);
+
+    const thoughtId = newId();
+    db.insert(thoughts)
+      .values({
+        id: thoughtId,
+        title: row.subject?.trim() || `Signal from ${row.sender}`,
+        body: row.body,
+        state: "active",
+        directionId: row.directionId,
+      })
+      .run();
+    db.update(signals)
+      .set({ disposition: "escalated", thoughtId, reviewedAt: new Date().toISOString() })
+      .where(eq(signals.id, id))
+      .run();
+    record(db, "signal.unfiled", { signalId: id, thoughtId });
+    return c.json({ ok: true, thoughtId });
+  });
+
+  app.post("/summarize", zValidator("json", IdsSchema), async (c) => {
+    if (!aiConfigured()) {
+      return c.json({ summarized: 0, reason: "No model is configured." });
+    }
+    const { ids } = c.req.valid("json");
+    const prefs = digestPreferences();
+    const wanted = ids ? new Set(ids) : null;
+    const digest = buildDigest(unread(db).map(toDigestSignal), prefs);
+    // By default: the items the operator said they care about, news and newsletters only.
+    const candidates = (
+      wanted ? [...digest.forYou, ...digest.news, ...digest.adverts] : digest.forYou
+    )
+      .filter((i) => (wanted ? wanted.has(i.id) : i.category !== "advert"))
+      .filter((i) => i.summary === null)
+      .slice(0, SUMMARY_LIMIT);
+
+    let summarized = 0;
+    for (const item of candidates) {
+      const row = db.select().from(signals).where(eq(signals.id, item.id)).get();
+      if (!row) continue;
+      const text = await deps.summarize({
+        body: row.body,
+        subject: row.subject,
+        interests: prefs.interests,
+      });
+      if (text === null) continue;
+      // The original body stays; this is only what the digest shows by default.
+      db.update(signals).set({ transformedSummary: text }).where(eq(signals.id, item.id)).run();
+      summarized++;
+    }
+    record(db, "digest.summarized", { requested: candidates.length, summarized });
+    return c.json({ summarized, requested: candidates.length });
+  });
+
+  return app;
+}

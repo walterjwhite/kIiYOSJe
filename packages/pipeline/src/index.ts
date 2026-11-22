@@ -30,3 +30,5 @@ export * from "./classifier-stub.js";
 export * from "./retention.js";
 export * from "./status-writer.js";
 export * from "./transform.js";
+export * from "./digest.js";
+export * from "./triage.js";

@@ -12,7 +12,7 @@
  */
 
 import { Hono } from "hono";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -54,7 +54,8 @@ export function buildSummaryInput(db: Db, now: Date): SummaryInput {
       .where(
         and(
           sql`${signals.receivedAt} >= ${start.toISOString()}`,
-          eq(signals.disposition, "absorbed"),
+          // Filed signals wait for the digest; they did not reach the operator either.
+          inArray(signals.disposition, ["absorbed", "filed"]),
         ),
       )
       .get()?.count ?? 0;

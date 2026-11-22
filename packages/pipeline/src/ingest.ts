@@ -32,6 +32,7 @@ import {
   newCommitment,
   newId,
   operatorAddresses,
+  triageSettings,
   parseCommitment,
   sameCommitmentText,
   sensitiveSettings,
@@ -65,6 +66,7 @@ import { normalize } from "./normalize.js";
 import { CLASSIFY_PROMPT_VERSION, DRAFT_PROMPT_VERSION } from "./prompt-versions.js";
 import { ModelDeferral } from "./resilience.js";
 import { findSensitiveTopics } from "./sensitive.js";
+import { shouldFile } from "./triage.js";
 import { transform } from "./transform.js";
 
 export interface IngestOverrides {
@@ -349,6 +351,28 @@ export async function ingest(
       shouldSend = false;
       reason = `sensitive topic: ${sensitive.join(", ")}`;
     }
+
+    // An advert, news item, or newsletter that needs nothing waits for the digest
+    // instead of becoming a Thought. Only a signal that was going to be absorbed
+    // can be filed, and an authored Direction's own rules come first (triage.ts).
+    if (disposition === "absorbed") {
+      const filing = shouldFile({
+        category: classifierOut.category ?? "other",
+        confidence: classifierOut.confidence,
+        signalKind: classifierOut.signalKind,
+        hasCommitment: classifierOut.commitment !== null,
+        hasDeadline: deadline.value !== null,
+        matchedAuthoredDirection: !match.isFallback,
+        isCalendarEvent: signal.kind === "event",
+        held: injection !== null || sensitive.length > 0,
+        settings: triageSettings(),
+      });
+      if (filing.file) {
+        disposition = "filed";
+        shouldSend = false;
+        reason = `filed to the digest: ${filing.category}`;
+      }
+    }
   }
 
   // ── 6. Record ─────────────────────────────────────────────────────────────
@@ -421,6 +445,7 @@ export async function ingest(
     directionId: match?.direction.id ?? null,
     thoughtId,
     signalKind: classifierOut.signalKind,
+    category: classifierOut.category ?? "other",
     escalateBy,
     dedupeKey: key,
   };
@@ -658,6 +683,7 @@ export async function ingest(
         commitmentStatus: commitment?.status ?? null,
         commitmentSuperseded: commitmentEvent?.kind === "commitment.superseded",
         escalateBy,
+        category: classifierOut.category ?? "other",
         promptVersions: { classify: CLASSIFY_PROMPT_VERSION, draft: DRAFT_PROMPT_VERSION },
         deadlineSource: deadline.source,
         deadlineDropped: deadline.droppedModelDate,

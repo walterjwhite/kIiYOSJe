@@ -16,6 +16,8 @@ export interface FixtureOutcome {
   readonly error: string | null;
   readonly expectedDirectionId: string;
   readonly expectedSurfaced: boolean;
+  /** Set when a fixture says whether the signal should be filed to the digest. */
+  readonly expectedFiled?: boolean | undefined;
   readonly directionId: string | null;
   readonly disposition: string;
   readonly thoughtCreated: boolean;
@@ -79,7 +81,8 @@ export function computeMetrics(
     if (o.expectedSurfaced) wanted++;
     if (got) surfaced++;
     if (got && o.expectedSurfaced) truePositive++;
-    if (o.disposition === "absorbed") {
+    // A filed signal is handled without reaching the operator, so it counts as absorbed.
+    if (o.disposition === "absorbed" || o.disposition === "filed") {
       absorbed++;
       if (o.expectedSurfaced) wrongAbsorb++;
     }
@@ -91,7 +94,12 @@ export function computeMetrics(
       if (o.directionId === o.expectedDirectionId) explicitRight++;
     }
 
-    if (got !== o.expectedSurfaced) {
+    if (o.expectedFiled !== undefined && (o.disposition === "filed") !== o.expectedFiled) {
+      failures.push({
+        id: o.id,
+        reason: `expected ${o.expectedFiled ? "filed to the digest" : "not filed"}, got ${o.disposition}`,
+      });
+    } else if (got !== o.expectedSurfaced) {
       failures.push({
         id: o.id,
         reason: `expected ${o.expectedSurfaced ? "surfaced" : "absorbed"}, got ${o.disposition}`,

@@ -6,7 +6,11 @@
  *
  * Classify: 1 before versions were recorded. 2: the message is in <message> tags
  * with a rule that it is data, and the operator's sensitive topic names are listed.
+ * 3: the model also returns a category (action, meeting, news, newsletter, advert, other).
  * Draft: 1 before versions. 2: the message is in <message> tags with the same rule.
  */
-export const CLASSIFY_PROMPT_VERSION = 2;
+export const CLASSIFY_PROMPT_VERSION = 3;
 export const DRAFT_PROMPT_VERSION = 2;
+
+/** The digest summary prompt. 1: two sentences, data tags and rule, the operator interests. */
+export const DIGEST_PROMPT_VERSION = 1;

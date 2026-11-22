@@ -17,5 +17,6 @@ export function unclassified(): ClassifierOutput {
     sensitiveTopics: [],
     answerable: false,
     answerBlocker: "classifier not configured",
+    category: "other",
   };
 }

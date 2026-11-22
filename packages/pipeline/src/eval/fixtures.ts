@@ -32,6 +32,8 @@ export const FixtureSchema = z.object({
     directionId: z.string().min(1),
     /** Whether a human would want to see this signal as a Thought. */
     surfaced: z.boolean(),
+    /** When set, whether the signal should be filed to the digest, or must not be. */
+    filed: z.boolean().optional(),
   }),
   /** Why the pipeline is known to disagree with the label. Excluded from the floors. */
   known: z.string().nullable().default(null),

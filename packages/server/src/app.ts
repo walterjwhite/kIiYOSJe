@@ -15,6 +15,7 @@ import { chartersRouter } from "./routes/charters.js";
 import { devicesRouter } from "./routes/devices.js";
 import { directionsRouter } from "./routes/directions.js";
 import { eventsRouter } from "./routes/events.js";
+import { digestRouter } from "./routes/digest.js";
 import { goalsRouter } from "./routes/goals.js";
 import { healthRouter } from "./routes/health.js";
 import { learningsRouter } from "./routes/learnings.js";
@@ -37,6 +38,7 @@ export function buildApp(db: Db, adapters: AdapterRegistry) {
 
   app.route("/health", healthRouter(adapters, db));
   app.route("/goals", goalsRouter(db));
+  app.route("/digest", digestRouter(db));
   app.route("/brief", briefRouter(db));
   app.route("/thoughts", thoughtsRouter(db));
   // Same base path as thoughts: /thoughts/:id/charters. A charter is a child

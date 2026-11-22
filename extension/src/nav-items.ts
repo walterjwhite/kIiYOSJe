@@ -4,7 +4,7 @@
  * Two kinds of row: a section link, and a collapsed group for the screens that
  * answer "what did the machine do" rather than "what needs me". Model Trace
  * and System Events live behind Developer so the default path stays
- * Queue → Signals → Directions → Learnings → Analytics → Journal.
+ * Queue → Digest → Signals → Directions → Learnings → Analytics → Journal.
  */
 
 export interface NavItem {
@@ -42,6 +42,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Queue",
     icon: "inbox",
     command: "mind.queue",
+  },
+  {
+    id: "digest",
+    label: "Digest",
+    icon: "mail",
+    command: "mind.digest",
   },
   {
     id: "signals",
@@ -103,6 +109,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 const ORDER: readonly string[] = [
   "queue",
+  "digest",
   "signals",
   "directions",
   "learnings",

@@ -9,6 +9,17 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Focus set. Mark up to 3 goals (a setting, 1 to 20) as in focus; the Queue lists only those and their
+  sub-goals. Later goals come back under "Needs a look", with the reason, when a signal arrives, a deadline
+  nears (3 days by default), or a review date passes. A goal untouched for 30 days is offered once as "Still
+  want this?" with Keep, Later, and Drop. A full focus set asks which goal to move to Later. Goals can now
+  have a review date and a deadline set from the Queue ("Dates…"). The Later list shows no count.
+- Digest. The model now labels each message (action, meeting, news, newsletter, advert, other). A confident
+  advert, news item, or newsletter that asks for nothing and has no deadline or commitment is filed to a Digest
+  screen instead of the Queue, unless one of your own Directions matched. List interests to see matching items first,
+  and mute words to move items to the end; nothing is hidden. "Summarize For you" writes two-sentence summaries
+  with your model, on request, up to 10 at a time. Move any item to the Queue if it was filed wrongly. Classify
+  prompt version 3. Settings: Focus, and Adverts, news, and newsletters.
 - A signal that arrives while the model is unavailable is held, not guessed. It is stored,
   the reason and the next try are recorded, and a worker retries it after a minute,
   doubling up to an hour, for up to 8 tries, then escalates it with the reason. While

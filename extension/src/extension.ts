@@ -5,6 +5,7 @@ import { apiFetch } from "./api-client.js";
 import { DevicesPanel } from "./devices-panel.js";
 import { editDirections, newDirection, reloadDirectionsOnSave } from "./direction-files.js";
 import { DirectionsPanel } from "./directions-panel.js";
+import { DigestPanel } from "./digest-panel.js";
 import { JournalPanel } from "./journal-panel.js";
 import { LearningsPanel } from "./learnings-panel.js";
 import { ModelTracePanel } from "./model-trace-panel.js";
@@ -84,6 +85,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("mind.analytics", () => AnalyticsPanel.show()),
   );
   context.subscriptions.push(
+    vscode.commands.registerCommand("mind.digest", () => DigestPanel.show()),
     vscode.commands.registerCommand("mind.journal", () => JournalPanel.show()),
   );
   context.subscriptions.push(
