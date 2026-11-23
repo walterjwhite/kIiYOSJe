@@ -69,6 +69,8 @@ const AiConfigRequestSchema = z.object({
     "google",
     "openai-compatible",
     "copilot",
+    "groq",
+    "cerebras",
     "kiro",
     "copilot-cli",
   ]),

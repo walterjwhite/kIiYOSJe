@@ -24,6 +24,7 @@ export * from "./link.js";
 export * from "./link-quality.js";
 export * from "./match.js";
 export * from "./normalize.js";
+export * from "./call-queue.js";
 export * from "./resilience.js";
 export * from "./prompt-versions.js";
 export * from "./classifier-stub.js";

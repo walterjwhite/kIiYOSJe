@@ -38,6 +38,7 @@ interface ResilienceSettings {
   breakerFailures: number;
   breakerResetSeconds: number;
   maxConcurrent: number;
+  maxPerMinute: number;
 }
 
 interface SensitiveTopic {
@@ -118,7 +119,8 @@ const SETTINGS_SCRIPT = `
       retryDelayMs: Number(val('rs-delay')),
       breakerFailures: Number(val('rs-failures')),
       breakerResetSeconds: Number(val('rs-reset')),
-      maxConcurrent: Number(val('rs-concurrent'))
+      maxConcurrent: Number(val('rs-concurrent')),
+      maxPerMinute: Number(val('rs-per-minute'))
     });
   });
   var sensitive = document.getElementById('save-sensitive');
@@ -208,6 +210,7 @@ export class SettingsPanel extends SectionPanel {
       breakerFailures?: number;
       breakerResetSeconds?: number;
       maxConcurrent?: number;
+      maxPerMinute?: number;
       limit?: number;
       staleDays?: number;
       deadlineDays?: number;
@@ -289,6 +292,7 @@ export class SettingsPanel extends SectionPanel {
           breakerFailures: Number(m.breakerFailures),
           breakerResetSeconds: Number(m.breakerResetSeconds),
           maxConcurrent: Number(m.maxConcurrent),
+          maxPerMinute: Number(m.maxPerMinute),
         },
         "Model call settings saved.",
         (v) => (this.resilience = v),
@@ -487,7 +491,7 @@ export class SettingsPanel extends SectionPanel {
       </div>
 
       <h2>Model calls</h2>
-      <p class="sub">How mind protects itself from a slow or failing model. Each call has a time limit and retries a temporary failure (timeout, rate limit, server error) with a growing wait. After several failures in a row it stops calling the model for a while, and messages wait for you instead of being answered. At most this many calls run at once. Changes apply to the next call.</p>
+      <p class="sub">How mind protects itself from a slow or failing model. Each call has a time limit and retries a temporary failure (timeout, rate limit, server error) with a growing wait. After several failures in a row it stops calling the model for a while, and messages wait for you instead of being answered. Calls wait in one line: at most this many run at once, and no more than the per-minute number start in any minute (0 for no limit). Anything you are waiting on in the editor goes ahead of messages arriving in the background. When a provider says to slow down, mind waits as long as it asks. Changes apply to the next call.</p>
       <div class="form">
         <label for="rs-timeout">Time limit (seconds)</label>
         <input id="rs-timeout" type="number" min="5" max="900" step="1" value="${r.timeoutSeconds}" />
@@ -501,6 +505,8 @@ export class SettingsPanel extends SectionPanel {
         <input id="rs-reset" type="number" min="5" max="3600" step="1" value="${r.breakerResetSeconds}" />
         <label for="rs-concurrent">Calls at once</label>
         <input id="rs-concurrent" type="number" min="1" max="8" step="1" value="${r.maxConcurrent}" />
+        <label for="rs-per-minute">Calls per minute (0 for no limit)</label>
+        <input id="rs-per-minute" type="number" min="0" max="600" step="1" value="${r.maxPerMinute}" />
         <span></span>
         <div><button id="save-resilience">Save model call settings</button></div>
       </div>

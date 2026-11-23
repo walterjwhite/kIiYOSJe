@@ -2,47 +2,53 @@
  * Protects model calls from a slow or failing provider, using `cockatiel` (MIT).
  *
  * Per call, outermost first: retry with exponential backoff and jitter, a
- * circuit breaker, a concurrency cap (with a bounded queue), and a timeout that
- * aborts the request. The numbers come from `resilience.json`
- * (`@mind/core` resilience-settings.ts). One policy instance is shared by every
- * model call in the process, so the breaker sees all of them. Changing the
- * settings builds a fresh policy on the next call.
+ * circuit breaker, the shared call queue (call-queue.ts: calls at once, calls
+ * per minute, operator work first), and a timeout that aborts the request. The
+ * timeout starts when the call leaves the queue, so waiting does not count. The
+ * numbers come from `resilience.json` (`@mind/core` resilience-settings.ts). One
+ * policy instance and one queue are shared by every model call in the process,
+ * so the breaker and the limits see all of them. Changing the settings builds a
+ * fresh policy on the next call; calls already waiting keep their place.
  *
  * What fails: a timeout, HTTP 408, 409, 429 and 5xx, and a dropped connection are
- * retried. A bad request, bad credentials, or an answer that is not valid
- * structure are not, because asking again does not change them. When the breaker
- * is open, or too many calls are already waiting, the call fails at once with a
- * `ModelUnavailableError`. Callers treat that like any model failure: the signal
- * is held for the operator, never absorbed.
+ * retried. A 429 also pauses every new call for the provider's `retry-after`
+ * (or the first retry delay when there is none). If that pause is longer than a
+ * minute the call is not kept waiting: it fails with `rate_limited` and the
+ * signal is deferred (deferred-retry.ts). A bad request, bad credentials, or an
+ * answer that is not valid structure are not retried, because asking again does
+ * not change them. When the breaker is open, or too many calls are already
+ * waiting, the call fails at once with a `ModelUnavailableError`. Callers treat
+ * that like any model failure: the signal is held for the operator, never absorbed.
  */
 
 import type { ResilienceSettings } from "@mind/core";
 import { resilienceSettings } from "@mind/core";
 import {
-  type BulkheadPolicy,
   type CircuitBreakerPolicy,
   CircuitState,
   ConsecutiveBreaker,
-  ExponentialBackoff,
-  type IPolicy,
-  TimeoutStrategy,
-  bulkhead,
   circuitBreaker,
+  ExponentialBackoff,
   handleWhen,
+  type IPolicy,
   isBrokenCircuitError,
-  isBulkheadRejectedError,
   isTaskCancelledError,
   retry,
+  type TimeoutPolicy,
+  TimeoutStrategy,
   timeout,
   wrap,
 } from "cockatiel";
+import { CallQueue, CallQueueFullError, currentPriority } from "./call-queue.js";
 
-/** Calls allowed to wait for a free slot. More than this fail at once. */
-const QUEUE_LIMIT = 50;
+/** A provider pause longer than this defers the call instead of holding it. */
+const MAX_PAUSE_WAIT_MS = 60_000;
+/** The longest pause a `retry-after` may set, so a bad header cannot stop calls for a day. */
+const MAX_PAUSE_MS = 15 * 60_000;
 
 export class ModelUnavailableError extends Error {
   constructor(
-    readonly code: "circuit_open" | "queue_full" | "timeout",
+    readonly code: "circuit_open" | "queue_full" | "timeout" | "rate_limited",
     message: string,
   ) {
     super(message);
@@ -87,10 +93,11 @@ interface Built {
   readonly key: string;
   readonly policy: IPolicy;
   readonly breaker: CircuitBreakerPolicy;
-  readonly slots: BulkheadPolicy;
+  readonly limit: TimeoutPolicy;
 }
 
 let current: Built | undefined;
+let queue = new CallQueue({ maxConcurrent: 1, maxPerMinute: 0 });
 
 function build(settings: ResilienceSettings): Built {
   const handle = handleWhen(isRetryableModelError);
@@ -105,25 +112,52 @@ function build(settings: ResilienceSettings): Built {
     halfOpenAfter: settings.breakerResetSeconds * 1000,
     breaker: new ConsecutiveBreaker(settings.breakerFailures),
   });
-  const slots = bulkhead(settings.maxConcurrent, QUEUE_LIMIT);
   const limit = timeout(settings.timeoutSeconds * 1000, TimeoutStrategy.Aggressive);
   return {
     key: JSON.stringify(settings),
-    policy: wrap(retryPolicy, breaker, slots, limit),
+    policy: wrap(retryPolicy, breaker),
     breaker,
-    slots,
+    limit,
   };
 }
 
 function policyFor(settings: ResilienceSettings): Built {
   if (!current || current.key !== JSON.stringify(settings)) current = build(settings);
+  queue.configure({ maxConcurrent: settings.maxConcurrent, maxPerMinute: settings.maxPerMinute });
   return current;
 }
 
 /**
+ * How long a failure asks every call to wait: the `retry-after` of a 429 (in
+ * seconds or as an HTTP date), else `fallbackMs`. Null for anything that is
+ * not a rate limit. Capped, so a bad header cannot stop calls for a day.
+ */
+export function rateLimitPauseMs(err: unknown, fallbackMs: number): number | null {
+  if (!(err instanceof Error)) return null;
+  const e = err as Error & { statusCode?: unknown; responseHeaders?: unknown };
+  if (e.statusCode !== 429) return null;
+  const headers =
+    typeof e.responseHeaders === "object" && e.responseHeaders !== null
+      ? (e.responseHeaders as Record<string, unknown>)
+      : {};
+  const raw = headers["retry-after"] ?? headers["Retry-After"];
+  let ms: number | null = null;
+  if (typeof raw === "string" && raw.trim() !== "") {
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds >= 0) ms = seconds * 1000;
+    else {
+      const date = Date.parse(raw);
+      if (!Number.isNaN(date)) ms = Math.max(0, date - Date.now());
+    }
+  }
+  return Math.min(ms ?? fallbackMs, MAX_PAUSE_MS);
+}
+
+/**
  * Run one model call under the policy. `call` receives an AbortSignal that fires
- * on timeout; hand it to the HTTP request so the work actually stops.
- * `timeoutOverrideMs` exists for tests.
+ * on timeout; hand it to the HTTP request so the work actually stops. The call
+ * waits its turn in the shared queue at the priority of the current async
+ * context (`asInteractive` in call-queue.ts). `timeoutOverrideMs` exists for tests.
  */
 export async function withResilience<T>(
   call: (signal: AbortSignal) => Promise<T>,
@@ -134,22 +168,35 @@ export async function withResilience<T>(
     timeoutOverrideMs === undefined
       ? settings
       : { ...settings, timeoutSeconds: timeoutOverrideMs / 1000 };
-  const { policy } = policyFor(effective);
+  const { policy, limit } = policyFor(effective);
+  const priority = currentPriority();
   try {
-    return await policy.execute(async ({ signal }) => {
-      try {
-        return await call(signal);
-      } catch (err) {
-        // The call failed because the timeout aborted it. Say so, whatever the
-        // HTTP client chose to throw.
-        if (signal.aborted) {
-          throw new ModelUnavailableError(
-            "timeout",
-            "The model call took too long and was stopped.",
-          );
-        }
-        throw err;
+    return await policy.execute(async () => {
+      if (queue.pausedForMs() > MAX_PAUSE_WAIT_MS) {
+        throw new ModelUnavailableError(
+          "rate_limited",
+          "The model provider asked mind to slow down, so this call will be tried later.",
+        );
       }
+      return queue.run(priority, () =>
+        limit.execute(async ({ signal }) => {
+          try {
+            return await call(signal);
+          } catch (err) {
+            // The call failed because the timeout aborted it. Say so, whatever the
+            // HTTP client chose to throw.
+            if (signal.aborted) {
+              throw new ModelUnavailableError(
+                "timeout",
+                "The model call took too long and was stopped.",
+              );
+            }
+            const pause = rateLimitPauseMs(err, effective.retryDelayMs);
+            if (pause !== null) queue.pauseFor(pause);
+            throw err;
+          }
+        }),
+      );
     });
   } catch (err) {
     if (isBrokenCircuitError(err)) {
@@ -158,7 +205,7 @@ export async function withResilience<T>(
         "The model provider kept failing, so calls are paused for a short while.",
       );
     }
-    if (isBulkheadRejectedError(err)) {
+    if (err instanceof CallQueueFullError) {
       throw new ModelUnavailableError("queue_full", "Too many model calls are already waiting.");
     }
     if (isTaskCancelledError(err)) {
@@ -171,14 +218,19 @@ export async function withResilience<T>(
 export interface ResilienceState {
   readonly circuit: "closed" | "open" | "half-open" | "isolated";
   readonly running: number;
+  /** Calls waiting, both priorities. */
   readonly queued: number;
+  /** Of those, calls the operator is waiting on. */
+  readonly queuedInteractive: number;
+  /** Milliseconds left on a pause a provider asked for (429 retry-after). */
+  readonly pausedForMs: number;
 }
 
 /** For `/health`: whether calls are flowing, paused, or waiting. */
 export function resilienceState(
   settings: ResilienceSettings = resilienceSettings(),
 ): ResilienceState {
-  const { breaker, slots } = policyFor(settings);
+  const { breaker } = policyFor(settings);
   const circuit =
     breaker.state === CircuitState.Closed
       ? "closed"
@@ -187,16 +239,13 @@ export function resilienceState(
         : breaker.state === CircuitState.HalfOpen
           ? "half-open"
           : "isolated";
-  return {
-    circuit,
-    running: settings.maxConcurrent - slots.executionSlots,
-    queued: QUEUE_LIMIT - slots.queueSlots,
-  };
+  return { circuit, ...queue.state() };
 }
 
 /** Forget all state. For tests. */
 export function resetResilience(): void {
   current = undefined;
+  queue = new CallQueue({ maxConcurrent: 1, maxPerMinute: 0 });
 }
 
 /**

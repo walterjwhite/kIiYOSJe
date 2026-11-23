@@ -3,7 +3,8 @@
  *
  * Every model call has a timeout, retries a transient failure with exponential
  * backoff and jitter, stops calling a provider that keeps failing (circuit
- * breaker), and shares a concurrency cap with the other calls (`performance.md`).
+ * breaker), and waits in one queue shared with the other calls: a concurrency
+ * cap, a per-minute cap, and operator work first (`performance.md`).
  * The defaults suit a local Ollama model and a free cloud tier. Change them in
  * the extension's Settings, or in `resilience.json` in the config directory.
  */
@@ -24,8 +25,18 @@ export const ResilienceSettingsSchema = z.object({
   breakerFailures: z.number().int().min(1).max(50).default(5),
   /** Seconds the breaker stays open before it lets one trial call through. */
   breakerResetSeconds: z.number().int().min(5).max(3_600).default(60),
-  /** Model calls running at once. Others wait their turn. */
-  maxConcurrent: z.number().int().min(1).max(8).default(2),
+  /**
+   * Model calls running at once. Others wait their turn, and work the operator
+   * is waiting on goes before background signals. One at a time is the polite
+   * default for free cloud tiers and for a local model sharing the CPU.
+   */
+  maxConcurrent: z.number().int().min(1).max(8).default(1),
+  /**
+   * Model calls started in any 60 seconds, across all providers; 0 means no
+   * limit. Keep it under the provider's requests-per-minute limit. A 429 with
+   * `retry-after` also pauses calls, whatever this says.
+   */
+  maxPerMinute: z.number().int().min(0).max(600).default(20),
 });
 export type ResilienceSettings = z.output<typeof ResilienceSettingsSchema>;
 export type ResilienceSettingsInput = z.input<typeof ResilienceSettingsSchema>;

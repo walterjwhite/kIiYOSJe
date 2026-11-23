@@ -101,6 +101,7 @@ const settings = {
   breakerFailures: 50,
   breakerResetSeconds: 60,
   maxConcurrent: 2,
+  maxPerMinute: 0,
 };
 
 let db: Db;

@@ -120,7 +120,8 @@ export function resume(): void {
  *
  *   {
  *     "provider": "ollama" | "openai" | "anthropic" | "google"
- *               | "openai-compatible" | "copilot" | "kiro" | "copilot-cli",
+ *               | "openai-compatible" | "copilot" | "groq" | "cerebras"
+ *               | "kiro" | "copilot-cli",
  *     "classifyModel": "qwen2.5:3b-instruct",
  *     "draftModel": "qwen2.5:3b-instruct",
  *     "baseURL": "http://localhost:11434/v1",   // only meaningful for ollama
@@ -138,6 +139,11 @@ export function resume(): void {
  *   anthropic  →  ANTHROPIC_API_KEY
  *   google     →  GOOGLE_GENERATIVE_AI_API_KEY
  *   copilot    →  GITHUB_COPILOT_TOKEN
+ *   groq       →  GROQ_API_KEY
+ *   cerebras   →  CEREBRAS_API_KEY
+ *
+ * Groq and Cerebras are OpenAI-compatible endpoints with a fixed base URL, so
+ * they use the same transport as `openai-compatible`.
  *
  * `kiro` and `copilot-cli` are not HTTP providers: the model transport drives
  * them over ACP (`kiro-cli acp`, `copilot --acp`).
@@ -149,6 +155,8 @@ export type AiProvider =
   | "google"
   | "openai-compatible"
   | "copilot"
+  | "groq"
+  | "cerebras"
   | "kiro"
   | "copilot-cli";
 
@@ -159,6 +167,8 @@ const AI_PROVIDERS: readonly AiProvider[] = [
   "google",
   "openai-compatible",
   "copilot",
+  "groq",
+  "cerebras",
   "kiro",
   "copilot-cli",
 ];
@@ -173,6 +183,8 @@ const DEFAULT_BASE_URLS: Record<AiProvider, string> = {
   google: "https://generativelanguage.googleapis.com/v1beta/openai",
   "openai-compatible": "",
   copilot: "https://api.githubcopilot.com",
+  groq: "https://api.groq.com/openai/v1",
+  cerebras: "https://api.cerebras.ai/v1",
   kiro: "",
   "copilot-cli": "",
 };
@@ -184,6 +196,8 @@ const API_KEY_ENV: Record<AiProvider, string | null> = {
   google: "GOOGLE_GENERATIVE_AI_API_KEY",
   "openai-compatible": null,
   copilot: "GITHUB_COPILOT_TOKEN",
+  groq: "GROQ_API_KEY",
+  cerebras: "CEREBRAS_API_KEY",
   kiro: null,
   "copilot-cli": null,
 };
@@ -295,6 +309,11 @@ function defaultClassifyModel(p: AiProvider): string {
       return "gpt-4o-mini";
     case "copilot":
       return "gpt-4o-mini";
+    // Both support strict JSON-schema output, which classify relies on.
+    case "groq":
+      return "openai/gpt-oss-20b";
+    case "cerebras":
+      return "qwen-3.8-27b";
     case "kiro":
     case "copilot-cli":
       return "default";
@@ -315,6 +334,11 @@ function defaultDraftModel(p: AiProvider): string {
       return "gpt-4o";
     case "copilot":
       return "gpt-4o";
+    case "groq":
+      return "openai/gpt-oss-120b";
+    // gpt-oss-120b is 5 requests a minute on the Cerebras free trial; Qwen is 300.
+    case "cerebras":
+      return "qwen-3.8-27b";
     case "kiro":
     case "copilot-cli":
       return "default";

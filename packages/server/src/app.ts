@@ -8,14 +8,15 @@ import type { AdapterRegistry } from "@mind/pipeline";
 import { Hono } from "hono";
 import { bearerAuth } from "./auth.js";
 import { bodyLimit, errorResponse } from "./errors.js";
+import { operatorPriority } from "./priority.js";
 import { actionsRouter } from "./routes/actions.js";
 import { adminRouter } from "./routes/admin.js";
 import { briefRouter } from "./routes/brief.js";
 import { chartersRouter } from "./routes/charters.js";
 import { devicesRouter } from "./routes/devices.js";
+import { digestRouter } from "./routes/digest.js";
 import { directionsRouter } from "./routes/directions.js";
 import { eventsRouter } from "./routes/events.js";
-import { digestRouter } from "./routes/digest.js";
 import { goalsRouter } from "./routes/goals.js";
 import { healthRouter } from "./routes/health.js";
 import { learningsRouter } from "./routes/learnings.js";
@@ -35,6 +36,8 @@ export function buildApp(db: Db, adapters: AdapterRegistry) {
   // single exception and authenticates with a one-time code instead.
   app.use("/*", bearerAuth(db));
   app.use("/*", bodyLimit);
+  // Model calls made for the operator go before background signals.
+  app.use("/*", operatorPriority);
   app.onError(errorResponse);
 
   app.route("/health", healthRouter(adapters, db));

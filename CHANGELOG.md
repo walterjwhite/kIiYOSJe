@@ -9,6 +9,20 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Groq and Cerebras as model providers (`"provider": "groq"` or `"cerebras"` in `ai.json`,
+  or the extension's provider picker). Both are OpenAI-compatible endpoints; keys come from
+  `ai.json`, then `GROQ_API_KEY` or `CEREBRAS_API_KEY`. Defaults: Groq classifies with
+  `openai/gpt-oss-20b` and drafts with `openai/gpt-oss-120b`; Cerebras uses `qwen-3.8-27b`
+  for both. Message text goes to the provider you pick. Implemented, not yet run against a
+  live account.
+- Model calls wait in one line shared by every provider. A new setting, calls per minute
+  (`maxPerMinute` in `resilience.json`, default 20, 0 for no limit), caps how many start in
+  any 60 seconds. Work you are waiting on in the editor or the CLI goes ahead of messages
+  arriving in the background; a running call is never interrupted. A 429 pauses every new
+  call for the provider's `retry-after`. A pause longer than a minute defers the message
+  instead of holding it (`rate_limited`). `/health` shows `queuedInteractive` and
+  `pausedForMs` under `model`, and each model trace records its priority.
+
 - Presentation mode in the VS Code extension ("mind: Presentation Mode On/Off"). Every mind
   panel shows stand-in people (`person-1@example.test`, stable across screens), filler for
   subjects, bodies, goal titles, and prompts, replaced account labels and home paths, and no
@@ -111,6 +125,8 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Model calls run one at a time by default (was 2). Raise "Calls at once" in Settings, or
+  `maxConcurrent` in `resilience.json`, for a fast local model or a paid tier.
 - Message text in the classify, draft, transform, and link prompts is wrapped in
   `<message>` tags with a rule that it is data, and a message cannot close the tag. The
   classifier is given the names of your sensitive topics and asked to tag a message with

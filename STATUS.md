@@ -19,6 +19,7 @@ evaluation run against a local Ollama model (below). The live observe week in
 | Send gates, pause flag, empty-draft rule                                       | safety tests; no real adapter has sent                                                            |
 | Evaluation harness (`packages/pipeline/eval`)                                  | CI runs it with recorded model output and asserts the floors                                      |
 | Model calls: timeout, retry, circuit breaker, concurrency cap, defer and retry | tests against a stub HTTP provider that fails, stalls, and recovers                               |
+| Model call queue: one at a time, calls per minute, operator first, 429 pause   | queue and policy tests with fake timers; server test that only signal ingress runs as background  |
 | Injection tripwire, sensitive topics, filing to the digest                     | ingest tests and evaluation fixtures                                                              |
 | Focus set, resurfacing, pruning                                                | core rules and server route tests                                                                 |
 | Built server starts                                                            | CI health check (it caught a CommonJS import that unit tests missed)                              |
@@ -45,7 +46,9 @@ cases. Details in [Live evaluation results](#live-evaluation-results) at the end
   decide filing), sensitive-topic tags, and summaries depend on the model; small local
   models draft mediocre text (`ai-quality.md`).
 - **Cloud and CLI model providers.** `openai-compatible` (Vercel AI Gateway) was used
-  and hit rate limits; `copilot-cli` and `kiro` over ACP are implemented, not measured.
+  and hit rate limits, before the call queue existed; `groq` and `cerebras` are
+  implemented and unit-tested, never called with a real key; `copilot-cli` and `kiro`
+  over ACP are implemented, not measured.
 - **Recording your own VS Code** (`record-vscode.sh`). Written for Sway and X11; not yet
   run on the operator's desktop.
 - **Voice cloning** (`say-clone.py`, Chatterbox). Not run here.

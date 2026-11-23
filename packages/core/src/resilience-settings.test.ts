@@ -25,20 +25,21 @@ afterEach(() => {
 });
 
 describe("resilience settings", () => {
-  it("defaults: 120 s timeout, 2 retries, breaker at 5 failures for 60 s, 2 at once", () => {
+  it("defaults: 120 s timeout, 2 retries, breaker at 5 failures for 60 s, 1 at once, 20 a minute", () => {
     expect(resilienceSettings()).toEqual({
       timeoutSeconds: 120,
       retries: 2,
       retryDelayMs: 1000,
       breakerFailures: 5,
       breakerResetSeconds: 60,
-      maxConcurrent: 2,
+      maxConcurrent: 1,
+      maxPerMinute: 20,
     });
-    expect(DEFAULT_RESILIENCE_SETTINGS.maxConcurrent).toBe(2);
+    expect(DEFAULT_RESILIENCE_SETTINGS.maxConcurrent).toBe(1);
   });
 
   it("saves, reads back, and fills defaults for missing fields", () => {
-    writeResilienceSettings({ ...DEFAULT_RESILIENCE_SETTINGS, retries: 4, maxConcurrent: 1 });
+    writeResilienceSettings({ ...DEFAULT_RESILIENCE_SETTINGS, retries: 4, maxConcurrent: 3 });
     expect(resilienceSettings().retries).toBe(4);
     writeFileSync(resilienceSettingsPath(), JSON.stringify({ retries: 1 }));
     const s = resilienceSettings();
@@ -60,6 +61,9 @@ describe("resilience settings", () => {
     expect(ok({ retries: 1.5 })).toBe(false);
     expect(ok({ maxConcurrent: 0 })).toBe(false);
     expect(ok({ breakerFailures: 0 })).toBe(false);
+    expect(ok({ maxPerMinute: -1 })).toBe(false);
+    expect(ok({ maxPerMinute: 601 })).toBe(false);
+    expect(ok({ maxPerMinute: 0 })).toBe(true);
     expect(ok({ retries: 0 })).toBe(true);
   });
 });

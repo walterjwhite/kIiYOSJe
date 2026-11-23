@@ -17,6 +17,8 @@ interface AiConfigResponse {
     | "google"
     | "openai-compatible"
     | "copilot"
+    | "groq"
+    | "cerebras"
     | "kiro"
     | "copilot-cli";
   classifyModel: string;
@@ -73,6 +75,20 @@ const PROVIDER_CHOICES: Array<{
     provider: "copilot",
     needsKey: true,
     defaultModel: "gpt-4o-mini",
+  },
+  {
+    label: "Groq",
+    description: "Cloud, free tier with daily limits. Key in GROQ_API_KEY",
+    provider: "groq",
+    needsKey: true,
+    defaultModel: "openai/gpt-oss-20b",
+  },
+  {
+    label: "Cerebras",
+    description: "Cloud, $5 trial credit for 30 days. Key in CEREBRAS_API_KEY",
+    provider: "cerebras",
+    needsKey: true,
+    defaultModel: "qwen-3.8-27b",
   },
   {
     label: "Kiro CLI (ACP)",

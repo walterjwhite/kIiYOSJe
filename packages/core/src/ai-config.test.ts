@@ -22,6 +22,8 @@ const KEY_VARS = [
   "ANTHROPIC_API_KEY",
   "GOOGLE_GENERATIVE_AI_API_KEY",
   "GITHUB_COPILOT_TOKEN",
+  "GROQ_API_KEY",
+  "CEREBRAS_API_KEY",
   "MIND_AI_API_KEY",
   "MIND_AI_PROVIDER",
   "MIND_AI_BASE_URL",
@@ -76,5 +78,34 @@ describe("providers", () => {
     });
     expect(aiConfigured()).toBe(true);
     expect(aiBaseUrl()).toBe("http://127.0.0.1:9000/v1");
+  });
+
+  it("reaches Groq at its OpenAI-compatible endpoint with GROQ_API_KEY", () => {
+    writeAiConfig({ provider: "groq" });
+    expect(aiConfigured()).toBe(false);
+    expect(aiBaseUrl()).toBe("https://api.groq.com/openai/v1");
+    expect(classifyModel()).toBe("openai/gpt-oss-20b");
+    expect(draftModel()).toBe("openai/gpt-oss-120b");
+    expect(isCliProvider()).toBe(false);
+    process.env["GROQ_API_KEY"] = "gsk-test";
+    expect(aiConfigured()).toBe(true);
+    expect(loadApiKey()).toBe("gsk-test");
+  });
+
+  it("reaches Cerebras at its OpenAI-compatible endpoint with CEREBRAS_API_KEY", () => {
+    writeAiConfig({ provider: "cerebras" });
+    expect(aiConfigured()).toBe(false);
+    expect(aiBaseUrl()).toBe("https://api.cerebras.ai/v1");
+    expect(classifyModel()).toBe("qwen-3.8-27b");
+    expect(draftModel()).toBe("qwen-3.8-27b");
+    process.env["CEREBRAS_API_KEY"] = "csk-test";
+    expect(aiConfigured()).toBe(true);
+    expect(loadApiKey()).toBe("csk-test");
+  });
+
+  it("takes a Groq or Cerebras key from ai.json before the environment", () => {
+    process.env["GROQ_API_KEY"] = "from-env";
+    writeAiConfig({ provider: "groq", apiKey: "from-file" });
+    expect(loadApiKey()).toBe("from-file");
   });
 });

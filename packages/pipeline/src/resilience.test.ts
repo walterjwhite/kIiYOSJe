@@ -1,6 +1,8 @@
 import type { ResilienceSettings } from "@mind/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { asInteractive } from "./call-queue.js";
 import {
+  deferralReason,
   isRetryableModelError,
   ModelUnavailableError,
   resetResilience,
@@ -15,9 +17,13 @@ const fast: ResilienceSettings = {
   breakerFailures: 3,
   breakerResetSeconds: 5,
   maxConcurrent: 2,
+  maxPerMinute: 0,
 };
 
-afterEach(() => resetResilience());
+afterEach(() => {
+  vi.useRealTimers();
+  resetResilience();
+});
 
 const transient = () => Object.assign(new Error("server error"), { statusCode: 503 });
 
@@ -146,5 +152,92 @@ describe("withResilience", () => {
       withResilience(failing, { ...fast, retries: 1, breakerFailures: 50 }),
     ).rejects.toThrow();
     expect(calls).toBe(3);
+  });
+
+  it("runs one call at a time with the default settings", async () => {
+    const settings = { ...fast, maxConcurrent: 1 };
+    let running = 0;
+    let peak = 0;
+    const call = async () => {
+      running++;
+      peak = Math.max(peak, running);
+      await new Promise((r) => setTimeout(r, 5));
+      running--;
+    };
+    await Promise.all(Array.from({ length: 4 }, () => withResilience(call, settings)));
+    expect(peak).toBe(1);
+  });
+
+  it("starts operator work before queued background work", async () => {
+    const settings = { ...fast, maxConcurrent: 1 };
+    const order: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const first = withResilience(async () => {
+      await held;
+      order.push("signal-1");
+    }, settings);
+    const second = withResilience(async () => {
+      order.push("signal-2");
+    }, settings);
+    const operator = asInteractive(() =>
+      withResilience(async () => {
+        order.push("operator");
+      }, settings),
+    );
+    await new Promise((r) => setImmediate(r));
+    expect(resilienceState(settings)).toMatchObject({
+      running: 1,
+      queued: 2,
+      queuedInteractive: 1,
+    });
+    release();
+    await Promise.all([first, second, operator]);
+    expect(order).toEqual(["signal-1", "operator", "signal-2"]);
+  });
+
+  it("pauses all calls for the provider's retry-after on a 429, then retries", async () => {
+    vi.useFakeTimers();
+    const settings = { ...fast, retries: 1, retryDelayMs: 100 };
+    let calls = 0;
+    const run = withResilience(async () => {
+      calls++;
+      if (calls === 1) {
+        throw Object.assign(new Error("rate limited"), {
+          statusCode: 429,
+          responseHeaders: { "retry-after": "7" },
+        });
+      }
+      return "ok";
+    }, settings);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toBe(1);
+    expect(resilienceState(settings).pausedForMs).toBeGreaterThan(6_000);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(calls).toBe(2);
+    await expect(run).resolves.toBe("ok");
+  });
+
+  it("defers instead of waiting when a provider asks for a long pause", async () => {
+    vi.useFakeTimers();
+    const settings = { ...fast, retries: 1 };
+    let calls = 0;
+    const run = withResilience(async () => {
+      calls++;
+      throw Object.assign(new Error("daily limit"), {
+        statusCode: 429,
+        responseHeaders: { "retry-after": "3600" },
+      });
+    }, settings);
+    const outcome = expect(run).rejects.toMatchObject({ code: "rate_limited" });
+    await vi.advanceTimersByTimeAsync(2_000);
+    await outcome;
+    expect(calls).toBe(1);
+    const err = await run.catch((e: unknown) => e);
+    expect(deferralReason(err)).toBe("rate_limited");
   });
 });

@@ -85,9 +85,10 @@ describe("/admin/resilience", () => {
     const app = appWithDb();
     const first = (await (
       await app.request("/admin/resilience", { headers: headers() })
-    ).json()) as { retries: number; maxConcurrent: number };
+    ).json()) as { retries: number; maxConcurrent: number; maxPerMinute: number };
     expect(first.retries).toBe(2);
-    expect(first.maxConcurrent).toBe(2);
+    expect(first.maxConcurrent).toBe(1);
+    expect(first.maxPerMinute).toBe(20);
 
     const put = (body: unknown) =>
       app.request("/admin/resilience", {
@@ -95,15 +96,22 @@ describe("/admin/resilience", () => {
         headers: headers(),
         body: JSON.stringify(body),
       });
-    expect((await put({ retries: 4, maxConcurrent: 1 })).status).toBe(200);
+    expect((await put({ retries: 4, maxConcurrent: 3, maxPerMinute: 5 })).status).toBe(200);
     const again = (await (
       await app.request("/admin/resilience", { headers: headers() })
-    ).json()) as { retries: number; maxConcurrent: number; timeoutSeconds: number };
+    ).json()) as {
+      retries: number;
+      maxConcurrent: number;
+      maxPerMinute: number;
+      timeoutSeconds: number;
+    };
     expect(again.retries).toBe(4);
-    expect(again.maxConcurrent).toBe(1);
+    expect(again.maxConcurrent).toBe(3);
+    expect(again.maxPerMinute).toBe(5);
     expect(again.timeoutSeconds).toBe(120);
 
     expect((await put({ maxConcurrent: 50 })).status).toBe(400);
+    expect((await put({ maxPerMinute: -1 })).status).toBe(400);
   });
 });
 

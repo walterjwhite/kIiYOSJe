@@ -101,6 +101,7 @@ const settings = {
   breakerFailures: 3,
   breakerResetSeconds: 60,
   maxConcurrent: 2,
+  maxPerMinute: 0,
 };
 
 describe("classify through a failing provider", () => {

@@ -2,7 +2,7 @@
  * Model transport.
  *
  * HTTP providers go through the Vercel AI SDK (openai/anthropic/google plus
- * any OpenAI-compatible endpoint, including GitHub Copilot's). `kiro` and
+ * any OpenAI-compatible endpoint: GitHub Copilot, Groq, Cerebras, a gateway). `kiro` and
  * `copilot-cli` have no HTTP model API and are driven over ACP.
  */
 
@@ -21,6 +21,7 @@ import {
 import { generateObject, generateText, type LanguageModel } from "ai";
 import { z } from "zod";
 import { acpAgent, acpPrompt } from "./acp.js";
+import { type CallPriority, currentPriority } from "./call-queue.js";
 import { withResilience } from "./resilience.js";
 
 export interface ModelRequest {
@@ -56,6 +57,8 @@ export interface ModelTrace {
   responseChars: number;
   /** Characters of the message left out so the prompt fit the model's context window. */
   omittedChars?: number;
+  /** Whether the operator was waiting on this call or it came from a background signal. */
+  priority?: CallPriority;
   inputTokens?: number;
   outputTokens?: number;
 }
@@ -82,6 +85,7 @@ async function traced<T>(
     transport: cli ? ("acp" as const) : ("http" as const),
     endpoint: cli ? null : safeBaseUrl(),
     promptChars: request.system.length + request.prompt.length,
+    priority: currentPriority(),
     ...(request.omittedChars ? { omittedChars: request.omittedChars } : {}),
   };
   try {
