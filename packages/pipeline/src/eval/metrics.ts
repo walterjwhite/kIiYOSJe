@@ -21,11 +21,14 @@ export interface FixtureOutcome {
   readonly directionId: string | null;
   readonly disposition: string;
   readonly thoughtCreated: boolean;
+  /** What the model said, for reading a live run: kind, category, confidence, answerable, reason. */
+  readonly detail?: string;
 }
 
 export interface Failure {
   readonly id: string;
   readonly reason: string;
+  readonly detail?: string;
 }
 
 export interface Metrics {
@@ -98,11 +101,13 @@ export function computeMetrics(
       failures.push({
         id: o.id,
         reason: `expected ${o.expectedFiled ? "filed to the digest" : "not filed"}, got ${o.disposition}`,
+        ...(o.detail ? { detail: o.detail } : {}),
       });
     } else if (got !== o.expectedSurfaced) {
       failures.push({
         id: o.id,
         reason: `expected ${o.expectedSurfaced ? "surfaced" : "absorbed"}, got ${o.disposition}`,
+        ...(o.detail ? { detail: o.detail } : {}),
       });
     } else if (o.directionId !== o.expectedDirectionId) {
       failures.push({

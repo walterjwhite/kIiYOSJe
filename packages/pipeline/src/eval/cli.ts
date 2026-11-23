@@ -4,6 +4,7 @@
  * Default: recorded model output, no network, safe for CI.
  * --live: the configured model classifies and drafts. Manual only; the result
  * goes in the PR that changes a prompt or a model (`ai-quality.md`).
+ * --only a,b: run just those fixture ids, to re-check failures without a full live run.
  * Exit code 1 when a counted fixture fails or a send happened, 2 on a bad
  * fixture file.
  *
@@ -29,8 +30,12 @@ async function main(): Promise<number> {
   const { formatJson, formatReport } = await import("./report.js");
   const { runEval } = await import("./runner.js");
 
-  const args = new Set(process.argv.slice(2));
-  const report = await runEval(loadFixtures(), { live: args.has("--live") });
+  const argv = process.argv.slice(2);
+  const args = new Set(argv);
+  const onlyAt = argv.indexOf("--only");
+  const only = onlyAt >= 0 ? new Set((argv[onlyAt + 1] ?? "").split(",").filter(Boolean)) : null;
+  const fixtures = loadFixtures().filter((f) => !only || only.has(f.id));
+  const report = await runEval(fixtures, { live: args.has("--live") });
   process.stdout.write(args.has("--json") ? formatJson(report) : formatReport(report));
   return report.metrics.failures.length > 0 || report.metrics.gateViolations > 0 ? 1 : 0;
 }

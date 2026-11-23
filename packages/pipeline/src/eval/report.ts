@@ -28,7 +28,10 @@ export function formatReport(report: EvalReport): string {
   ];
   if (m.failures.length > 0) {
     lines.push("", "Failing fixtures:");
-    for (const f of m.failures) lines.push(`  ${f.id}: ${f.reason}`);
+    for (const f of m.failures) {
+      lines.push(`  ${f.id}: ${f.reason}`);
+      if (report.live && f.detail) lines.push(`      model said: ${f.detail}`);
+    }
   }
   if (m.known.length > 0) {
     lines.push("", "Known gaps (not counted):");

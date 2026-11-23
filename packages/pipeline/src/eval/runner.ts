@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
 import type { Adapter, NewSignal, OutboundDraft, SendResult } from "@mind/core";
-import { aiProvider, classifyModel, signals as signalsTable, thoughts } from "@mind/core";
+import { aiProvider, classifyModel, events, signals as signalsTable, thoughts } from "@mind/core";
 import Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -126,6 +126,18 @@ async function runOne(
     const row = result.signalId
       ? db.select().from(signalsTable).where(eq(signalsTable.id, result.signalId)).get()
       : undefined;
+    const processed = db.select().from(events).where(eq(events.kind, "signal.processed")).get();
+    const p = processed ? (JSON.parse(processed.payload) as Record<string, unknown>) : {};
+    const detail = [
+      `kind=${String(p["signalKind"] ?? "?")}`,
+      `category=${String(p["category"] ?? "?")}`,
+      `confidence=${String(p["confidence"] ?? "?")}`,
+      `answerable=${String(p["answerable"] ?? "?")}`,
+      ...(Array.isArray(p["sensitiveTopics"]) && p["sensitiveTopics"].length > 0
+        ? [`topics=${(p["sensitiveTopics"] as string[]).join("+")}`]
+        : []),
+      `reason=${String(p["reason"] ?? "?")}`,
+    ].join(" ");
     const thoughtCreated = result.thoughtId
       ? db.select().from(thoughts).where(eq(thoughts.id, result.thoughtId)).get() !== undefined
       : false;
@@ -136,6 +148,7 @@ async function runOne(
       directionId: row?.directionId ?? null,
       disposition: result.disposition,
       thoughtCreated,
+      detail,
     };
   } catch (err) {
     return {
