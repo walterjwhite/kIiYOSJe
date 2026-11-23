@@ -5,7 +5,8 @@
 # ffmpeg does the assembly, masking, probing and muxing. Chromium renders the
 # two cards. tesseract backs the PII check. piper-tts is the good voice and
 # pulls a large closure (~1.8 GiB); espeak-ng is the rough fallback.
-# xdotool/maim/xvfb/openbox drive the VS Code capture; android-tools gives adb.
+# xdotool/maim/xvfb/openbox drive the screenshot capture; wtype and wf-recorder
+# drive and record your own VS Code under Sway (record-vscode.sh); android-tools gives adb.
 # The Android emulator itself is not included — see README.md.
 { pkgs ? import <nixpkgs> { } }:
 pkgs.mkShell {
@@ -16,6 +17,8 @@ pkgs.mkShell {
     espeak-ng
     piper-tts
     xdotool
+    wtype
+    wf-recorder
     maim
     xvfb
     openbox

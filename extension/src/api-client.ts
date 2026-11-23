@@ -7,6 +7,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { presentationMode } from "./presentation.js";
+import { redact } from "./redact.js";
 import { statusIndicator } from "./status-indicator.js";
 
 export function serverUrl(): string {
@@ -112,7 +114,9 @@ export async function apiFetch<T>(urlPath: string, options: RequestInit = {}): P
       throw new Error(`mind API ${res.status} ${urlPath}: ${text}`);
     }
 
-    const result = (await res.json()) as T;
+    const parsed = (await res.json()) as T;
+    // Presentation mode: every panel gets stand-in text for real content.
+    const result = presentationMode() ? redact(parsed) : parsed;
     statusIndicator.end(true);
     return result;
   } catch (err) {
@@ -123,6 +127,10 @@ export async function apiFetch<T>(urlPath: string, options: RequestInit = {}): P
 
 /** Fetches a binary response (the rendered summary audio). Bounded by a timeout. */
 export async function apiFetchBytes(urlPath: string, timeoutMs = 60_000): Promise<Buffer> {
+  if (presentationMode()) {
+    // The audio is rendered on the server from the real text, so it cannot be redacted here.
+    throw new Error("Audio is off in presentation mode: it would read out real messages.");
+  }
   statusIndicator.begin();
   try {
     const res = await fetch(`${serverUrl()}${urlPath}`, {

@@ -43,6 +43,18 @@
         "title": "mind: Open Digest"
       },
       {
+        "command": "mind.presentationMode.toggle",
+        "title": "mind: Toggle Presentation Mode (hide real names and text)"
+      },
+      {
+        "command": "mind.presentationMode.on",
+        "title": "mind: Presentation Mode On"
+      },
+      {
+        "command": "mind.presentationMode.off",
+        "title": "mind: Presentation Mode Off"
+      },
+      {
         "command": "mind.journal",
         "title": "mind: Open Journal"
       },

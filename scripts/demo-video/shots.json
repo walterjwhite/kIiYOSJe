@@ -1,104 +1,137 @@
 {
+  "settings": {
+    "_help": "Edit these to change the pace and the voice. Times are seconds. A shot with \"duration\": \"auto\" lasts leadIn + its narration + gap; a number fixes it. Recording timings (keystroke and settle delays) are at the top of record-vscode.sh.",
+    "leadInSeconds": 0.3,
+    "gapSeconds": 0.6,
+    "minShotSeconds": 3,
+    "voice": {
+      "_help": "engine: piper, espeak, or command. piperVoice: any name from https://huggingface.co/rhasspy/piper-voices (check its license on the model card). command: a program that reads the text on stdin and writes a WAV to the path in $OUT; $SAMPLE is the sample below. See README, Voice.",
+      "engine": "piper",
+      "piperVoice": "en_US-joe-medium",
+      "command": "",
+      "sample": ""
+    },
+    "defaultMasks": []
+  },
   "fps": 30,
   "width": 1920,
   "height": 1080,
   "shots": [
     {
       "id": "01-title",
-      "duration": 10,
+      "duration": "auto",
       "caption": "mind — a local attention manager",
-      "narration": "Your attention is spread across mail, a calendar, pull requests, and a phone. mind gives back the part that is just triage."
+      "narration": "Your attention is spread across mail, a calendar, pull requests, and a phone. mind gives back the part that is just triage.",
+      "card": true
     },
     {
       "id": "02-overview",
-      "duration": 32,
+      "duration": "auto",
       "caption": "One machine · one server · one SQLite file",
-      "narration": "It runs on one machine: one server, one SQLite file, one process. The server is the single source of truth; the editor and the phone are clients. You write Directions — rules for how a kind of signal should be handled. mind matches signals against them, drafts when a reply is needed, and leaves only the real decisions in a Queue. A thought appears only where there is ambiguity or consequence. Nothing is sent until you approve it."
+      "narration": "It runs on one machine: one server, one SQLite file, one process. The server is the single source of truth; the editor and the phone are clients. You write Directions — rules for how a kind of signal should be handled. mind matches signals against them, drafts when a reply is needed, and leaves only the real decisions in a Queue. A thought appears only where there is ambiguity or consequence. Nothing is sent until you approve it.",
+      "card": true
     },
     {
       "id": "03-sidebar",
-      "duration": 10,
+      "duration": "auto",
       "caption": "One link per section",
-      "narration": "The VS Code extension is the main client. The mind icon opens a deliberately thin sidebar: one link per section, no live data until you open one."
+      "narration": "The VS Code extension is the main client. The mind icon opens a deliberately thin sidebar: one link per section, no live data until you open one.",
+      "open": "View: Show mind"
     },
     {
       "id": "04-queue",
-      "duration": 16,
+      "duration": "auto",
       "caption": "Goals on the left, waiting work on the right",
-      "narration": "On the left, your goals. On the right, everything waiting without one. Each item says when it needs you and why. Drag an item onto a goal to link it; new items link themselves when the model is confident."
+      "narration": "On the left, your goals. On the right, everything waiting without one. Each item says when it needs you and why. Drag an item onto a goal to link it; new items link themselves when the model is confident.",
+      "open": "mind: Open Queue"
     },
     {
       "id": "05-details",
-      "duration": 12,
+      "duration": "auto",
       "caption": "Transcript, Audio, Details",
-      "narration": "Transcript gives you the day in text. Audio reads exactly that text aloud, rendered on this machine with Piper. Details opens the conversation, the thought, and the history. A goal's Charter tab asks at most three questions, then drafts a Direction at observe that you preview before accepting."
+      "narration": "Transcript gives you the day in text. Audio reads exactly that text aloud, rendered on this machine with Piper. Details opens the conversation, the thought, and the history. A goal's Charter tab asks at most three questions, then drafts a Direction at observe that you preview before accepting.",
+      "manual": "In the Queue, open an item's Details, then Transcript."
     },
     {
       "id": "06-approve",
-      "duration": 16,
+      "duration": "auto",
       "caption": "Approval is the only send",
-      "narration": "Approve a draft, and that is the only place a send is authorised. Discard closes it without sending. Nothing leaves the machine until you choose one of these."
+      "narration": "Approve a draft, and that is the only place a send is authorised. Discard closes it without sending. Nothing leaves the machine until you choose one of these.",
+      "manual": "In the Queue, show a drafted reply and hover its Approve button. Do not click it."
     },
     {
       "id": "07-signals",
-      "duration": 8,
+      "duration": "auto",
       "caption": "Signals — reclassify anything misrouted",
       "narration": "Signals lists every signal, inbound and outbound, today by default. If one matched the wrong Direction, reclassify it here.",
-      "masks": [{ "x": 596, "y": 186, "w": 240, "h": 800 }]
+      "masks": [
+        {
+          "x": 596,
+          "y": 186,
+          "w": 240,
+          "h": 800
+        }
+      ],
+      "open": "mind: Open Signals"
     },
     {
       "id": "08-directions",
-      "duration": 10,
+      "duration": "auto",
       "caption": "Directions are the rules",
-      "narration": "Directions is the rule table. Open a row to edit its standard and its prompts, and Preview dry-runs the saved rule against stored signals."
+      "narration": "Directions is the rule table. Open a row to edit its standard and its prompts, and Preview dry-runs the saved rule against stored signals.",
+      "open": "mind: Open Directions"
     },
     {
       "id": "09-learnings",
-      "duration": 6,
+      "duration": "auto",
       "caption": "Learnings — proposals from your overrides",
-      "narration": "Learnings shows the policy proposals the learning loop generates from your own overrides."
+      "narration": "Learnings shows the policy proposals the learning loop generates from your own overrides.",
+      "open": "mind: Open Learnings"
     },
     {
       "id": "10-analytics",
-      "duration": 14,
+      "duration": "auto",
       "caption": "Coverage: absorbed signals vs. Directions in force",
-      "narration": "Analytics puts the coverage curve first: how much is absorbed each week against the number of Directions in force. Click a week to see the signals behind it."
+      "narration": "Analytics puts the coverage curve first: how much is absorbed each week against the number of Directions in force. Click a week to see the signals behind it.",
+      "open": "mind: Open Analytics"
     },
     {
       "id": "11-devices",
-      "duration": 10,
+      "duration": "auto",
       "caption": "Each client gets its own scoped credential",
-      "narration": "Devices is where a second client pairs. Name it, choose its permissions, and show a six-digit code."
+      "narration": "Devices is where a second client pairs. Name it, choose its permissions, and show a six-digit code.",
+      "open": "mind: Open Devices"
     },
     {
       "id": "12-android-pair",
-      "duration": 6,
+      "duration": "auto",
       "caption": "Not a second inbox",
       "narration": "The Android client is not a second inbox. It pairs with that code."
     },
     {
       "id": "13-android-queue",
-      "duration": 10,
+      "duration": "auto",
       "caption": "Read and capture, on the phone",
       "narration": "With read and capture it can show the Queue, capture a thought, acknowledge a signal, and keep the last queue on the device."
     },
     {
       "id": "14-android-send",
-      "duration": 6,
+      "duration": "auto",
       "caption": "Approve and discard need send",
       "narration": "Approve and discard appear only when the device was granted send."
     },
     {
       "id": "15-android-stale",
-      "duration": 9,
+      "duration": "auto",
       "caption": "Offline, labelled stale",
       "narration": "Cut the server and the cached queue stays, labelled stale. Revoke the device and it is locked out on its next request."
     },
     {
       "id": "16-close",
-      "duration": 10,
+      "duration": "auto",
       "caption": "BSD-3-Clause · local-first",
-      "narration": "One operator, one machine, BSD-3-Clause, local Ollama. Not a notification system or a cloud service — just the few decisions that need a person."
+      "narration": "One operator, one machine, BSD-3-Clause, local Ollama. Not a notification system or a cloud service — just the few decisions that need a person.",
+      "open": "mind: Open Queue"
     }
   ]
 }

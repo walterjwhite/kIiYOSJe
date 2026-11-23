@@ -9,6 +9,21 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Presentation mode in the VS Code extension ("mind: Presentation Mode On/Off"). Every mind
+  panel shows stand-in people (`person-1@example.test`, stable across screens), filler for
+  subjects, bodies, goal titles, and prompts, replaced account labels and home paths, and no
+  addresses, phone numbers, URLs, or tokens. Audio is off while it is on. In memory only.
+- Demo video: `record-vscode.sh` records your own VS Code (your profile and server) as real
+  video in presentation mode, under Sway or X11, so animations and transitions are kept.
+  `make-demo-video.sh --real` runs the whole pipeline that way. Recordings are masked and
+  OCR-checked one frame per second.
+- Demo video pace is set at the top of `shots.json` (`leadInSeconds`, `gapSeconds`,
+  `minShotSeconds`); every shot is now as long as its spoken narration plus those, measured
+  from the rendered voice (`pass2-audio.mjs --tts-only`). Recording key delays are at the
+  top of `record-vscode.sh`.
+- Demo video voice is set in `shots.json` (`settings.voice`): any Piper voice (default now
+  `en_US-joe-medium`, male, CC0), espeak, or a command, such as `say-clone.py`, which
+  speaks in a cloned voice from a short sample with Chatterbox (MIT, local).
 - `GET /stream/signals` and `GET /stream/events` stream new signals and audit
   events as they are stored, as Server-Sent Events, for local clients that keep
   their own index (the knowledge-base extension). A client resumes from the SSE

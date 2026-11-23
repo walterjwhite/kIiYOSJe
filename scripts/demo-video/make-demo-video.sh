@@ -13,7 +13,16 @@
 # `demo-video-env`; the script re-execs through it automatically. Elsewhere:
 # nix-shell scripts/demo-video/shell.nix.
 #
+# Two ways to film the VS Code part:
+#   default  screenshots of a throwaway VS Code against the seeded demo database
+#   --real   video of your own VS Code (your profile and server), with mind's
+#            presentation mode hiding real names and text (record-vscode.sh)
+#
+# Pace and voice are set at the top of shots.json ("settings"); recording key
+# delays at the top of record-vscode.sh.
+#
 # Options:
+#   --real                    record your own VS Code as video (see above)
 #   --seed                    reseed demo.db even if it exists (slow: real AI calls)
 #   --skip-seed               use an empty/existing demo DB without seeding
 #   --use-running-server      use the server already on 8787; only after you have
@@ -57,11 +66,13 @@ STRICT=0
 FORCE=0
 XVFB=0
 DRY=0
+REAL=0
 SERVER_PID=""
 STARTED_SERVER=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --real) REAL=1; USE_RUNNING=1; SKIP_SEED=1; shift ;;
     --seed) SEED=1; shift ;;
     --skip-seed) SKIP_SEED=1; shift ;;
     --use-running-server) USE_RUNNING=1; shift ;;
@@ -97,6 +108,10 @@ extension_sources_newer_than_vsix() {
   [[ -n "$newer" ]]
 }
 
+if [[ "$REAL" == "1" && "$SEED" == "1" ]]; then
+  echo "error: --real records your own data through presentation mode; it does not seed" >&2
+  exit 2
+fi
 if [[ "$SEED" == "1" && "$SKIP_SEED" == "1" ]]; then
   echo "error: --seed and --skip-seed conflict" >&2
   exit 2
@@ -133,7 +148,9 @@ fi
 # Re-exec through the dotfiles wrapper when the tools are not on PATH.
 if [[ "${MIND_DEMO_REEXEC:-0}" != "1" ]]; then
   needed=(node npm ffmpeg ffprobe tesseract chromium)
-  if [[ "$SKIP_VSCODE" == "0" ]]; then
+  if [[ "$SKIP_VSCODE" == "0" && "$REAL" == "1" ]]; then
+    if [[ -n "${SWAYSOCK:-}" ]]; then needed+=(swaymsg wtype wf-recorder); else needed+=(xdotool); fi
+  elif [[ "$SKIP_VSCODE" == "0" ]]; then
     needed+=(xdotool maim)
     if [[ "$XVFB" == "1" || -z "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]; then
       needed+=(Xvfb openbox)
@@ -179,14 +196,18 @@ if [[ "$status" == "000" ]]; then
   fi
 else
   if [[ "$status" == "200" ]]; then
-    if [[ "$USE_RUNNING" != "1" ]]; then
+    if [[ "$REAL" == "1" ]]; then
+      echo "==> using your server on $SERVER_URL; mind panels are recorded in presentation mode"
+    elif [[ "$USE_RUNNING" != "1" ]]; then
       echo "refusing: something is already serving $SERVER_URL." >&2
       echo "That may be the real database. Stop it, or pass --use-running-server" >&2
       echo "after confirming the Queue shows the synthetic demo personas." >&2
       exit 1
     fi
-    echo "==> using the server already on $SERVER_URL (assumed demo)"
-    echo "    you are asserting that Queue shows synthetic personas; the PII gate is not a substitute" >&2
+    if [[ "$REAL" != "1" ]]; then
+      echo "==> using the server already on $SERVER_URL (assumed demo)"
+      echo "    you are asserting that Queue shows synthetic personas; the PII gate is not a substitute" >&2
+    fi
   else
     echo "error: $SERVER_URL answered HTTP $status instead of 200." >&2
     echo "The token at $TOKEN_FILE may belong to a different server. Stop it and retry." >&2
@@ -252,7 +273,25 @@ fi
 echo "==> rendering the cards"
 node "$HERE/build-cards.mjs"
 
-if [[ "$SKIP_VSCODE" == "0" ]]; then
+# Narration first: shots set to "auto" are as long as their speech, and the
+# recording holds each screen for exactly that long.
+pass2_engine=()
+if [[ "$ENGINE" == "espeak" ]]; then
+  pass2_engine+=(--engine espeak)
+elif [[ "$(node -e 'console.log(require("./scripts/demo-video/shots.json").settings?.voice?.engine ?? "piper")')" == "piper" ]] && command -v piper >/dev/null; then
+  pass2_engine+=(--download-voice)
+fi
+if [[ "$NO_AUDIO" == "0" ]]; then
+  echo "==> rendering narration (sets the length of each shot)"
+  node "$HERE/pass2-audio.mjs" --tts-only "${pass2_engine[@]}"
+fi
+
+if [[ "$SKIP_VSCODE" == "0" && "$REAL" == "1" ]]; then
+  echo "==> recording your VS Code (presentation mode)"
+  rec_args=()
+  if [[ "$FORCE" == "1" ]]; then rec_args+=(--force); fi
+  bash "$HERE/record-vscode.sh" "${rec_args[@]}"
+elif [[ "$SKIP_VSCODE" == "0" ]]; then
   capture_args=(--install)
   if [[ "$XVFB" == "1" || -z "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]; then
     capture_args+=(--xvfb)
@@ -291,7 +330,8 @@ missing="$(node -e '
   const path = require("node:path");
   const shots = JSON.parse(fs.readFileSync("scripts/demo-video/shots.json", "utf8")).shots;
   const dir = "scripts/demo-video/frames/masked";
-  console.log(shots.filter((s) => !fs.existsSync(path.join(dir, `${s.id}.png`))).map((s) => s.id).join(" "));
+  const has = (id) => [".mp4", ".mkv", ".webm", ".png"].some((e) => fs.existsSync(path.join(dir, id + e)));
+  console.log(shots.filter((s) => !has(s.id)).map((s) => s.id).join(" "));
 ')"
 
 if [[ -n "$missing" ]]; then
@@ -309,14 +349,9 @@ node "$HERE/pass1-video.mjs" "${pass1_args[@]}"
 
 if [[ "$NO_AUDIO" == "0" ]]; then
   echo "==> pass 2 (audio)"
-  pass2_args=()
+  pass2_args=("${pass2_engine[@]}")
   if [[ "$TRIM" == "1" ]]; then pass2_args+=(--trim); fi
   if [[ -n "$MUSIC" ]]; then pass2_args+=(--music "$MUSIC"); fi
-  if [[ "$ENGINE" == "espeak" ]]; then
-    pass2_args+=(--engine espeak)
-  elif command -v piper >/dev/null; then
-    pass2_args+=(--download-voice)
-  fi
   node "$HERE/pass2-audio.mjs" "${pass2_args[@]}"
 fi
 

@@ -6,6 +6,7 @@ import { DevicesPanel } from "./devices-panel.js";
 import { editDirections, newDirection, reloadDirectionsOnSave } from "./direction-files.js";
 import { DirectionsPanel } from "./directions-panel.js";
 import { DigestPanel } from "./digest-panel.js";
+import { presentationMode, setPresentationMode } from "./presentation.js";
 import { JournalPanel } from "./journal-panel.js";
 import { LearningsPanel } from "./learnings-panel.js";
 import { ModelTracePanel } from "./model-trace-panel.js";
@@ -86,6 +87,11 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.digest", () => DigestPanel.show()),
+    vscode.commands.registerCommand("mind.presentationMode.on", () => setPresentation(true)),
+    vscode.commands.registerCommand("mind.presentationMode.off", () => setPresentation(false)),
+    vscode.commands.registerCommand("mind.presentationMode.toggle", () => {
+      setPresentation(!presentationMode());
+    }),
     vscode.commands.registerCommand("mind.journal", () => JournalPanel.show()),
   );
   context.subscriptions.push(
@@ -198,4 +204,15 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export function deactivate(): void {
   /* nothing to clean up — server is a separate process */
+}
+
+/** Presentation mode on or off for this window. Open panels reload so they show it. */
+function setPresentation(on: boolean): void {
+  setPresentationMode(on);
+  QueuePanel.refreshIfOpen();
+  void vscode.window.showInformationMessage(
+    on
+      ? "mind: presentation mode on. Panels show stand-in names and text until you turn it off or close this window. Reopen any other panel that is already open."
+      : "mind: presentation mode off. Reopen panels to see real data.",
+  );
 }

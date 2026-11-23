@@ -1,9 +1,44 @@
 # Demo video pipeline
 
-Produces the submission video from **real screenshots** of the running app:
+Produces the submission video from **real recordings** of the running app:
 pass 1 assembles a silent, captioned video; pass 2 adds the voiceover and muxes
-it. Nothing about the UI is redrawn — the only non-screenshot frames are the
-two typographic cards (`title`, `overview`), rendered from HTML.
+it. Nothing about the UI is redrawn. VS Code shots are screen recordings, so
+animations, transitions, and hover effects are kept; the only stills are the two
+typographic cards (`title`, `overview`), rendered from HTML, and any frame you
+capture by hand.
+
+## The three things you will adjust
+
+**Pace.** At the top of `shots.json`, under `settings`:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `leadInSeconds` | 0.3 | silence on a new screen before the narration starts |
+| `gapSeconds` | 0.6 | silence after the narration before the next screen |
+| `minShotSeconds` | 3 | shortest a shot may be |
+
+Every shot has `"duration": "auto"`: it lasts lead-in + its spoken narration +
+gap, measured from the rendered voice, so there is no dead air to trim. Put a
+number on a shot to fix its length. The recording's own delays (keystrokes,
+palette, pre-roll) are a block at the top of `record-vscode.sh`.
+
+**Where the VS Code footage comes from.**
+
+- `--real`: your own VS Code, with your profile, extensions, and server
+  connection. `record-vscode.sh` opens a new window, turns on mind's
+  **presentation mode** in it, and records each shot. Presentation mode
+  replaces real content in every mind panel with stand-ins: people become
+  `person-1@example.test`, subjects, bodies, goal titles, and prompts become
+  neutral filler of the same length, account labels and home paths are
+  replaced, and addresses, phone numbers, URLs, and tokens are removed from any
+  other text. The same person keeps one alias on every screen. Audio playback is
+  off in that mode (it would read real text). It is in memory only and turns off
+  when the window closes. Run it yourself from the command palette with
+  "mind: Presentation Mode On" to check what will be shown.
+- default: a throwaway VS Code against the seeded demo database
+  (`capture-vscode.sh`, screenshots).
+
+**The voice.** `settings.voice` in `shots.json`. See [Voice](#voice).
 
 It is deliberately dependency-free on the Node side: JSON parsing, filtering
 and process orchestration use Node 24 built-ins, and every media operation is
@@ -46,7 +81,56 @@ your user to the `kvm` group and log back in:
 users.users.<you>.extraGroups = [ "kvm" ];
 ```
 
-## Quick start
+## Recording your own VS Code
+
+```bash
+bash scripts/build-extension.sh                    # presentation mode needs the current extension
+node scripts/demo-video/pass2-audio.mjs --tts-only --download-voice   # sets each shot's length
+bash scripts/demo-video/record-vscode.sh           # all shots; or name one: ... 04-queue
+node scripts/demo-video/mask.mjs && node scripts/demo-video/mask.mjs --check
+```
+
+or all of it: `./scripts/demo-video/make-demo-video.sh --real`.
+
+- Backends: Sway (`swaymsg`, `wtype`, `wf-recorder`) or X11 (`xdotool`, ffmpeg
+  `x11grab`), picked automatically. Other Wayland compositors are not supported.
+- The script refuses to start if the installed mind extension has no
+  presentation mode, because an older one would show real data.
+- `05-details` and `06-approve` need a click inside a panel. The script stops,
+  tells you what to do, and records while you do it. `--no-manual` skips them.
+- It does not change VS Code itself: title bar, status bar, accounts, and other
+  extensions appear as they are. The window opens with no folder. Put anything
+  else that must not show in `settings.defaultMasks` (pixel rectangles on every
+  recorded clip), and `mask.mjs --check` OCRs one frame per second of every clip.
+- Ids stay real, because panels send them back to the server. A Direction id
+  such as `work/alice` is shown as is: rename it or mask it.
+- The window is made floating at 1920x1080 (logical). A smaller screen clips it;
+  change `WINDOW_WIDTH`/`WINDOW_HEIGHT` at the top of the script.
+
+## Voice
+
+| Option | Setting | Notes |
+| --- | --- | --- |
+| A different Piper voice | `"engine": "piper", "piperVoice": "<name>"` | Local, fast, free. Default is now `en_US-joe-medium` (male, CC0). Other male voices with permissive licenses: `en_US-john-medium` and `en_US-bryce-medium` and `en_US-norman-medium` (public domain), `en_US-mike-medium` (CC0), `en_US-sam-medium` (Apache-2.0). `en_US-ryan-high` sounds good but its data is CC BY-NC-SA (non-commercial). Check each model card. `--download-voice` fetches the one you name. |
+| Your own voice, cloned | `"engine": "command"`, `"command": "<venv>/bin/python scripts/demo-video/say-clone.py"`, `"sample": "models/my-voice.wav"` | Chatterbox (Resemble AI, MIT), local: a 10 to 30 second clean recording of you is enough, and every line is then spoken in your voice. Needs Python and PyTorch, a few GB of weights on first run, and a GPU to be quick. Keep the sample in `models/`, which git ignores; pass 2 refuses a sample git would commit. |
+| Any other engine | `"engine": "command"`, `"command": "..."` | Any program that reads text on stdin and writes a WAV to `$OUT`. `$SAMPLE` is passed too. |
+| espeak-ng | `"engine": "espeak"` or `--espeak` | Robotic; for timing drafts only. |
+
+Speech is cached by text and voice, so editing one line re-renders one clip.
+
+A cloned voice should be yours or used with its owner's permission. Say in the
+video description that the narration is synthesised from your voice, and list
+the voice and its license in `DISCLOSURES.md`.
+
+To compare voices, render the title line in each and listen:
+
+```bash
+for v in en_US-joe-medium en_US-john-medium en_US-norman-medium; do
+  node scripts/demo-video/pass2-audio.mjs --tts-only --voice "$v" --download-voice --out "out/try-$v"
+done   # out/try-*/work/tts/01-title.raw.wav
+```
+
+## Quick start (demo database, screenshots)
 
 ```bash
 npm run demo:seed                 # synthetic signals through the real pipeline

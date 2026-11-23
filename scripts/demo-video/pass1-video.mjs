@@ -1,23 +1,25 @@
 #!/usr/bin/env node
 /**
- * Pass 1: frames -> silent video + captions.
+ * Pass 1: recordings and stills -> silent video + captions.
  *
  *   node scripts/demo-video/pass1-video.mjs [--frames DIR] [--out DIR] [--no-burn]
  *
- * Input is one PNG per shot in shots.json, named <shot id>.png, normally in
- * frames/masked/ (the output of mask.mjs). Output:
+ * Input per shot in shots.json, normally in frames/masked/ (mask.mjs output):
+ *   <id>.mp4 | .mkv | .webm   a screen recording, kept as video so animations and
+ *                             transitions survive; trimmed, or held on its last
+ *                             frame, to the shot's length
+ *   <id>.png                  a still, for the title cards and any manual frame
  *
- *   <repo-root>/out/video-silent.mp4   H.264, 30 fps, captions burned in
- *   <repo-root>/out/captions.srt       the same captions as a sidecar
- *   <repo-root>/out/manifest.json      shot start times, for pass 2
+ * Shot length is "duration" in shots.json; "auto" means lead-in + narration + gap
+ * from "settings", using out/narration.json (run pass2-audio.mjs --tts-only first).
  *
- * Pass 1 never touches audio: pass 2 adds it. A missing frame fails the run
- * unless --allow-missing is given, which inserts a plain slate so an early
- * draft cut can still be reviewed.
+ * Output: <repo-root>/out/video-silent.mp4, captions.srt, manifest.json.
+ * A missing source fails the run unless --allow-missing, which inserts a slate.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { loadProject, mediaDuration, readNarration, resolveDurations, sourceFor } from "./lib.mjs";
 
 const here = import.meta.dirname;
 const argv = process.argv.slice(2);
@@ -35,34 +37,33 @@ const ffmpeg = process.env.FFMPEG || "ffmpeg";
 const allowMissing = flag("--allow-missing");
 const burn = !flag("--no-burn");
 
-const project = JSON.parse(readFileSync(shotsPath, "utf8"));
+const { project, settings, shots } = loadProject(shotsPath);
 const { fps, width, height } = project;
-const shots = project.shots;
+const durations = resolveDurations(shots, settings, readNarration(outDir), (m) =>
+  console.warn(`warn   ${m}`),
+);
 
 mkdirSync(workDir, { recursive: true });
-mkdirSync(outDir, { recursive: true });
 
-const missing = shots.filter((shot) => !existsSync(path.join(frameDir, `${shot.id}.png`)));
+const missing = shots.filter((shot) => !sourceFor(frameDir, shot.id));
 if (missing.length > 0 && !allowMissing) {
-  console.error("error: missing frames:");
-  for (const shot of missing) console.error(`  ${shot.id}.png`);
+  console.error("error: missing recordings or frames:");
+  for (const shot of missing) console.error(`  ${shot.id}.mp4 or ${shot.id}.png`);
   console.error(
-    `\nExpected in ${frameDir}. Capture them, render the cards, or pass --allow-missing.`,
+    `\nExpected in ${frameDir}. Record them, render the cards, or pass --allow-missing.`,
   );
   process.exit(1);
 }
-for (const shot of missing) {
-  console.warn(`warn   ${shot.id}: no frame, inserting a slate (do not submit this cut)`);
-}
+for (const shot of missing)
+  console.warn(`warn   ${shot.id}: nothing recorded, inserting a slate (do not submit this cut)`);
 
-const pad = "color=0x0d0f13";
-const scale = [
+const fit = [
   `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos`,
-  `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:${pad}`,
+  `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x0d0f13`,
   "setsar=1",
+  `fps=${fps}`,
   "format=yuv420p",
 ].join(",");
-
 const encode = [
   "-c:v",
   "libx264",
@@ -77,21 +78,34 @@ const encode = [
 ];
 
 for (const shot of shots) {
-  const frame = path.join(frameDir, `${shot.id}.png`);
+  const seconds = durations.get(shot.id);
   const clip = path.join(workDir, `${shot.id}.mp4`);
+  const source = sourceFor(frameDir, shot.id);
   const args = ["-hide_banner", "-loglevel", "error", "-y"];
-  if (existsSync(frame)) {
+  if (source?.kind === "video") {
+    // Hold the last frame if the recording is shorter than the slot; cut it if longer.
+    const short = Math.max(0, seconds - mediaDuration(source.file));
+    args.push(
+      "-i",
+      source.file,
+      "-an",
+      "-vf",
+      `${fit},tpad=stop_mode=clone:stop_duration=${short.toFixed(2)}`,
+      "-t",
+      String(seconds),
+    );
+  } else if (source?.kind === "image") {
     args.push(
       "-loop",
       "1",
       "-framerate",
       String(fps),
       "-i",
-      frame,
+      source.file,
       "-t",
-      String(shot.duration),
+      String(seconds),
       "-vf",
-      scale,
+      fit,
     );
   } else {
     args.push(
@@ -100,16 +114,19 @@ for (const shot of shots) {
       "-i",
       `color=c=0x0d0f13:s=${width}x${height}:r=${fps}`,
       "-t",
-      String(shot.duration),
+      String(seconds),
     );
   }
   args.push(...encode, clip);
   execFileSync(ffmpeg, args, { stdio: "inherit" });
+  console.log(
+    `clip   ${shot.id}: ${seconds.toFixed(1)}s from ${source ? path.basename(source.file) : "slate"}`,
+  );
 }
 
 writeFileSync(
   path.join(workDir, "concat.txt"),
-  `${shots.map((shot) => `file '${shot.id}.mp4'`).join("\n")}\n`,
+  `${shots.map((s) => `file '${s.id}.mp4'`).join("\n")}\n`,
 );
 const silent = path.join(outDir, "video-silent.mp4");
 execFileSync(
@@ -129,11 +146,14 @@ execFileSync(
     "copy",
     silent,
   ],
-  { cwd: workDir, stdio: "inherit" },
+  {
+    cwd: workDir,
+    stdio: "inherit",
+  },
 );
 
-const srtTime = (seconds) => {
-  const ms = Math.round(seconds * 1000);
+const srtTime = (s) => {
+  const ms = Math.round(s * 1000);
   const hh = String(Math.floor(ms / 3_600_000)).padStart(2, "0");
   const mm = String(Math.floor((ms % 3_600_000) / 60_000)).padStart(2, "0");
   const ss = String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0");
@@ -141,21 +161,24 @@ const srtTime = (seconds) => {
 };
 
 const cues = [];
-let start = 0;
 const manifest = [];
+let start = 0;
 for (const shot of shots) {
-  manifest.push({ id: shot.id, start, duration: shot.duration });
+  const seconds = durations.get(shot.id);
+  manifest.push({ id: shot.id, start, duration: seconds });
   if (shot.caption) {
-    const cueStart = start + 0.2;
-    const cueEnd = start + Math.max(2, shot.duration - 0.4);
-    cues.push({ start: cueStart, end: cueEnd, text: shot.caption });
+    cues.push({
+      start: start + 0.2,
+      end: start + Math.max(1.5, seconds - 0.3),
+      text: shot.caption,
+    });
   }
-  start += shot.duration;
+  start += seconds;
 }
-const srt = cues
-  .map((cue, index) => `${index + 1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`)
-  .join("\n");
-writeFileSync(path.join(outDir, "captions.srt"), srt);
+writeFileSync(
+  path.join(outDir, "captions.srt"),
+  cues.map((c, i) => `${i + 1}\n${srtTime(c.start)} --> ${srtTime(c.end)}\n${c.text}\n`).join("\n"),
+);
 
 if (burn) {
   const burned = path.join(outDir, "video-burned.mp4");
@@ -195,10 +218,13 @@ writeFileSync(
   path.join(outDir, "manifest.json"),
   `${JSON.stringify({ fps, width, height, totalSeconds: start, shots: manifest }, null, 2)}\n`,
 );
-
 const minutes = Math.floor(start / 60);
-const seconds = String(Math.round(start % 60)).padStart(2, "0");
+const secs = String(Math.round(start % 60)).padStart(2, "0");
 console.log(
-  `\nwrote ${path.relative(process.cwd(), silent)} — ${minutes}:${seconds}, ${width}x${height}, ${fps} fps`,
+  `\nwrote ${path.relative(process.cwd(), silent)} — ${minutes}:${secs}, ${width}x${height}, ${fps} fps`,
 );
-console.log(`wrote ${path.relative(process.cwd(), path.join(outDir, "captions.srt"))}`);
+if (!existsSync(path.join(outDir, "narration.json"))) {
+  console.warn(
+    "warn   durations were estimated; run pass2-audio.mjs --tts-only first for exact timing",
+  );
+}

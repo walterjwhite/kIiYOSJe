@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Mask sensitive regions on the captured frames, then (optionally) check them.
+ * Mask sensitive regions on the captured frames and recordings, then check them.
  *
  *   node scripts/demo-video/mask.mjs [--frames DIR] [--out DIR] [--check]
  *
- * Raw captures in frames/ are never modified: every PNG is copied to
- * frames/masked/ and the masks declared on its shot in shots.json are applied
- * there. Pass 1 builds the video from the masked directory.
+ * Raw captures in frames/ are never modified: every PNG and recording (.mp4,
+ * .mkv, .webm) is copied to frames/masked/ and the masks declared on its shot
+ * in shots.json are applied there, plus settings.defaultMasks on every shot that
+ * is not a card. A mask on a recording covers the region for the whole clip.
+ * Pass 1 builds the video from the masked directory.
  *
  * A mask is a rectangle in source-image pixels:
  *
@@ -19,21 +21,15 @@
  * black over the region instead, for anything that must not be readable even
  * as a silhouette.
  *
- * --check OCRs the masked frames with tesseract and exits 1 if it finds
+ * --check OCRs the masked frames, and one frame per second of each recording
+ * (--every N to change), with tesseract and exits 1 if it finds
  * something that still looks like an email address, a phone number, a card
  * number, an API key or a private key. --warn reports but never fails.
  */
 import { execFileSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-} from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
+import { loadProject, VIDEO_EXTENSIONS } from "./lib.mjs";
 
 const here = import.meta.dirname;
 const argv = process.argv.slice(2);
@@ -52,8 +48,12 @@ const warnOnly = flag("--warn");
 const ffmpeg = process.env.FFMPEG || "ffmpeg";
 const ffprobe = process.env.FFPROBE || "ffprobe";
 
-const shots = JSON.parse(readFileSync(shotsPath, "utf8")).shots;
+const { shots, settings } = loadProject(shotsPath);
 const byId = new Map(shots.map((shot) => [shot.id, shot]));
+const every = Number(value("--every", "1"));
+const isMedia = (name) => name.endsWith(".png") || VIDEO_EXTENSIONS.some((e) => name.endsWith(e));
+const isVideo = (name) => VIDEO_EXTENSIONS.some((e) => name.endsWith(e));
+const idOf = (name) => name.replace(/\.(png|mp4|mkv|webm)$/, "");
 
 function imageSize(file) {
   const out = execFileSync(
@@ -113,7 +113,8 @@ function maskFrame(source, target, masks) {
     }
   }
   const { filter, output } = filterFor(masks);
-  const temporary = `${target}.tmp.png`;
+  const video = isVideo(source);
+  const temporary = `${target}.tmp${path.extname(target)}`;
   execFileSync(
     ffmpeg,
     [
@@ -127,8 +128,9 @@ function maskFrame(source, target, masks) {
       filter,
       "-map",
       `[${output}]`,
-      "-frames:v",
-      "1",
+      ...(video
+        ? ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]
+        : ["-frames:v", "1"]),
       temporary,
     ],
     { stdio: "inherit" },
@@ -163,17 +165,53 @@ if (check) {
     { label: "private key", regex: /BEGIN [A-Z ]*PRIVATE KEY/g },
   ];
 
-  const frames = readdirSync(outDir)
-    .filter((name) => name.endsWith(".png"))
+  const media = readdirSync(outDir)
+    .filter((name) => isMedia(name) && !name.includes(".tmp."))
     .sort();
-  if (frames.length === 0) {
+  if (media.length === 0) {
     console.error(`error: no masked frames in ${outDir} — run mask.mjs without --check first`);
     process.exit(1);
   }
+  // A recording is checked one frame every N seconds, so a value on screen for
+  // only part of a clip is still read.
+  const sampleDir = path.join(outDir, ".ocr");
+  rmSync(sampleDir, { recursive: true, force: true });
+  mkdirSync(sampleDir, { recursive: true });
+  const frames = [];
+  for (const name of media) {
+    if (!isVideo(name)) {
+      frames.push({ label: name, file: path.join(outDir, name) });
+      continue;
+    }
+    const pattern = path.join(sampleDir, `${idOf(name)}-%04d.png`);
+    execFileSync(
+      ffmpeg,
+      [
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        path.join(outDir, name),
+        "-vf",
+        `fps=1/${every}`,
+        pattern,
+      ],
+      {
+        stdio: "inherit",
+      },
+    );
+    for (const sampled of readdirSync(sampleDir)
+      .filter((f) => f.startsWith(`${idOf(name)}-`))
+      .sort()) {
+      const second = Number(sampled.match(/-(\d+)\.png$/)?.[1] ?? 1) * every - every;
+      frames.push({ label: `${name} @${second}s`, file: path.join(sampleDir, sampled) });
+    }
+  }
   const debug = flag("--debug");
   const hits = [];
-  for (const name of frames) {
-    const text = execFileSync("tesseract", [path.join(outDir, name), "stdout"], {
+  for (const { label: name, file } of frames) {
+    const text = execFileSync("tesseract", [file, "stdout"], {
       encoding: "utf8",
       maxBuffer: 32 * 1024 * 1024,
       stdio: ["ignore", "pipe", "ignore"],
@@ -193,6 +231,7 @@ if (check) {
     }
   }
 
+  rmSync(sampleDir, { recursive: true, force: true });
   if (hits.length === 0) {
     console.log(`clean  ${frames.length} frames, no PII patterns found by OCR`);
     process.exit(0);
@@ -210,23 +249,24 @@ if (path.resolve(outDir) !== path.resolve(frameDir)) {
 }
 
 const frames = readdirSync(frameDir)
-  .filter((name) => name.endsWith(".png"))
+  .filter((name) => isMedia(name) && !name.includes(".tmp."))
   .sort();
 if (frames.length === 0) {
-  console.error(`error: no PNG frames in ${frameDir}; capture or build the cards first`);
+  console.error(`error: no frames or recordings in ${frameDir}; record or build the cards first`);
   process.exit(1);
 }
 
 let masked = 0;
 for (const name of frames) {
-  const id = path.basename(name, ".png");
+  const id = idOf(name);
   const source = path.join(frameDir, name);
   const target = path.join(outDir, name);
   if (path.resolve(source) === path.resolve(target)) {
     console.error("error: --out must differ from --frames (raw captures are kept unmasked)");
     process.exit(1);
   }
-  const masks = byId.get(id)?.masks ?? [];
+  const shot = byId.get(id);
+  const masks = [...(shot?.card ? [] : (settings.defaultMasks ?? [])), ...(shot?.masks ?? [])];
   if (masks.length === 0) {
     copyFileSync(source, target);
     continue;
