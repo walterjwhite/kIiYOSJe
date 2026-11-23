@@ -7,7 +7,7 @@
  * DELETE /goals/:id/focus    move a Goal to Later
  * POST   /goals/:id/prune    answer "still want this?": keep, later, or drop
  * POST   /goals/:id/done     the operator finished it: close it, and say where its
- *                            waiting messages and open sub-goals go
+ *                            waiting signals and open sub-goals go
  *
  * A Goal is a Thought in the `goal` state. The rules are pure and live in
  * `@mind/core` focus.ts; this file only reads and writes. Nothing here notifies.
@@ -31,11 +31,11 @@ import {
 const PruneSchema = z.object({ choice: z.enum(["keep", "later", "drop"]) });
 const DoneSchema = z.object({
   /**
-   * Messages still waiting: stay in the Queue unlinked, or move to the parent goal
-   * (unlinked when there is none). A message linked to a closed goal leaves the
+   * Signals still waiting: stay in the Queue unlinked, or move to the parent goal
+   * (unlinked when there is none). A signal linked to a closed goal leaves the
    * Queue, so waiting ones are always moved off the goal.
    */
-  messages: z.enum(["stay", "parent"]).default("stay"),
+  signals: z.enum(["stay", "parent"]).default("stay"),
   /** Open sub-goals at every level below: done as well, or moved up one level. */
   subGoals: z.enum(["done", "parent"]).default("parent"),
 });
@@ -204,12 +204,12 @@ export function goalsRouter(db: Db) {
     }
     const closing = choice.subGoals === "done" ? [id, ...below] : [id];
 
-    // Waiting messages are the Queue's: linked records that are already handled
+    // Waiting signals are the Queue's: linked records that are already handled
     // stay with the closed goal as its history.
     const waiting = buildQueue(db)
       .filter((i) => i.goalId !== null && closing.includes(i.goalId))
       .map((i) => i.signalId);
-    const moveTo = choice.messages === "parent" ? goal.parentId : null;
+    const moveTo = choice.signals === "parent" ? goal.parentId : null;
 
     db.transaction((tx) => {
       if (waiting.length > 0) {
@@ -228,10 +228,10 @@ export function goalsRouter(db: Db) {
     });
     record(db, "goal.done", {
       goalId: id,
-      messages: choice.messages,
+      signals: choice.signals,
       subGoals: choice.subGoals,
       closed: closing.length,
-      messagesMoved: waiting.length,
+      signalsMoved: waiting.length,
       movedToParent: moveTo !== null,
     });
     return c.json({ ok: true, closed: closing.length });

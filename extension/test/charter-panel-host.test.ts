@@ -573,7 +573,7 @@ describe("Queue: next focus set and Done with waiting messages", () => {
     expect(byId.get("n-sub")?.focusedAt).not.toBeNull();
   });
 
-  it("asks where waiting messages go before marking a goal done", async () => {
+  it("asks where waiting signals go before marking a goal done", async () => {
     db.insert(thoughts)
       .values([
         { id: "d-parent", title: "Quarter plan", state: "goal" },
@@ -608,9 +608,9 @@ describe("Queue: next focus set and Done with waiting messages", () => {
           .from(signals)
           .all()
           .find((x) => x.id === "d-msg")?.thoughtId === "d-parent",
-      "the message moved to the parent",
+      "the signal moved to the parent",
     );
-    expect(host.state.warnings[0]?.message).toBe("Messages are still waiting on “Book the venue”.");
+    expect(host.state.warnings[0]?.message).toBe("Signals are still waiting on “Book the venue”.");
     expect(
       db
         .select()

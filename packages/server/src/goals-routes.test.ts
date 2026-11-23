@@ -297,19 +297,19 @@ describe("POST /goals/:id/done", () => {
     expect(JSON.parse(ev?.payload ?? "{}")).toMatchObject({ goalId: "g" });
   });
 
-  it("moves messages still waiting to the parent goal when asked", async () => {
+  it("moves signals still waiting to the parent goal when asked", async () => {
     const { db, app } = setup();
     addGoal(db, "parent");
     addGoal(db, "child", { parentId: "parent" });
     addSignal(db, "s1", "child", new Date().toISOString());
     expect((await queue(app)).find((i) => i.signalId === "s1")?.goalId).toBe("child");
 
-    await post(app, "/goals/child/done", { messages: "parent" });
+    await post(app, "/goals/child/done", { signals: "parent" });
     expect(signalGoal(db, "s1")).toBe("parent");
     expect((await queue(app)).find((i) => i.signalId === "s1")?.goalId).toBe("parent");
   });
 
-  it("leaves waiting messages in the Queue, unlinked, by default", async () => {
+  it("leaves waiting signals in the Queue, unlinked, by default", async () => {
     const { db, app } = setup();
     addGoal(db, "g");
     addSignal(db, "s1", "g", new Date().toISOString());
@@ -347,6 +347,6 @@ describe("POST /goals/:id/done", () => {
     addGoal(db, "g", { state: "closed" });
     expect((await post(app, "/goals/g/done", {})).status).toBe(404);
     addGoal(db, "h");
-    expect((await post(app, "/goals/h/done", { messages: "elsewhere" })).status).toBe(400);
+    expect((await post(app, "/goals/h/done", { signals: "elsewhere" })).status).toBe(400);
   });
 });

@@ -32,34 +32,34 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
    toggle. WHILE it is on, the Queue SHALL show only the Goals in focus, their sub-goals,
    and the items linked to them, and SHALL NOT show unlinked signals, Later Goals,
    "Needs a look", or pruning prompts.
-9. WHEN Focus mode is on and no message linked to the focus set is awaiting action THEN
+9. WHEN Focus mode is on and no signal linked to the focus set is awaiting action THEN
    the Queue SHALL say that everything in focus is handled and offer Next focus set. WHEN
    nothing is in focus THEN it SHALL say so and offer Next focus set. Neither shows a count.
 10. Terms: a **goal** is a Goal at any level (a sub-goal is a goal under another goal, to
-    any depth); a **message** is anything in the Queue, inbound or a drafted reply; the
+    any depth); a **signal** is anything in the Queue, inbound or a drafted reply; the
     **focus set** is the goals being worked now.
 11. Each goal SHALL have Done. Done closes the goal and takes it out of the focus set, and
     writes one `goal.done` event. WHEN the goal has open sub-goals THEN the operator SHALL
-    choose: done as well, or moved up one level. WHEN messages are still waiting on it THEN
+    choose: done as well, or moved up one level. WHEN signals are still waiting on it THEN
     the operator SHALL choose: moved to the parent goal, or kept in the Queue unlinked. A
-    waiting message SHALL NOT leave the Queue because its goal was closed.
+    waiting signal SHALL NOT leave the Queue because its goal was closed.
 12. Next focus set SHALL offer every open goal not in focus, at any level, overdue first
     and then by deadline, with the first ones up to the limit ticked. Confirming moves the
     current focus set to Later and focuses the ticked goals.
 
 ## Requirement 1a — Interruptions in Focus mode
 
-1. An urgent message is one whose Queue timing is `now` (its deadline has passed or is
+1. An urgent signal is one whose Queue timing is `now` (its deadline has passed or is
    within four hours).
-2. WHILE Focus mode is on, an urgent message outside the focus set that arrived after
+2. WHILE Focus mode is on, an urgent signal outside the focus set that arrived after
    Focus mode was turned on SHALL be held, and shown at the next break in an "Arrived while
-   you were focused" box. A break is: a message in the focus set handled, a goal marked
+   you were focused" box. A break is: a signal in the focus set handled, a goal marked
    Done, Next focus set, or Focus mode turned off.
 3. The operator SHALL choose, in `focus.json` and Settings: shown at breaks (default),
    held until Focus mode is off, or shown straight away.
-4. An urgent message due within `breakThroughMinutes` (default 30, 0 turns it off) SHALL be
+4. An urgent signal due within `breakThroughMinutes` (default 30, 0 turns it off) SHALL be
    shown straight away whatever the choice.
-5. Each held message SHALL offer Add to focus set, Open, and Later. Later hides it from the
+5. Each held signal SHALL offer Add to focus set, Open, and Later. Later hides it from the
    box only; it stays in the Queue. Nothing is pushed outside the Queue, and the box shows
    no count.
 

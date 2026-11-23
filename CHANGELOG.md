@@ -10,23 +10,21 @@ versions while the project is `0.x`).
 ### Added
 
 - Focus mode on the Queue (the "Focus mode" switch in the top strip). While it is on, the
-  Queue shows only the goals in focus (the focus set) and the messages linked to them.
+  Queue shows only the goals in focus (the focus set) and the signals linked to them.
   Off by default, and remembered until VS Code restarts.
 - Done on every goal: closes it and takes it out of the focus set. If it has open
-  sub-goals you choose whether they are done too or move up a level; if messages are still
+  sub-goals you choose whether they are done too or move up a level; if signals are still
   waiting you choose whether they move to the parent goal or stay in the Queue
   (`POST /goals/:id/done`).
 - Next focus set (Focus mode): pick the goals to work on next from every open goal at any
   level, overdue first, with the first ones up to your limit ticked. The goals in focus now
   move to Later.
-- Interruptions in Focus mode. An urgent message outside the focus set waits until a break
-  (you finish a message, mark a goal done, start the next focus set, or turn Focus mode
+- Interruptions in Focus mode. An urgent signal outside the focus set waits until a break
+  (you finish a signal, mark a goal done, start the next focus set, or turn Focus mode
   off), then shows in "Arrived while you were focused" with Add to focus set, Open, and
-  Later. One due within 30 minutes shows at once. Settings → Focus: "Urgent messages in
+  Later. One due within 30 minutes shows at once. Settings → Focus: "Urgent signals in
   Focus mode" (at the next break, hold until Focus mode is off, or straight away) and the
   minutes (`interruptions` and `breakThroughMinutes` in `focus.json`).
-- The Queue says "messages" where it said "signals".
-
 - A confidence margin (Settings → Confidence margin, `decision.json`, `GET/PUT
   /admin/decision`, default 0.05, 0 to 0.2). It is added to every Direction's
   threshold: a message whose confidence only just clears the threshold becomes a

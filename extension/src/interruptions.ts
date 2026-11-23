@@ -1,10 +1,10 @@
 /**
- * Interruptions in Focus mode: which urgent messages outside the focus set are
+ * Interruptions in Focus mode: which urgent signals outside the focus set are
  * shown, and when.
  *
  * "Urgent" is the Queue's own `now` timing: a deadline passed or close. While
- * Focus mode is on, those messages are held, then shown at a break:
- * a message in the focus set handled, a goal marked done, the next focus set
+ * Focus mode is on, those signals are held, then shown at a break:
+ * a signal in the focus set handled, a goal marked done, the next focus set
  * started, or Focus mode turned off (the panel decides what is a break; `isBreak`
  * covers the first). One due within `breakThroughMinutes` is shown at once. The
  * operator's setting chooses between breaks, never (until Focus mode is off), and
@@ -20,7 +20,7 @@ export interface Interruptible {
   readonly timing: { readonly bucket: string; readonly actBy: string | null };
 }
 
-/** Urgent messages outside the focus set that arrived after Focus mode started. */
+/** Urgent signals outside the focus set that arrived after Focus mode started. */
 export function heldUrgent<T extends Interruptible>(
   items: readonly T[],
   focusGoalIds: ReadonlySet<string>,
@@ -41,7 +41,7 @@ export interface InterruptionState {
   readonly mode: InterruptionMode;
   readonly breakThroughMinutes: number;
   readonly now: Date;
-  /** Held messages a break has let through. */
+  /** Held signals a break has let through. */
   readonly released: ReadonlySet<string>;
   /** Messages the operator set aside with Later. */
   readonly dismissed: ReadonlySet<string>;
@@ -53,7 +53,7 @@ function dueWithin(item: Interruptible, minutes: number, now: Date): boolean {
   return !Number.isNaN(at) && at - now.getTime() <= minutes * 60_000;
 }
 
-/** The urgent messages to show in the "Arrived while you were focused" box, in Queue order. */
+/** The urgent signals to show in the "Arrived while you were focused" box, in Queue order. */
 export function interruptionsToShow<T extends Interruptible>(
   items: readonly T[],
   state: InterruptionState,
@@ -66,7 +66,7 @@ export function interruptionsToShow<T extends Interruptible>(
   });
 }
 
-/** A message that was waiting in the focus set is gone: the operator finished it. */
+/** A signal that was waiting in the focus set is gone: the operator finished it. */
 export function isBreak(before: readonly string[], after: readonly string[]): boolean {
   const now = new Set(after);
   return before.some((id) => !now.has(id));

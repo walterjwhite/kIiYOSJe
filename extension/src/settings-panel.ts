@@ -502,7 +502,7 @@ export class SettingsPanel extends SectionPanel {
       </div>
 
       <h2>Focus</h2>
-      <p class="sub">The Queue lists only the goals you put in focus. The others are Later: they come back by themselves when a signal arrives, a deadline nears, or a review date passes. A goal nobody has touched for a long time is offered back once, with Keep, Later, and Drop. In Focus mode, an urgent message outside the focus set waits for a break: when you finish a message, mark a goal done, start the next focus set, or turn Focus mode off. One due very soon is shown straight away.</p>
+      <p class="sub">The Queue lists only the goals you put in focus. The others are Later: they come back by themselves when a signal arrives, a deadline nears, or a review date passes. A goal nobody has touched for a long time is offered back once, with Keep, Later, and Drop. In Focus mode, an urgent signal outside the focus set waits for a break: when you finish a signal, mark a goal done, start the next focus set, or turn Focus mode off. One due very soon is shown straight away.</p>
       <div class="form">
         <label for="fo-limit">Goals in focus at most</label>
         <input id="fo-limit" type="number" min="1" max="20" step="1" value="${f.limit}" />
@@ -510,7 +510,7 @@ export class SettingsPanel extends SectionPanel {
         <input id="fo-stale" type="number" min="7" max="365" step="1" value="${f.staleDays}" />
         <label for="fo-deadline">Bring a goal back this many days before its deadline</label>
         <input id="fo-deadline" type="number" min="1" max="60" step="1" value="${f.deadlineDays}" />
-        <label for="fo-interrupt">Urgent messages in Focus mode</label>
+        <label for="fo-interrupt">Urgent signals in Focus mode</label>
         <select id="fo-interrupt">
           <option value="breaks"${f.interruptions === "breaks" ? " selected" : ""}>Show at the next break</option>
           <option value="never"${f.interruptions === "never" ? " selected" : ""}>Hold until Focus mode is off</option>
@@ -559,7 +559,7 @@ export class SettingsPanel extends SectionPanel {
       </div>
 
       <h2>Confidence margin</h2>
-      <p class="sub">Each Direction acts on its own only when the model is at least as sure as its threshold. This margin is added on top: a message that only just clears the threshold becomes a Thought for you instead. The model's confidence moves by a few points from one run to the next, and between providers serving the same model. 0 turns the margin off. Applies to the next message.</p>
+      <p class="sub">Each Direction acts on its own only when the model is at least as sure as its threshold. This margin is added on top: a signal that only just clears the threshold becomes a Thought for you instead. The model's confidence moves by a few points from one run to the next, and between providers serving the same model. 0 turns the margin off. Applies to the next message.</p>
       <div class="form">
         <label for="dc-margin">Margin (0 to 0.2)</label>
         <input id="dc-margin" type="number" min="0" max="0.2" step="0.01" value="${dc.confidenceMargin}" />

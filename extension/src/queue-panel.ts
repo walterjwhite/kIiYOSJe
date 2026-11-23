@@ -981,7 +981,7 @@ export class QueuePanel extends SectionPanel {
     const dueBanner =
       due.length > 0
         ? `<div class="card" style="border-left: 3px solid var(--mind-red);">
-             <strong>${due.length} unplanned message${due.length === 1 ? " is" : "s are"} due today or already overdue.</strong>
+             <strong>${due.length} unplanned signal${due.length === 1 ? " is" : "s are"} due today or already overdue.</strong>
              <div class="toolbar" style="margin: 6px 0 0;"><button data-action="planDue">Add ${due.length === 1 ? "it" : "them"} to today</button></div>
            </div>`
         : "";
@@ -1075,7 +1075,7 @@ export class QueuePanel extends SectionPanel {
           <h3 class="col-title">Not linked to a goal</h3>
           <div class="tabs">${tabs}</div>
           <div class="search">
-            <input id="signal-search" type="search" value="${esc(QueuePanel.search)}" placeholder="Filter messages" aria-label="Filter messages by any visible text" />
+            <input id="signal-search" type="search" value="${esc(QueuePanel.search)}" placeholder="Filter signals" aria-label="Filter signals by any visible text" />
           </div>
           <div class="toolbar">
             <button data-action="refresh">↺ Refresh</button>
@@ -1095,7 +1095,7 @@ export class QueuePanel extends SectionPanel {
           ${dueBanner}
           <div id="queue-list">${content}</div>
           ${shown.length === 0 ? `<p class="empty">${empty[view]}</p>` : ""}
-          <p id="no-match" class="empty" hidden>No messages match this search.</p>
+          <p id="no-match" class="empty" hidden>No signals match this search.</p>
         </section>`
         }
       </div>
@@ -1220,23 +1220,23 @@ export class QueuePanel extends SectionPanel {
       if (!pick) return;
       subGoals = pick === done ? "done" : "parent";
     }
-    let messages: "stay" | "parent" = "stay";
+    let waiting: "stay" | "parent" = "stay";
     if (itemsForGoal(this.items, goalId).length > 0) {
       const keep = "Keep them in the Queue";
       const move = parent ? `Move them to “${parent.title}”` : undefined;
       const pick = await vscode.window.showWarningMessage(
-        `Messages are still waiting on “${goal.title}”.`,
+        `Signals are still waiting on “${goal.title}”.`,
         { modal: true },
         ...(move ? [move] : []),
         keep,
       );
       if (!pick) return;
-      messages = move && pick === move ? "parent" : "stay";
+      waiting = move && pick === move ? "parent" : "stay";
     }
     try {
       await apiFetch(`/goals/${encodeURIComponent(goalId)}/done`, {
         method: "POST",
-        body: JSON.stringify({ messages, subGoals }),
+        body: JSON.stringify({ signals: waiting, subGoals }),
       });
     } catch (err) {
       vscode.window.showErrorMessage(`mind: could not mark the goal done. ${String(err)}`);
@@ -1369,7 +1369,7 @@ export class QueuePanel extends SectionPanel {
       <div class="goal-actions">
         <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="keep">Keep</button>
         <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="later">Later</button>
-        <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="drop" title="Closes the goal. Its messages stay.">Drop</button>
+        <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="drop" title="Closes the goal. Its signals stay.">Drop</button>
       </div>
     </div>`;
   }
@@ -1419,7 +1419,7 @@ export class QueuePanel extends SectionPanel {
           ${buttons}
           ${linked ? `<button data-action="unlink" data-item="${esc(item.id)}">Unlink</button>` : `<span class="meta">Plan:</span>${planButtons}<button data-action="plan" data-item="${esc(item.id)}" data-when="choose">Plan…</button>`}
           <button data-action="details" data-item="${esc(item.id)}">Details</button>
-          <button data-action="open" data-id="${esc(item.signalId)}">View message</button>
+          <button data-action="open" data-id="${esc(item.signalId)}">View signal</button>
         </div>
       </div>
     </div>`;
