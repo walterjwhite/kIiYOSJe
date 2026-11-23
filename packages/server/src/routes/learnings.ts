@@ -1,12 +1,23 @@
 /**
  * GET /learnings — the operator's learnings/*.md files, for the Learnings view.
  * Read-only: files are edited in the editor and committed like Directions.
- * Returns titles, scope and file paths, plus the files that were skipped and why.
+ * Returns titles, scope, file paths, and when each file was last saved, plus the
+ * files that were skipped and why.
  * Text is included because the operator wrote it and the view shows it.
  */
 
+import { statSync } from "node:fs";
 import { loadLearnings } from "@mind/pipeline";
 import { Hono } from "hono";
+
+/** When the file was last saved, or null if it cannot be read. */
+function modifiedAt(path: string): string | null {
+  try {
+    return statSync(path).mtime.toISOString();
+  } catch {
+    return null;
+  }
+}
 
 export function learningsRouter() {
   const app = new Hono();
@@ -23,6 +34,7 @@ export function learningsRouter() {
         direction: l.direction,
         enabled: l.enabled,
         body: l.body,
+        updatedAt: modifiedAt(l.path),
       })),
       problems,
     });

@@ -9,6 +9,14 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Learnings view: each suggested change shows when it was suggested and, once answered,
+  when; each learning file shows when it was last saved; AI explanations show a local date
+  and time. Click a suggestion (or Details) to open its details: what would change, why,
+  the counts, the learning run that made it (overnight, when idle, or by you, and how long
+  it took) with that run's AI explanation, and the Direction as it is now. Accept and
+  Reject are there too. `GET /proposals/:id` serves it; `GET /proposals` now includes
+  `resolvedAt`, and `GET /learnings` includes `updatedAt`.
+
 - Focus mode on the Queue (the "Focus mode" switch in the top strip). While it is on, the
   Queue shows only the goals in focus (the focus set) and the signals linked to them.
   Off by default, and remembered until VS Code restarts.

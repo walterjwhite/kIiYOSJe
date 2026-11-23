@@ -25,6 +25,8 @@ interface StoredProposal {
   /** "loop" proposals count decisions; "charter" proposals record operator intent. */
   source: "loop" | "charter";
   yamlChange?: string | null;
+  /** When it was accepted, rejected, or superseded; null while pending. */
+  resolvedAt: string | null;
 }
 
 const APPLICABLE_FIELDS = new Set(["confidenceMin", "autonomy"]);
@@ -45,20 +47,24 @@ function yamlChangeFor(p: DirectionProposal): string | null {
 
 function loadProposals(db: Db): StoredProposal[] {
   const all = db.select().from(events).all();
-  const resolved = new Map<string, "accepted" | "rejected" | "superseded">();
+  const resolved = new Map<
+    string,
+    { resolution: "accepted" | "rejected" | "superseded"; at: string }
+  >();
   for (const e of all) {
     if (e.kind !== "direction.proposal.resolved") continue;
     const p = JSON.parse(e.payload) as {
       proposalEventId: string;
       resolution: "accepted" | "rejected" | "superseded";
     };
-    resolved.set(p.proposalEventId, p.resolution);
+    resolved.set(p.proposalEventId, { resolution: p.resolution, at: e.at });
   }
   return all
     .filter((e) => e.kind === "direction.proposal")
     .map((e): StoredProposal => {
       const proposal = JSON.parse(e.payload) as DirectionProposal;
-      const status = resolved.get(e.id) ?? "pending";
+      const answer = resolved.get(e.id);
+      const status = answer?.resolution ?? "pending";
       return {
         eventId: e.id,
         at: e.at,
@@ -66,6 +72,7 @@ function loadProposals(db: Db): StoredProposal[] {
         status,
         source: proposal.source ?? "loop",
         yamlChange: status === "accepted" ? yamlChangeFor(proposal) : null,
+        resolvedAt: answer?.at ?? null,
       };
     });
 }
@@ -104,6 +111,58 @@ export function proposalsRouter(db: Db) {
       lastRun: lastLearningRun(db),
       lastScheduledRun: lastLearningRun(db, "schedule"),
       running: isLearningRunning(),
+    });
+  });
+
+  // GET /proposals/:id — one suggestion for its details view: the stored
+  // proposal and its answer, the learning run that made it (found by time: a
+  // run writes its proposals between its start and its own event) with that
+  // run's AI explanation, and the Direction as it is now. Registered after the
+  // fixed GET paths above so they are not read as ids.
+  app.get("/:id", (c) => {
+    const { id } = c.req.param();
+    const stored = loadProposals(db).find((p) => p.eventId === id);
+    if (!stored) return c.json({ error: "Not found" }, 404);
+
+    const runs = db
+      .select()
+      .from(events)
+      .where(eq(events.kind, "learning.run"))
+      .all()
+      .map((e) => ({
+        end: e.at,
+        ...(JSON.parse(e.payload) as { at: string; trigger: string; durationMs?: number }),
+      }));
+    const run = runs.find((r) => r.at <= stored.at && stored.at <= r.end) ?? null;
+    const insight = run
+      ? (db
+          .select()
+          .from(events)
+          .where(eq(events.kind, "learning.insight"))
+          .all()
+          .map((e) => JSON.parse(e.payload) as { at: string; insight: string })
+          .find((i) => i.at === run.at)?.insight ?? null)
+      : null;
+
+    const dirId = stored.proposal.directionId;
+    const dir = dirId
+      ? db.select().from(directions).where(eq(directions.id, dirId)).get()
+      : undefined;
+
+    return c.json({
+      ...stored,
+      run: run
+        ? { at: run.at, trigger: run.trigger, durationMs: run.durationMs ?? null, insight }
+        : null,
+      direction: dir
+        ? {
+            id: dir.id,
+            name: dir.name,
+            autonomy: dir.autonomy,
+            confidenceMin: dir.confidenceMin,
+            enabled: dir.enabled,
+          }
+        : null,
     });
   });
 

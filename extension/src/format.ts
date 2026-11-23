@@ -31,6 +31,14 @@ export function ago(iso: string, now: number = Date.now()): string {
   return `${Math.round(h / 24)} d ago`;
 }
 
+/** A date and time in this computer's locale and time zone, with how long ago: "23/11/2026, 09:00:00 (3 h ago)". A dash when missing. */
+export function stamp(iso: string, now: number = Date.now()): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "—";
+  const since = ago(iso, now);
+  return since ? `${new Date(t).toLocaleString()} (${since})` : new Date(t).toLocaleString();
+}
+
 /** A runtime for people: "850 ms", "4.2 s", "2 min 5 s", "1 h 2 min". Empty for bad input. */
 export function duration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, channelLabel, duration, timingLabel } from "../src/format.js";
+import { ago, channelLabel, duration, stamp, timingLabel } from "../src/format.js";
 
 describe("channelLabel", () => {
   it("does not repeat the account when the adapter id already has it", () => {
@@ -49,5 +49,19 @@ describe("duration", () => {
     expect(duration(0)).toBe("0 ms");
     expect(duration(-5)).toBe("");
     expect(duration(Number.NaN)).toBe("");
+  });
+});
+
+describe("stamp", () => {
+  it("is a local date and time with how long ago", () => {
+    const now = Date.parse("2026-11-23T12:00:00.000Z");
+    const text = stamp("2026-11-23T09:00:00.000Z", now);
+    expect(text).toContain(new Date("2026-11-23T09:00:00.000Z").toLocaleString());
+    expect(text).toContain("(3 h ago)");
+  });
+
+  it("is a dash for a missing or unreadable time", () => {
+    expect(stamp("")).toBe("—");
+    expect(stamp("not a date")).toBe("—");
   });
 });

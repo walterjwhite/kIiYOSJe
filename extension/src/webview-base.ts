@@ -29,7 +29,7 @@ export abstract class SectionPanel {
 
   /**
    * Wraps body HTML in the shared CSP/style shell and returns a nonce for inline scripts.
-   * \`title\` is plain text and is escaped. Pass \`{ heading: false }\` when the body
+   * `title` is plain text and is escaped. Pass `{ heading: false }` when the body
    * shows the title itself (an editable title), so it is not shown twice.
    */
   protected shell(

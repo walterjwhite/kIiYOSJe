@@ -13,4 +13,5 @@
 - [ ] 11. Live-model check that a learning changes a classification or a draft. Unit tests show the text reaches the prompt, not that a model follows it.
 - [ ] 12. Make the 30-day cooldown operator-configurable
 - [ ] 13. Draft a learning from the operator's corrections, for the operator to edit and commit
+- [x] 15. Learnings view shows when each suggestion was made and answered, when each file was last saved, and the date of each AI explanation; clicking a suggestion opens its details (`GET /proposals/:id`, `learning-detail-panel.ts`): the change, counts, the run that made it with its AI explanation, and the Direction as it is now
 - [x] 14. Idle trigger with `idleEnabled`, `idleMinutes`, `minNewDecisions`, `minGapMinutes` settings; run runtime recorded; one run at a time (`learning-cycle.ts`, `learning-settings.ts`, Settings view)

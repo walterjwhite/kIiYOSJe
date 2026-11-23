@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { ago } from "./format.js";
+import { ago, stamp } from "./format.js";
+import { LearningDetailPanel } from "./learning-detail-panel.js";
 import type { ProposalView, ScheduleView } from "./learnings-model.js";
 import { describeProposal, describeSchedule } from "./learnings-model.js";
 import { esc, SectionPanel } from "./webview-base.js";
@@ -15,6 +16,8 @@ interface LearningFile {
   direction: string | null;
   enabled: boolean;
   body: string;
+  /** When the file was last saved. */
+  updatedAt?: string | null;
 }
 
 interface LearningFiles {
@@ -27,9 +30,11 @@ interface StoredProposal {
   eventId: string;
   at: string;
   proposal: DirectionProposal;
-  status: "pending" | "accepted" | "rejected";
+  status: "pending" | "accepted" | "rejected" | "superseded";
   /** For an accepted proposal: the edit to make by hand in directions/. */
   yamlChange?: string | null;
+  /** When it was answered; null while pending. */
+  resolvedAt?: string | null;
 }
 
 interface JournalEvent {
@@ -100,6 +105,13 @@ export class LearningsPanel extends SectionPanel {
         this.files?.learnings.find((l) => l.id === m.id)?.path ??
         this.files?.problems.find((l) => l.id === m.id)?.path;
       if (file) void vscode.window.showTextDocument(vscode.Uri.file(file));
+      return;
+    }
+    if (m.command === "openProposal" && m.id) {
+      // Only ids the server listed are opened.
+      if (this.proposals.some((p) => p.eventId === m.id)) {
+        LearningDetailPanel.show(m.id, () => void this.load());
+      }
       return;
     }
     if (m.command === "refresh") this.load();
@@ -191,13 +203,17 @@ export class LearningsPanel extends SectionPanel {
           ? `<button data-action="accept" data-id="${esc(p.eventId)}">Accept</button>
              <button data-action="reject" data-id="${esc(p.eventId)}">Reject</button>`
           : `<span class="badge">${esc(p.status)}</span>`;
-      return `<div class="card">
+      const when = `Suggested ${stamp(p.at)}${p.resolvedAt ? ` · answered ${stamp(p.resolvedAt)}` : ""}`;
+      return `<div class="card proposal-card" data-action="openProposal" data-id="${esc(p.eventId)}" title="Open the details">
         <div><strong>${esc(t.headline)}</strong></div>
+        <div class="meta">${esc(when)}</div>
         <div>${esc(t.change)}</div>
         <div class="sub">Why: ${esc(t.why)}</div>
         <div class="sub">${esc(t.effect)}</div>
         ${next}
-        <div class="toolbar" style="margin-top: 6px; margin-bottom: 0;">${actions}</div>
+        <div class="toolbar" style="margin-top: 6px; margin-bottom: 0;">${actions}
+          <button data-action="openProposal" data-id="${esc(p.eventId)}">Details</button>
+        </div>
       </div>`;
     };
     const pending = this.proposals.filter((p) => p.status === "pending");
@@ -215,6 +231,7 @@ export class LearningsPanel extends SectionPanel {
         ].join(" · ");
         return `<div class="card">
           <div><strong>${esc(l.title)}</strong> <span class="sub">${esc(scope)}</span></div>
+          ${l.updatedAt ? `<div class="meta">Last edited ${esc(stamp(l.updatedAt))}</div>` : ""}
           <div class="sub">${esc(l.body)}</div>
           <div class="toolbar" style="margin-top: 6px; margin-bottom: 0;">
             <button data-action="openLearning" data-id="${esc(l.id)}">Edit file</button>
@@ -256,7 +273,7 @@ export class LearningsPanel extends SectionPanel {
     const insightCards = this.insights
       .map(
         (i) => `<div class="card insight-card">
-          <div class="sub">${esc(i.at)} · ${i.proposalCount} proposal${i.proposalCount === 1 ? "" : "s"}</div>
+          <div class="sub">${esc(stamp(i.at))} · ${i.proposalCount} proposal${i.proposalCount === 1 ? "" : "s"}</div>
           <div>${esc(i.insight)}</div>
         </div>`,
       )
@@ -290,6 +307,10 @@ export class LearningsPanel extends SectionPanel {
       }
     `;
 
-    this.panel.webview.html = this.shell("Learnings", body);
+    this.panel.webview.html = this.shell(
+      "Learnings",
+      body,
+      ".proposal-card { cursor: pointer; } .proposal-card:hover { background: var(--mind-row-hover); }",
+    );
   }
 }

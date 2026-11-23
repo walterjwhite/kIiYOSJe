@@ -142,3 +142,88 @@ export function describeSchedule(s: ScheduleView, format: (iso: string) => strin
   const took = s.lastRun.durationMs === undefined ? "" : `took ${duration(s.lastRun.durationMs)}, `;
   return `${next} Last run: ${format(s.lastRun.at)}, ${who}, ${took}${plural(s.lastRun.proposalCount, "new suggestion")}.${now}`;
 }
+
+/** One suggestion as the details view gets it from `GET /proposals/:id`. */
+export interface ProposalDetailView {
+  eventId: string;
+  at: string;
+  status: "pending" | "accepted" | "rejected" | "superseded";
+  source: "loop" | "charter";
+  resolvedAt: string | null;
+  yamlChange?: string | null;
+  proposal: ProposalView;
+  run: {
+    at: string;
+    trigger: "schedule" | "idle" | "manual";
+    durationMs: number | null;
+    insight?: string | null;
+  } | null;
+  direction: {
+    id: string;
+    name: string;
+    autonomy: string;
+    confidenceMin: number;
+    enabled: boolean;
+  } | null;
+}
+
+const STATUS_LABEL: Record<ProposalDetailView["status"], string> = {
+  pending: "Waiting for your answer",
+  accepted: "Accepted",
+  rejected: "Rejected",
+  superseded: "Replaced by a newer suggestion",
+};
+
+const TRIGGER_LABEL: Record<"schedule" | "idle" | "manual", string> = {
+  schedule: "Overnight",
+  idle: "When you were idle",
+  manual: "Started by you",
+};
+
+/**
+ * The facts on a suggestion's details view, as label and value, in order.
+ * `stamp` formats a time (format.ts), passed in so tests do not depend on the
+ * machine's locale. Counts are the ones the rule-based loop used.
+ */
+export function proposalDetailRows(
+  d: ProposalDetailView,
+  stamp: (iso: string) => string,
+): Array<[string, string]> {
+  const rows: Array<[string, string]> = [
+    ["Status", STATUS_LABEL[d.status]],
+    ["Suggested", stamp(d.at)],
+  ];
+  if (d.resolvedAt) rows.push(["Answered", stamp(d.resolvedAt)]);
+  rows.push([
+    "Learning run",
+    d.run
+      ? [
+          TRIGGER_LABEL[d.run.trigger],
+          stamp(d.run.at),
+          ...(d.run.durationMs === null ? [] : [`took ${duration(d.run.durationMs)}`]),
+        ].join(", ")
+      : "Not linked to a recorded run",
+  ]);
+  rows.push([
+    "Direction",
+    d.proposal.directionId
+      ? d.direction
+        ? `${d.direction.name} (${d.direction.id})`
+        : `${d.proposal.directionId} (no longer exists)`
+      : "A new Direction",
+  ]);
+  if (d.direction) {
+    rows.push([
+      "Direction now",
+      `${d.direction.autonomy}, minimum confidence ${percent(d.direction.confidenceMin)}, ${d.direction.enabled ? "on" : "off"}`,
+    ]);
+  }
+  const e = d.proposal.evidence;
+  rows.push([
+    "Evidence",
+    d.source === "charter"
+      ? "From a goal charter you wrote, not from counting decisions"
+      : `${plural(e.total, "decision")} in the 7 days before it was suggested: ${e.discarded} discarded, ${e.sent} sent (${percent(e.overrideRate)} discarded)`,
+  ]);
+  return rows;
+}

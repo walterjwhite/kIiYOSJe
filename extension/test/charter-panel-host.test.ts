@@ -23,6 +23,7 @@ import { buildApp } from "../../packages/server/src/app.js";
 import { GoalDetailPanel } from "../src/goal-detail-panel.js";
 import { apiFetch } from "../src/api-client.js";
 import { QueuePanel } from "../src/queue-panel.js";
+import { LearningsPanel } from "../src/learnings-panel.js";
 import { steerAction } from "../src/queue-actions.js";
 
 const modelMocks = vi.hoisted(() => ({
@@ -36,6 +37,7 @@ const host = vi.hoisted(() => {
     onMessage: undefined as ((msg: unknown) => void) | undefined,
     nextWarning: undefined as string | undefined,
     quickPicks: [] as string[][],
+    infos: [] as string[],
     nextInput: undefined as string | undefined,
     warnings: [] as Array<{ message: string; items: string[] }>,
     errors: [] as string[],
@@ -89,6 +91,10 @@ const host = vi.hoisted(() => {
         ) => {
           state.quickPicks.push(items.map((i) => i.label));
           return options?.canPickMany ? items.filter((i) => i.picked === true) : items[0];
+        },
+        showInformationMessage: async (message: string) => {
+          state.infos.push(message);
+          return undefined;
         },
         showWarningMessage: async (message: string, ...rest: unknown[]) => {
           state.warnings.push({
@@ -618,5 +624,80 @@ describe("Queue: next focus set and Done with waiting messages", () => {
         .all()
         .find((t) => t.id === "d-child")?.state,
     ).toBe("closed");
+  });
+});
+
+describe("Learnings: dates and the details of a suggestion", () => {
+  it("shows when a suggestion was made, opens its details on click, and accepts from there", async () => {
+    const runAt = new Date(Date.now() - 3 * 3_600_000);
+    const iso = (ms: number) => new Date(runAt.getTime() + ms).toISOString();
+    db.insert(events)
+      .values([
+        {
+          id: "lp-insight",
+          actor: "system",
+          kind: "learning.insight",
+          at: iso(300),
+          payload: JSON.stringify({
+            at: runAt.toISOString(),
+            insight: "Most drafts to this sender were discarded.",
+            proposalCount: 1,
+          }),
+        },
+        {
+          id: "lp-proposal",
+          actor: "system",
+          kind: "direction.proposal",
+          at: iso(100),
+          payload: JSON.stringify({
+            kind: "new",
+            directionId: null,
+            field: "scope",
+            currentValue: null,
+            proposedValue: "vendor@example.test",
+            rationale: "synthetic",
+            evidence: { total: 5, discarded: 0, sent: 0, overrideRate: 0 },
+          }),
+        },
+        {
+          id: "lp-run",
+          actor: "system",
+          kind: "learning.run",
+          at: iso(400),
+          payload: JSON.stringify({
+            at: runAt.toISOString(),
+            trigger: "manual",
+            proposalCount: 1,
+            insight: true,
+            durationMs: 380,
+          }),
+        },
+      ])
+      .run();
+
+    LearningsPanel.show();
+    await waitFor(() => host.state.html.includes("vendor@example.test"), "the Learnings list");
+    expect(host.state.html).toContain(`Suggested ${new Date(iso(100)).toLocaleString()} (3 h ago)`);
+    expect(host.state.html).toContain('data-action="openProposal" data-id="lp-proposal"');
+
+    send({ command: "openProposal", id: "lp-proposal" });
+    await waitFor(() => host.state.html.includes("Learning run"), "the details");
+    expect(host.state.html).toContain("Started by you");
+    expect(host.state.html).toContain("took 380 ms");
+    expect(host.state.html).toContain("Most drafts to this sender were discarded.");
+    expect(host.state.html).toContain("Waiting for your answer");
+
+    // Accept refreshes both panels; this host keeps only the last page drawn.
+    send({ command: "accept" });
+    await waitFor(
+      () => host.state.html.includes("Answered") || host.state.html.includes("· answered "),
+      "the answer time",
+    );
+    const answered = await apiFetch<{ status: string; resolvedAt: string | null }>(
+      "/proposals/lp-proposal",
+    );
+    expect(answered.status).toBe("accepted");
+    expect(answered.resolvedAt).not.toBeNull();
+    expect(host.state.errors).toEqual([]);
   });
 });

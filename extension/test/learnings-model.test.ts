@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProposalView } from "../src/learnings-model.js";
-import { describeProposal, describeSchedule } from "../src/learnings-model.js";
+import { describeProposal, describeSchedule, proposalDetailRows } from "../src/learnings-model.js";
 
 const base: ProposalView = {
   kind: "narrow",
@@ -131,5 +131,75 @@ describe("describeSchedule", () => {
     expect(
       describeSchedule({ window: { ...idleWindow, idleEnabled: false }, lastRun: null }, fmt),
     ).not.toContain("idle for");
+  });
+});
+
+describe("proposalDetailRows", () => {
+  const stamp = (iso: string) => `at ${iso}`;
+  const detail = {
+    eventId: "p1",
+    at: "2026-11-20T02:00:00.100Z",
+    status: "accepted" as const,
+    source: "loop" as const,
+    resolvedAt: "2026-11-21T08:00:00.000Z",
+    proposal: base,
+    run: {
+      at: "2026-11-20T02:00:00.000Z",
+      trigger: "manual" as const,
+      durationMs: 480,
+      insight: "x",
+    },
+    direction: {
+      id: "work/boss",
+      name: "boss",
+      autonomy: "draft",
+      confidenceMin: 0.75,
+      enabled: true,
+    },
+  };
+  const rows = (d: Parameters<typeof proposalDetailRows>[0]) =>
+    Object.fromEntries(proposalDetailRows(d, stamp));
+
+  it("lists when it was suggested and answered, the run, the Direction now, and the counts", () => {
+    expect(rows(detail)).toEqual({
+      Status: "Accepted",
+      Suggested: "at 2026-11-20T02:00:00.100Z",
+      Answered: "at 2026-11-21T08:00:00.000Z",
+      "Learning run": "Started by you, at 2026-11-20T02:00:00.000Z, took 480 ms",
+      Direction: "boss (work/boss)",
+      "Direction now": "draft, minimum confidence 75%, on",
+      Evidence:
+        "10 decisions in the 7 days before it was suggested: 4 discarded, 6 sent (40% discarded)",
+    });
+  });
+
+  it("says when a suggestion is still waiting, has no recorded run, or names a new Direction", () => {
+    const r = rows({
+      ...detail,
+      status: "pending",
+      resolvedAt: null,
+      run: null,
+      direction: null,
+      proposal: { ...base, kind: "new", directionId: null, proposedValue: "a@example.test" },
+    });
+    expect(r["Status"]).toBe("Waiting for your answer");
+    expect(r["Answered"]).toBeUndefined();
+    expect(r["Learning run"]).toBe("Not linked to a recorded run");
+    expect(r["Direction"]).toBe("A new Direction");
+    expect(r["Direction now"]).toBeUndefined();
+  });
+
+  it("does not present a charter suggestion as counted evidence", () => {
+    const r = rows({ ...detail, source: "charter" });
+    expect(r["Evidence"]).toBe("From a goal charter you wrote, not from counting decisions");
+  });
+
+  it("names nightly and idle runs", () => {
+    expect(
+      rows({ ...detail, run: { ...detail.run, trigger: "schedule" } })["Learning run"],
+    ).toMatch(/^Overnight/);
+    expect(rows({ ...detail, run: { ...detail.run, trigger: "idle" } })["Learning run"]).toMatch(
+      /^When you were idle/,
+    );
   });
 });

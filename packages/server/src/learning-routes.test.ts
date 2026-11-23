@@ -191,9 +191,144 @@ describe("/learnings", () => {
         problems: { id: string }[];
       };
       expect(body.learnings.map((l) => l.title)).toEqual(["Tone"]);
+      const tone = body.learnings[0] as { updatedAt?: string };
+      expect(Number.isNaN(Date.parse(tone.updatedAt ?? ""))).toBe(false);
       expect(body.problems.map((p) => p.id)).toEqual(["broken"]);
     } finally {
       delete process.env["MIND_LEARNINGS_DIR"];
     }
+  });
+});
+
+describe("GET /proposals/:id", () => {
+  const proposal = {
+    kind: "narrow",
+    directionId: "work/boss",
+    field: "confidenceMin",
+    currentValue: 0.7,
+    proposedValue: 0.75,
+    rationale: "synthetic",
+    evidence: { total: 10, discarded: 3, sent: 2, overrideRate: 0.3 },
+  };
+  function seed(db: ReturnType<typeof appAndDb>["db"]) {
+    db.insert(schema.directions)
+      .values({
+        id: "work/boss",
+        name: "boss",
+        scopeKind: "person",
+        scopeValue: "boss@example.test",
+        posture: "absorb",
+        standard: "Reply promptly.",
+        autonomy: "draft",
+        confidenceMin: 0.7,
+        enabled: true,
+        version: 1,
+      })
+      .run();
+    db.insert(schema.events)
+      .values([
+        {
+          id: "insight-1",
+          actor: "system",
+          kind: "learning.insight",
+          at: "2026-11-20T02:00:00.400Z",
+          payload: JSON.stringify({
+            at: "2026-11-20T02:00:00.000Z",
+            insight: "You discard most drafts to this sender.",
+            proposalCount: 1,
+          }),
+        },
+        {
+          id: "p-run",
+          actor: "system",
+          kind: "direction.proposal",
+          at: "2026-11-20T02:00:00.100Z",
+          payload: JSON.stringify(proposal),
+        },
+        {
+          id: "run-1",
+          actor: "system",
+          kind: "learning.run",
+          at: "2026-11-20T02:00:00.500Z",
+          payload: JSON.stringify({
+            at: "2026-11-20T02:00:00.000Z",
+            trigger: "manual",
+            proposalCount: 1,
+            insight: true,
+            durationMs: 480,
+          }),
+        },
+        {
+          id: "p-orphan",
+          actor: "system",
+          kind: "direction.proposal",
+          at: "2026-11-21T09:00:00.000Z",
+          payload: JSON.stringify(proposal),
+        },
+      ])
+      .run();
+  }
+
+  it("returns the suggestion, when it was made, its run with the AI explanation, and the Direction now", async () => {
+    const { db, app } = appAndDb();
+    seed(db);
+    const res = await app.request("/proposals/p-run", { headers: headers() });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      eventId: "p-run",
+      at: "2026-11-20T02:00:00.100Z",
+      status: "pending",
+      resolvedAt: null,
+      run: {
+        at: "2026-11-20T02:00:00.000Z",
+        trigger: "manual",
+        durationMs: 480,
+        insight: "You discard most drafts to this sender.",
+      },
+      direction: {
+        id: "work/boss",
+        name: "boss",
+        autonomy: "draft",
+        confidenceMin: 0.7,
+        enabled: true,
+      },
+    });
+  });
+
+  it("has no run for a suggestion made outside any recorded run", async () => {
+    const { db, app } = appAndDb();
+    seed(db);
+    const body = (await (
+      await app.request("/proposals/p-orphan", { headers: headers() })
+    ).json()) as {
+      run: unknown;
+    };
+    expect(body.run).toBeNull();
+  });
+
+  it("gives the answer time once a suggestion is answered, on the item and in the list", async () => {
+    const { db, app } = appAndDb();
+    seed(db);
+    await app.request("/proposals/p-run/reject", { method: "POST", headers: headers() });
+    const one = (await (await app.request("/proposals/p-run", { headers: headers() })).json()) as {
+      status: string;
+      resolvedAt: string | null;
+    };
+    expect(one.status).toBe("rejected");
+    expect(Number.isNaN(Date.parse(one.resolvedAt ?? ""))).toBe(false);
+    const list = (await (
+      await app.request("/proposals?days=3650", { headers: headers() })
+    ).json()) as {
+      eventId: string;
+      resolvedAt: string | null;
+    }[];
+    expect(list.find((p) => p.eventId === "p-run")?.resolvedAt).toBe(one.resolvedAt);
+    expect(list.find((p) => p.eventId === "p-orphan")?.resolvedAt).toBeNull();
+  });
+
+  it("404s for an unknown suggestion", async () => {
+    const { app } = appAndDb();
+    expect((await app.request("/proposals/nope", { headers: headers() })).status).toBe(404);
   });
 });
