@@ -6,6 +6,8 @@
  * POST   /goals/:id/focus    put a Goal in focus (409 when the set is full)
  * DELETE /goals/:id/focus    move a Goal to Later
  * POST   /goals/:id/prune    answer "still want this?": keep, later, or drop
+ * POST   /goals/:id/done     the operator finished it: close it, and say where its
+ *                            waiting messages and open sub-goals go
  *
  * A Goal is a Thought in the `goal` state. The rules are pure and live in
  * `@mind/core` focus.ts; this file only reads and writes. Nothing here notifies.
@@ -16,6 +18,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { events, focusSettings, newId, signals, thoughts } from "@mind/core";
+import { buildQueue } from "./queue.js";
 import {
   canFocus,
   isStale,
@@ -26,6 +29,16 @@ import {
 } from "@mind/core";
 
 const PruneSchema = z.object({ choice: z.enum(["keep", "later", "drop"]) });
+const DoneSchema = z.object({
+  /**
+   * Messages still waiting: stay in the Queue unlinked, or move to the parent goal
+   * (unlinked when there is none). A message linked to a closed goal leaves the
+   * Queue, so waiting ones are always moved off the goal.
+   */
+  messages: z.enum(["stay", "parent"]).default("stay"),
+  /** Open sub-goals at every level below: done as well, or moved up one level. */
+  subGoals: z.enum(["done", "parent"]).default("parent"),
+});
 
 /** Newest linked signal per Goal, by receipt time. */
 function lastSignals(db: Db, goalIds: string[]): Map<string, string> {
@@ -166,6 +179,62 @@ export function goalsRouter(db: Db) {
     }
     record(db, "goal.pruned", { goalId: id, choice });
     return c.json({ ok: true });
+  });
+
+  app.post("/:id/done", zValidator("json", DoneSchema), (c) => {
+    const { id } = c.req.param();
+    const choice = c.req.valid("json");
+    const goal = db
+      .select()
+      .from(thoughts)
+      .where(and(eq(thoughts.id, id), eq(thoughts.state, "goal")))
+      .get();
+    if (!goal) return c.json({ error: "No such goal" }, 404);
+
+    const now = new Date().toISOString();
+    const open = db.select().from(thoughts).where(eq(thoughts.state, "goal")).all();
+    const children = (parent: string) => open.filter((g) => g.parentId === parent);
+    // Every open goal below this one, for "done as well". A cycle cannot loop.
+    const below: string[] = [];
+    for (let queue = children(id).map((g) => g.id); queue.length > 0; ) {
+      const next = queue.shift() as string;
+      if (next === id || below.includes(next)) continue;
+      below.push(next);
+      queue.push(...children(next).map((g) => g.id));
+    }
+    const closing = choice.subGoals === "done" ? [id, ...below] : [id];
+
+    // Waiting messages are the Queue's: linked records that are already handled
+    // stay with the closed goal as its history.
+    const waiting = buildQueue(db)
+      .filter((i) => i.goalId !== null && closing.includes(i.goalId))
+      .map((i) => i.signalId);
+    const moveTo = choice.messages === "parent" ? goal.parentId : null;
+
+    db.transaction((tx) => {
+      if (waiting.length > 0) {
+        tx.update(signals).set({ thoughtId: moveTo }).where(inArray(signals.id, waiting)).run();
+      }
+      if (choice.subGoals === "parent") {
+        tx.update(thoughts)
+          .set({ parentId: goal.parentId, updatedAt: now })
+          .where(and(eq(thoughts.parentId, id), eq(thoughts.state, "goal")))
+          .run();
+      }
+      tx.update(thoughts)
+        .set({ state: "closed", focusedAt: null, updatedAt: now })
+        .where(inArray(thoughts.id, closing))
+        .run();
+    });
+    record(db, "goal.done", {
+      goalId: id,
+      messages: choice.messages,
+      subGoals: choice.subGoals,
+      closed: closing.length,
+      messagesMoved: waiting.length,
+      movedToParent: moveTo !== null,
+    });
+    return c.json({ ok: true, closed: closing.length });
   });
 
   return app;

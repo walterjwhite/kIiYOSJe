@@ -123,7 +123,7 @@ describe("/goals focus set", () => {
 
   it("follows the limit setting", async () => {
     const { db, app } = setup();
-    schema.writeFocusSettings({ limit: 1, staleDays: 30, deadlineDays: 3 });
+    schema.writeFocusSettings({ ...schema.DEFAULT_FOCUS_SETTINGS, limit: 1 });
     addGoal(db, "a");
     addGoal(db, "b");
     expect((await post(app, "/goals/a/focus")).status).toBe(200);
@@ -132,7 +132,7 @@ describe("/goals focus set", () => {
 
   it("lets a goal already in focus be focused again when the set is full", async () => {
     const { db, app } = setup();
-    schema.writeFocusSettings({ limit: 1, staleDays: 30, deadlineDays: 3 });
+    schema.writeFocusSettings({ ...schema.DEFAULT_FOCUS_SETTINGS, limit: 1 });
     addGoal(db, "a");
     await post(app, "/goals/a/focus");
     expect((await post(app, "/goals/a/focus")).status).toBe(200);
@@ -268,5 +268,85 @@ describe("setting a goal's dates", () => {
       body: JSON.stringify({ escalateBy: new Date(Date.now() + 2 * 86_400_000).toISOString() }),
     });
     expect((await list(app))[0]?.resurfaced).toEqual(["deadline_near"]);
+  });
+});
+
+describe("POST /goals/:id/done", () => {
+  const queue = async (app: Setup["app"]) =>
+    (await (await app.request("/queue", { headers: headers() })).json()) as {
+      signalId: string;
+      goalId: string | null;
+    }[];
+  const thought = (db: Setup["db"], id: string) =>
+    db.select().from(schema.thoughts).where(eq(schema.thoughts.id, id)).get();
+  const signalGoal = (db: Setup["db"], id: string) =>
+    db.select().from(schema.signals).where(eq(schema.signals.id, id)).get()?.thoughtId;
+
+  it("closes the goal, takes it out of focus, and records it", async () => {
+    const { db, app } = setup();
+    addGoal(db, "g", { focusedAt: new Date().toISOString() });
+    expect((await post(app, "/goals/g/done", {})).status).toBe(200);
+    expect(thought(db, "g")?.state).toBe("closed");
+    expect(thought(db, "g")?.focusedAt).toBeNull();
+    expect((await list(app)).map((x) => x.id)).not.toContain("g");
+    const ev = db
+      .select()
+      .from(schema.events)
+      .all()
+      .find((e) => e.kind === "goal.done");
+    expect(JSON.parse(ev?.payload ?? "{}")).toMatchObject({ goalId: "g" });
+  });
+
+  it("moves messages still waiting to the parent goal when asked", async () => {
+    const { db, app } = setup();
+    addGoal(db, "parent");
+    addGoal(db, "child", { parentId: "parent" });
+    addSignal(db, "s1", "child", new Date().toISOString());
+    expect((await queue(app)).find((i) => i.signalId === "s1")?.goalId).toBe("child");
+
+    await post(app, "/goals/child/done", { messages: "parent" });
+    expect(signalGoal(db, "s1")).toBe("parent");
+    expect((await queue(app)).find((i) => i.signalId === "s1")?.goalId).toBe("parent");
+  });
+
+  it("leaves waiting messages in the Queue, unlinked, by default", async () => {
+    const { db, app } = setup();
+    addGoal(db, "g");
+    addSignal(db, "s1", "g", new Date().toISOString());
+    await post(app, "/goals/g/done", {});
+    expect(signalGoal(db, "s1")).toBeNull();
+    expect((await queue(app)).find((i) => i.signalId === "s1")?.goalId).toBeNull();
+  });
+
+  it("marks open sub-goals done too, or moves them up a level", async () => {
+    const { db, app } = setup();
+    addGoal(db, "top");
+    addGoal(db, "mid", { parentId: "top" });
+    addGoal(db, "leaf", { parentId: "mid" });
+    addGoal(db, "other", { parentId: "mid" });
+    await post(app, "/goals/mid/done", { subGoals: "parent" });
+    expect(thought(db, "leaf")?.parentId).toBe("top");
+    expect(thought(db, "leaf")?.state).toBe("goal");
+
+    await post(app, "/goals/top/done", { subGoals: "done" });
+    expect(thought(db, "leaf")?.state).toBe("closed");
+    expect(thought(db, "other")?.state).toBe("closed");
+  });
+
+  it("moves sub-goals of a top-level goal to the top level", async () => {
+    const { db, app } = setup();
+    addGoal(db, "top");
+    addGoal(db, "sub", { parentId: "top" });
+    await post(app, "/goals/top/done", { subGoals: "parent" });
+    expect(thought(db, "sub")?.parentId).toBeNull();
+  });
+
+  it("404s for an unknown or already closed goal and rejects a bad choice", async () => {
+    const { db, app } = setup();
+    expect((await post(app, "/goals/none/done", {})).status).toBe(404);
+    addGoal(db, "g", { state: "closed" });
+    expect((await post(app, "/goals/g/done", {})).status).toBe(404);
+    addGoal(db, "h");
+    expect((await post(app, "/goals/h/done", { messages: "elsewhere" })).status).toBe(400);
   });
 });

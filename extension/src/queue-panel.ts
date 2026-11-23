@@ -5,6 +5,7 @@ import { ago, channelLabel, timingLabel } from "./format.js";
 import {
   canMoveUnder,
   type Goal,
+  focusModeView,
   focusView,
   goalFlags,
   goalTree,
@@ -14,6 +15,12 @@ import {
   sortGoals,
   unlinkedItems,
 } from "./goals.js";
+import {
+  heldUrgent,
+  type InterruptionMode,
+  interruptionsToShow,
+  isBreak,
+} from "./interruptions.js";
 import { type QueueItem, runItemAction } from "./queue-actions.js";
 import { itemSearchText } from "./queue-search.js";
 import {
@@ -64,6 +71,9 @@ const QUEUE_STYLE = `
   .search input { flex: 1; min-width: 0; }
   .group-title[hidden], .queue-item[hidden], .empty[hidden] { display: none; }
   .col-title { margin: 0 0 8px; font-weight: 600; }
+  .queue-cols.focus-mode { grid-template-columns: minmax(300px, 1fr); }
+  .interruptions { margin: 0 0 12px; }
+  .interruption { border-left: 3px solid var(--mind-red); }
   .goal-card { border-left: 3px solid var(--mind-purple); }
   .goal-card.drop-over { outline: 2px dashed var(--mind-accent); outline-offset: 2px; background: color-mix(in srgb, var(--mind-accent) 10%, transparent); }
   .goal-card .queue-item { margin-left: 10px; }
@@ -485,6 +495,19 @@ export class QueuePanel extends SectionPanel {
   private static goalsBothSides = false;
   /** Whether Goals outside the focus set are listed. Never shown with a count. */
   private static showLater = false;
+  /** Focus mode: only the focus set and its messages are on screen, nothing else. */
+  private static focusMode = false;
+  /** When Focus mode was last turned on; urgent messages since then are held. Null before the first time. */
+  private static focusSince: string | null = null;
+  /** Held urgent messages a break has let through, and ones set aside with Later. */
+  private static released = new Set<string>();
+  private static dismissed = new Set<string>();
+  /** Messages waiting in the focus set at the last load, to see when one is finished. */
+  private static focusItemIds: string[] = [];
+  /** The next load is a break (a goal done, the next focus set, Focus mode off). */
+  private static pendingBreak = false;
+  private interruptionMode: InterruptionMode = "breaks";
+  private breakThroughMinutes = 30;
   /** Scroll offset of each column, kept so a re-render does not send them back to the top. */
   private static scroll: number[] = [0, 0];
   private items: QueueItem[] = [];
@@ -551,6 +574,27 @@ export class QueuePanel extends SectionPanel {
       void this.focusGoal(m.goal);
     } else if (m.command === "laterGoal" && m.goal) {
       void this.laterGoal(m.goal);
+    } else if (m.command === "toggleFocusMode") {
+      QueuePanel.focusMode = !QueuePanel.focusMode;
+      QueuePanel.scroll = [0, 0];
+      if (QueuePanel.focusMode) {
+        QueuePanel.focusSince = new Date().toISOString();
+        QueuePanel.released = new Set();
+        QueuePanel.focusItemIds = focusModeView(this.goals, this.items).items.map((i) => i.id);
+      } else {
+        // Turning Focus mode off is a break: whatever was held is shown.
+        this.release();
+      }
+      this.render();
+    } else if (m.command === "goalDone" && m.goal) {
+      void this.goalDone(m.goal);
+    } else if (m.command === "nextFocusSet") {
+      void this.nextFocusSet();
+    } else if (m.command === "addToFocus" && m.item) {
+      void this.addToFocus(m.item);
+    } else if (m.command === "setAside" && m.item) {
+      QueuePanel.dismissed.add(m.item);
+      this.render();
     } else if (m.command === "toggleLater") {
       QueuePanel.showLater = !QueuePanel.showLater;
       this.render();
@@ -606,11 +650,22 @@ export class QueuePanel extends SectionPanel {
         apiFetch<QueueItem[]>("/queue"),
         apiFetch<Goal[]>("/goals"),
         apiFetch<{ absorbedToday: number }>("/summary"),
-        apiFetch<{ limit: number }>("/admin/focus").catch(() => ({ limit: 3 })),
+        apiFetch<{
+          limit: number;
+          interruptions?: InterruptionMode;
+          breakThroughMinutes?: number;
+        }>("/admin/focus").catch(() => ({
+          limit: 3,
+          interruptions: undefined,
+          breakThroughMinutes: undefined,
+        })),
       ]);
       this.items = items;
       this.goals = goals;
       this.focusLimit = focus.limit;
+      this.interruptionMode = focus.interruptions ?? "breaks";
+      this.breakThroughMinutes = focus.breakThroughMinutes ?? 30;
+      this.noteBreaks();
       this.summary = summary;
       this.loadError = undefined;
     } catch (err) {
@@ -887,6 +942,10 @@ export class QueuePanel extends SectionPanel {
 
     const now = new Date();
     const today = localDate(now);
+    if (QueuePanel.focusMode) {
+      this.renderFocusMode(today, now);
+      return;
+    }
     const view = QueuePanel.view;
     const unlinked = unlinkedItems(this.items);
     const counts = viewCounts(unlinked, today);
@@ -922,7 +981,7 @@ export class QueuePanel extends SectionPanel {
     const dueBanner =
       due.length > 0
         ? `<div class="card" style="border-left: 3px solid var(--mind-red);">
-             <strong>${due.length} unplanned item${due.length === 1 ? " is" : "s are"} due today or already overdue.</strong>
+             <strong>${due.length} unplanned message${due.length === 1 ? " is" : "s are"} due today or already overdue.</strong>
              <div class="toolbar" style="margin: 6px 0 0;"><button data-action="planDue">Add ${due.length === 1 ? "it" : "them"} to today</button></div>
            </div>`
         : "";
@@ -1001,10 +1060,12 @@ export class QueuePanel extends SectionPanel {
         <button data-action="transcript">Transcript</button>
         <button data-action="audio">▶ Audio</button>
         <span id="audio-status" class="meta"></span>
+        <span class="strip-toggle">${toggleSwitch(false, "toggleFocusMode", {})} <span>Focus mode</span></span>
         <span class="strip-toggle">${toggleSwitch(both, "toggleGoalsBothSides", {})} <span>Goals in both columns</span></span>
       </div>
       <div id="transcript-box" hidden><pre id="transcript"></pre></div>
       <div id="audio-box"></div>
+      ${this.interruptionBox(focusModeView(this.goals, this.items).goals)}
       <div class="queue-cols">
         ${goalsColumn(true)}
         ${
@@ -1014,7 +1075,7 @@ export class QueuePanel extends SectionPanel {
           <h3 class="col-title">Not linked to a goal</h3>
           <div class="tabs">${tabs}</div>
           <div class="search">
-            <input id="signal-search" type="search" value="${esc(QueuePanel.search)}" placeholder="Filter signals" aria-label="Filter signals by any visible text" />
+            <input id="signal-search" type="search" value="${esc(QueuePanel.search)}" placeholder="Filter messages" aria-label="Filter messages by any visible text" />
           </div>
           <div class="toolbar">
             <button data-action="refresh">↺ Refresh</button>
@@ -1034,7 +1095,7 @@ export class QueuePanel extends SectionPanel {
           ${dueBanner}
           <div id="queue-list">${content}</div>
           ${shown.length === 0 ? `<p class="empty">${empty[view]}</p>` : ""}
-          <p id="no-match" class="empty" hidden>No signals match this search.</p>
+          <p id="no-match" class="empty" hidden>No messages match this search.</p>
         </section>`
         }
       </div>
@@ -1045,6 +1106,221 @@ export class QueuePanel extends SectionPanel {
       QUEUE_STYLE,
       `var INITIAL_SCROLL = ${JSON.stringify(QueuePanel.scroll)};\n${QUEUE_SCRIPT}`,
     );
+  }
+
+  /**
+   * Focus mode: one column with the goals in focus and the messages linked to
+   * them. Unlinked messages, Later goals, and pruning prompts are not shown.
+   * Urgent messages outside the focus set wait in a box at the top until a break
+   * (interruptions.ts). When nothing in focus is waiting, Next focus set picks
+   * what comes next.
+   */
+  private renderFocusMode(today: string, now: Date): void {
+    const fm = focusModeView(this.goals, this.items);
+    const cards = goalTree(fm.goals, now)
+      .map((n) => this.renderGoal(n.goal, n.depth, today, now))
+      .join("");
+    const message =
+      fm.state === "none-focused"
+        ? "Nothing is in focus. Press Next focus set to choose the goals to work on."
+        : fm.state === "done"
+          ? "Everything in focus is handled. Mark the goals Done, or press Next focus set to choose what comes next."
+          : "";
+    const body = `
+      <div class="strip">
+        <span class="meta">${this.summary.absorbedToday} handled without reaching you today</span>
+        <button data-action="refresh">↺ Refresh</button>
+        <button data-action="nextFocusSet" title="Choose the goals to work on next. The goals in focus now move to Later.">Next focus set…</button>
+        <span class="strip-toggle">${toggleSwitch(true, "toggleFocusMode", {})} <span>Focus mode</span></span>
+      </div>
+      <div class="queue-cols focus-mode">
+        <section class="goals-col show-linked">
+          ${this.interruptionBox(fm.goals)}
+          <h3 class="col-title">In focus</h3>
+          ${message ? `<p class="empty">${esc(message)}</p>` : ""}
+          ${cards}
+        </section>
+      </div>
+    `;
+    this.panel.webview.html = this.shell(
+      "Queue",
+      body,
+      QUEUE_STYLE,
+      `var INITIAL_SCROLL = ${JSON.stringify(QueuePanel.scroll)};\n${QUEUE_SCRIPT}`,
+    );
+  }
+
+  /** Shows held urgent messages at a break; see interruptions.ts. Empty before Focus mode was ever used. */
+  private interruptionBox(focusGoals: readonly Goal[]): string {
+    if (QueuePanel.focusSince === null) return "";
+    const shown = interruptionsToShow(this.items, {
+      focusGoalIds: new Set(focusGoals.map((g) => g.id)),
+      since: QueuePanel.focusSince,
+      // Outside Focus mode everything held has been released, so only Later hides one.
+      mode: QueuePanel.focusMode ? this.interruptionMode : "breaks",
+      breakThroughMinutes: this.breakThroughMinutes,
+      now: new Date(),
+      released: QueuePanel.released,
+      dismissed: QueuePanel.dismissed,
+    });
+    if (shown.length === 0) return "";
+    const rows = shown
+      .map(
+        (i) => `<div class="card interruption">
+          <div class="item-line"><span class="who"><span class="badge">${esc(channelLabel(i.adapter, i.account))}</span> ${esc(i.sender)}</span><span class="timing ${esc(i.timing.bucket)}" title="${esc(i.timing.reason)}">${esc(timingLabel(i.timing.bucket, i.timing.actBy))}</span></div>
+          <div class="summary-line">${esc(i.summary)}</div>
+          <div class="goal-actions">
+            <button data-action="addToFocus" data-item="${esc(i.id)}" title="Link it to a goal in focus">Add to focus set</button>
+            <button data-action="details" data-item="${esc(i.id)}">Open</button>
+            <button data-action="setAside" data-item="${esc(i.id)}" title="Hide it here. It stays in the Queue.">Later</button>
+          </div>
+        </div>`,
+      )
+      .join("");
+    return `<div class="interruptions"><h4 class="col-sub">Arrived while you were focused</h4>${rows}</div>`;
+  }
+
+  /** A break lets every held urgent message through. */
+  private release(): void {
+    if (QueuePanel.focusSince === null) return;
+    const focusGoals = new Set(focusModeView(this.goals, this.items).goals.map((g) => g.id));
+    for (const i of heldUrgent(this.items, focusGoals, QueuePanel.focusSince)) {
+      QueuePanel.released.add(i.id);
+    }
+  }
+
+  /** After a load: a message in the focus set was finished, or a break was asked for. */
+  private noteBreaks(): void {
+    if (!QueuePanel.focusMode) return;
+    const now = focusModeView(this.goals, this.items).items.map((i) => i.id);
+    if (QueuePanel.pendingBreak || isBreak(QueuePanel.focusItemIds, now)) this.release();
+    QueuePanel.pendingBreak = false;
+    QueuePanel.focusItemIds = now;
+  }
+
+  /**
+   * Marks a goal done. When it still has open sub-goals or waiting messages,
+   * asks where they go first: sub-goals done too or up a level; messages to the
+   * parent goal or left in the Queue.
+   */
+  private async goalDone(goalId: string): Promise<void> {
+    const goal = this.goals.find((g) => g.id === goalId);
+    if (!goal) return;
+    const parent = goal.parentId ? this.goals.find((g) => g.id === goal.parentId) : undefined;
+    let subGoals: "done" | "parent" = "parent";
+    if (this.goals.some((g) => g.parentId === goalId)) {
+      const done = "Mark them done too";
+      const up = parent ? `Move them under “${parent.title}”` : "Make them top-level goals";
+      const pick = await vscode.window.showWarningMessage(
+        `“${goal.title}” has open sub-goals.`,
+        { modal: true },
+        done,
+        up,
+      );
+      if (!pick) return;
+      subGoals = pick === done ? "done" : "parent";
+    }
+    let messages: "stay" | "parent" = "stay";
+    if (itemsForGoal(this.items, goalId).length > 0) {
+      const keep = "Keep them in the Queue";
+      const move = parent ? `Move them to “${parent.title}”` : undefined;
+      const pick = await vscode.window.showWarningMessage(
+        `Messages are still waiting on “${goal.title}”.`,
+        { modal: true },
+        ...(move ? [move] : []),
+        keep,
+      );
+      if (!pick) return;
+      messages = move && pick === move ? "parent" : "stay";
+    }
+    try {
+      await apiFetch(`/goals/${encodeURIComponent(goalId)}/done`, {
+        method: "POST",
+        body: JSON.stringify({ messages, subGoals }),
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not mark the goal done. ${String(err)}`);
+      return;
+    }
+    QueuePanel.pendingBreak = true;
+    await this.load();
+  }
+
+  /**
+   * Chooses the next focus set from the open goals not in focus, at any level:
+   * overdue first, then by deadline. The first ones up to the limit are ticked.
+   * The goals in focus now move to Later.
+   */
+  private async nextFocusSet(): Promise<void> {
+    const now = new Date();
+    const byId = new Map(this.goals.map((g) => [g.id, g]));
+    const candidates = this.goals
+      .filter((g) => g.focused !== true)
+      .sort(
+        (a, b) =>
+          Number(goalFlags(b, now).includes("overdue")) -
+            Number(goalFlags(a, now).includes("overdue")) ||
+          (a.escalateBy ?? "9999").localeCompare(b.escalateBy ?? "9999") ||
+          a.title.localeCompare(b.title),
+      );
+    if (candidates.length === 0) {
+      vscode.window.showInformationMessage("mind: there are no other open goals to focus on.");
+      return;
+    }
+    const picks = await vscode.window.showQuickPick(
+      candidates.map((g, n) => {
+        const parent = g.parentId ? byId.get(g.parentId) : undefined;
+        return {
+          label: g.title,
+          ...(parent ? { description: `under ${parent.title}` } : {}),
+          picked: n < this.focusLimit,
+          id: g.id,
+        };
+      }),
+      {
+        canPickMany: true,
+        title: "Next focus set",
+        placeHolder: `Choose up to ${this.focusLimit}. The goals in focus now move to Later.`,
+      },
+    );
+    if (!picks || picks.length === 0) return;
+    const chosen = picks.slice(0, this.focusLimit);
+    try {
+      for (const g of this.goals.filter((x) => x.focused === true)) {
+        await apiFetch(`/goals/${encodeURIComponent(g.id)}/focus`, { method: "DELETE" });
+      }
+      for (const p of chosen) {
+        await apiFetch(`/goals/${encodeURIComponent(p.id)}/focus`, { method: "POST" });
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not set the next focus set. ${String(err)}`);
+    }
+    if (picks.length > chosen.length) {
+      vscode.window.showInformationMessage(
+        `mind: the focus set holds ${this.focusLimit}; the first ${this.focusLimit} you ticked are in focus.`,
+      );
+    }
+    QueuePanel.pendingBreak = true;
+    await this.load();
+  }
+
+  /** Links a held message to a goal in focus, asking which when there is more than one. */
+  private async addToFocus(itemId: string): Promise<void> {
+    const goals = focusModeView(this.goals, this.items).goals;
+    if (goals.length === 0) {
+      vscode.window.showInformationMessage("mind: nothing is in focus to add it to.");
+      return;
+    }
+    let goalId = goals[0]?.id;
+    if (goals.length > 1) {
+      const pick = await vscode.window.showQuickPick(
+        goals.map((g) => ({ label: g.title, id: g.id })),
+        { title: "Add to which goal in focus?" },
+      );
+      if (!pick) return;
+      goalId = pick.id;
+    }
+    if (goalId) await this.link([itemId], goalId);
   }
 
   private renderGoal(
@@ -1078,6 +1354,7 @@ export class QueuePanel extends SectionPanel {
             : `<button data-action="focusGoal" data-goal="${esc(goal.id)}" title="Put this goal in focus">Focus</button>`
         }
         <button data-action="goalDates" data-goal="${esc(goal.id)}" title="Set a review date or deadline">Dates…</button>
+        <button data-action="goalDone" data-goal="${esc(goal.id)}" title="You finished this goal. It is closed and leaves the Queue.">Done</button>
       </div>`
           : ""
       }
@@ -1092,7 +1369,7 @@ export class QueuePanel extends SectionPanel {
       <div class="goal-actions">
         <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="keep">Keep</button>
         <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="later">Later</button>
-        <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="drop" title="Closes the goal. Its signals stay.">Drop</button>
+        <button data-action="prune" data-goal="${esc(goal.id)}" data-choice="drop" title="Closes the goal. Its messages stay.">Drop</button>
       </div>
     </div>`;
   }
@@ -1142,7 +1419,7 @@ export class QueuePanel extends SectionPanel {
           ${buttons}
           ${linked ? `<button data-action="unlink" data-item="${esc(item.id)}">Unlink</button>` : `<span class="meta">Plan:</span>${planButtons}<button data-action="plan" data-item="${esc(item.id)}" data-when="choose">Plan…</button>`}
           <button data-action="details" data-item="${esc(item.id)}">Details</button>
-          <button data-action="open" data-id="${esc(item.signalId)}">View signal</button>
+          <button data-action="open" data-id="${esc(item.signalId)}">View message</button>
         </div>
       </div>
     </div>`;

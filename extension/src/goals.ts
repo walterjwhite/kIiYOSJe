@@ -205,6 +205,24 @@ export function focusView<T extends Goal>(goals: readonly T[], showLater: boolea
   };
 }
 
+/**
+ * What Focus mode shows: the focus set (with its sub-goals) and the items linked
+ * to it, nothing else. The focus set is the batch being worked. `state` says
+ * what to tell the operator: still working, everything in focus is handled, or
+ * nothing is in focus yet. No counts.
+ */
+export function focusModeView<T extends Goal, I extends Linkable>(
+  goals: readonly T[],
+  items: readonly I[],
+): { goals: T[]; items: I[]; state: "working" | "done" | "none-focused" } {
+  if (!goals.some((g) => g.focused === true))
+    return { goals: [], items: [], state: "none-focused" };
+  const inFocus = focusView(goals, false).shown;
+  const ids = new Set(inFocus.map((g) => g.id));
+  const linked = items.filter((i) => i.goalId !== null && ids.has(i.goalId));
+  return { goals: inFocus, items: linked, state: linked.length > 0 ? "working" : "done" };
+}
+
 /** The 409 the server sends when the focus set is full: its limit and who is in it. */
 export function parseFocusFull(
   err: unknown,

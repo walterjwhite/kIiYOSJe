@@ -21,6 +21,8 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../packages/server/src/app.js";
 import { GoalDetailPanel } from "../src/goal-detail-panel.js";
+import { apiFetch } from "../src/api-client.js";
+import { QueuePanel } from "../src/queue-panel.js";
 import { steerAction } from "../src/queue-actions.js";
 
 const modelMocks = vi.hoisted(() => ({
@@ -33,6 +35,7 @@ const host = vi.hoisted(() => {
     html: "",
     onMessage: undefined as ((msg: unknown) => void) | undefined,
     nextWarning: undefined as string | undefined,
+    quickPicks: [] as string[][],
     nextInput: undefined as string | undefined,
     warnings: [] as Array<{ message: string; items: string[] }>,
     errors: [] as string[],
@@ -78,6 +81,14 @@ const host = vi.hoisted(() => {
             reveal() {},
             dispose() {},
           };
+        },
+        // Accepts what the picker offers as ticked, as pressing Enter would.
+        showQuickPick: async (
+          items: Array<{ label: string; picked?: boolean }>,
+          options?: { canPickMany?: boolean },
+        ) => {
+          state.quickPicks.push(items.map((i) => i.label));
+          return options?.canPickMany ? items.filter((i) => i.picked === true) : items[0];
         },
         showWarningMessage: async (message: string, ...rest: unknown[]) => {
           state.warnings.push({
@@ -398,5 +409,214 @@ describe("steering from the Queue", () => {
         .filter((c) => c.thoughtId === thoughtId),
     ).toHaveLength(1);
     expect(host.state.errors).toEqual([]);
+  });
+});
+
+describe("goal detail header", () => {
+  it("shows the goal title once, as the editable field, with no plain heading above it", async () => {
+    db.insert(thoughts)
+      .values({ id: "goal-title", title: "Renew the <lease>", state: "goal" })
+      .run();
+    GoalDetailPanel.show("goal-title");
+    await waitFor(() => host.state.html.includes("Renew the &lt;lease&gt;"), "the goal details");
+    expect(host.state.html).not.toMatch(/<h1>/);
+    expect(host.state.html.split("Renew the &lt;lease&gt;").length - 1).toBe(1);
+    expect(host.state.html).not.toContain("Renew the <lease>");
+  });
+});
+
+describe("Queue focus mode", () => {
+  it("shows only the goals in focus, and says when everything in them is handled", async () => {
+    db.insert(thoughts)
+      .values({
+        id: "goal-in-focus",
+        title: "Ship the release",
+        state: "goal",
+        focusedAt: new Date().toISOString(),
+      })
+      .run();
+    db.insert(thoughts)
+      .values({ id: "goal-later", title: "Plan the offsite", state: "goal" })
+      .run();
+    QueuePanel.show();
+    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    expect(host.state.html).toContain("Plan the offsite");
+
+    send({ command: "toggleFocusMode" });
+    await waitFor(() => host.state.html.includes("In focus"), "focus mode");
+    expect(host.state.html).toContain("Ship the release");
+    expect(host.state.html).not.toContain("Plan the offsite");
+    expect(host.state.html).not.toContain("Not linked to a goal");
+    expect(host.state.html).toContain("Everything in focus is handled.");
+
+    send({ command: "toggleFocusMode" });
+    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the full Queue again");
+  });
+});
+
+describe("Queue focus mode: interruptions and Done", () => {
+  const message = (id: string, sender: string, over: Partial<typeof signals.$inferInsert> = {}) =>
+    db
+      .insert(signals)
+      .values({
+        id,
+        adapter: "gmail",
+        externalId: id,
+        sender,
+        recipients: "[]",
+        kind: "email",
+        subject: `Subject ${id}`,
+        body: "Body text",
+        receivedAt: new Date().toISOString(),
+        disposition: "escalated",
+        dedupeKey: id,
+        ...over,
+      })
+      .run();
+  const inMinutes = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
+
+  it("holds urgent messages until a break, lets one due very soon through, and closes a goal with Done", async () => {
+    // Leave only this test's goal in focus.
+    db.update(thoughts).set({ focusedAt: null }).run();
+    db.insert(thoughts)
+      .values({
+        id: "goal-report",
+        title: "Write the report",
+        state: "goal",
+        focusedAt: new Date().toISOString(),
+      })
+      .run();
+    message("s-focus", "colleague@example.test", { thoughtId: "goal-report" });
+
+    QueuePanel.show();
+    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    send({ command: "toggleFocusMode" });
+    await waitFor(() => host.state.html.includes("In focus"), "focus mode");
+
+    message("s-held", "held@example.test", { escalateBy: inMinutes(120) });
+    message("s-soon", "soon@example.test", { escalateBy: inMinutes(10) });
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("soon@example.test"), "the break-through message");
+    expect(host.state.html).toContain("Arrived while you were focused");
+    expect(host.state.html).not.toContain("held@example.test");
+
+    // Finishing the message in focus is a break: the held one is shown.
+    await apiFetch("/signals/s-focus/reviewed", { method: "PUT" });
+    send({ command: "refresh" });
+    await waitFor(
+      () => host.state.html.includes("held@example.test"),
+      "the held message at a break",
+    );
+
+    send({ command: "setAside", item: "signal:s-held" });
+    await waitFor(() => !host.state.html.includes("held@example.test"), "set aside");
+
+    send({ command: "goalDone", goal: "goal-report" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(thoughts)
+          .all()
+          .find((t) => t.id === "goal-report")?.state === "closed",
+      "the goal closed",
+    );
+    await waitFor(() => host.state.html.includes("Nothing is in focus"), "an empty focus set");
+    expect(host.state.html).toContain("Next focus set");
+    send({ command: "toggleFocusMode" });
+    expect(host.state.errors).toEqual([]);
+  });
+});
+
+describe("Queue: next focus set and Done with waiting messages", () => {
+  it("focuses the ticked goals, overdue first, and moves the current ones to Later", async () => {
+    db.update(thoughts).set({ focusedAt: null }).run();
+    db.update(thoughts).set({ state: "closed" }).run();
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    db.insert(thoughts)
+      .values([
+        {
+          id: "n-current",
+          title: "Current work",
+          state: "goal",
+          focusedAt: new Date().toISOString(),
+        },
+        { id: "n-plain", title: "Plain goal", state: "goal" },
+        { id: "n-overdue", title: "Overdue goal", state: "goal", escalateBy: past },
+        { id: "n-sub", title: "Small step", state: "goal", parentId: "n-plain" },
+      ])
+      .run();
+    QueuePanel.show();
+    await waitFor(() => host.state.html.includes("Current work"), "the Queue");
+    host.state.quickPicks = [];
+    send({ command: "nextFocusSet" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(thoughts)
+          .all()
+          .find((t) => t.id === "n-overdue")?.focusedAt != null,
+      "the next focus set",
+    );
+    expect(host.state.quickPicks[0]?.[0]).toBe("Overdue goal");
+    expect(host.state.quickPicks[0]).toContain("Small step");
+    const byId = new Map(
+      db
+        .select()
+        .from(thoughts)
+        .all()
+        .map((t) => [t.id, t]),
+    );
+    expect(byId.get("n-current")?.focusedAt).toBeNull();
+    expect(byId.get("n-plain")?.focusedAt).not.toBeNull();
+    expect(byId.get("n-sub")?.focusedAt).not.toBeNull();
+  });
+
+  it("asks where waiting messages go before marking a goal done", async () => {
+    db.insert(thoughts)
+      .values([
+        { id: "d-parent", title: "Quarter plan", state: "goal" },
+        { id: "d-child", title: "Book the venue", state: "goal", parentId: "d-parent" },
+      ])
+      .run();
+    db.insert(signals)
+      .values({
+        id: "d-msg",
+        adapter: "gmail",
+        externalId: "d-msg",
+        sender: "venue@example.test",
+        recipients: "[]",
+        kind: "email",
+        body: "Body",
+        receivedAt: new Date().toISOString(),
+        disposition: "escalated",
+        dedupeKey: "d-msg",
+        thoughtId: "d-child",
+      })
+      .run();
+    QueuePanel.show();
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Book the venue"), "the goal");
+    host.state.warnings = [];
+    host.state.nextWarning = "Move them to “Quarter plan”";
+    send({ command: "goalDone", goal: "d-child" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(signals)
+          .all()
+          .find((x) => x.id === "d-msg")?.thoughtId === "d-parent",
+      "the message moved to the parent",
+    );
+    expect(host.state.warnings[0]?.message).toBe("Messages are still waiting on “Book the venue”.");
+    expect(
+      db
+        .select()
+        .from(thoughts)
+        .all()
+        .find((t) => t.id === "d-child")?.state,
+    ).toBe("closed");
   });
 });

@@ -376,7 +376,10 @@ export class GoalDetailPanel extends SectionPanel {
       <div class="pane" data-pane="details"${this.tab === "details" ? "" : " hidden"}>${details}</div>
       <div class="pane" data-pane="signals"${this.tab === "signals" ? "" : " hidden"}>${signals}</div>
       <div class="pane" data-pane="charter"${this.tab === "charter" ? "" : " hidden"}>${this.charterPane()}</div>`;
-    this.panel.webview.html = this.shell(goal.title.slice(0, 80), body, STYLE, SCRIPT);
+    this.panel.webview.html = this.shell(goal.title.slice(0, 80), body, STYLE, SCRIPT, {
+      // The editable title at the top of the body is the heading.
+      heading: false,
+    });
   }
 
   private charterPane(): string {

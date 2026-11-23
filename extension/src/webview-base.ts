@@ -27,8 +27,18 @@ export abstract class SectionPanel {
   protected abstract onDispose(): void;
   protected abstract onMessage(msg: unknown): void;
 
-  /** Wraps body HTML in the shared CSP/style shell and returns a nonce for inline scripts. */
-  protected shell(title: string, bodyHtml: string, extraStyle = "", extraScript = ""): string {
+  /**
+   * Wraps body HTML in the shared CSP/style shell and returns a nonce for inline scripts.
+   * \`title\` is plain text and is escaped. Pass \`{ heading: false }\` when the body
+   * shows the title itself (an editable title), so it is not shown twice.
+   */
+  protected shell(
+    title: string,
+    bodyHtml: string,
+    extraStyle = "",
+    extraScript = "",
+    options: { heading?: boolean } = {},
+  ): string {
     const nonce = crypto.randomBytes(16).toString("base64");
     return `<!DOCTYPE html>
 <html lang="en">
@@ -444,7 +454,7 @@ export abstract class SectionPanel {
   </style>
 </head>
 <body>
-  <h1>${title}</h1>
+  ${options.heading === false ? "" : `<h1>${esc(title)}</h1>`}
   ${bodyHtml}
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
