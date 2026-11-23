@@ -10,6 +10,9 @@ export function formatReport(report: EvalReport): string {
   const lines = [
     `Evaluation, ${report.date}`,
     `Model: ${report.model}${report.live ? " (live)" : ""}`,
+    `Settings: temperature ${report.settings.temperature}${
+      report.settings.reasoningEffort ? `, reasoning ${report.settings.reasoningEffort}` : ""
+    }, confidence margin ${report.settings.confidenceMargin}`,
     `Prompt versions: ${Object.entries(report.promptVersions)
       .map(([k, v]) => `${k}=${v}`)
       .join(", ")}`,

@@ -36,6 +36,7 @@ import {
   parseCommitment,
   sameCommitmentText,
   sensitiveSettings,
+  effectiveConfidenceMin,
   serializeCommitment,
   signals,
   supersedeCommitment,
@@ -327,12 +328,19 @@ export async function ingest(
     const guards = evaluateGuards(dir, signal, db);
     if (guards.triggered) reason = "guard triggered";
 
+    // The Direction's threshold plus the operator's margin (decision-settings.ts),
+    // so an answer that only just clears the threshold does not act alone.
+    // Applied to decide()'s input, so the send gates themselves are untouched.
+    const confidenceMin = effectiveConfidenceMin(dir.confidenceMin);
+    const withinMargin =
+      classifierOut.confidence >= dir.confidenceMin && classifierOut.confidence < confidenceMin;
+
     const outcome = decide({
       posture: dir.posture as DirectionPosture,
       autonomy: dir.autonomy,
       adapterCanSend: adapter?.capabilities.canSend ?? false,
       confidence: classifierOut.confidence,
-      confidenceMin: dir.confidenceMin,
+      confidenceMin,
       classifierOutput: classifierOut,
       guards,
     });
@@ -342,6 +350,11 @@ export async function ingest(
     if (outcome.disposition === "escalated" && outcome.disputed) {
       disputed = true;
       reason = classifierOut.answerBlocker ?? "needs my judgement";
+    }
+    if (withinMargin && dir.posture !== "escalate" && disposition === "escalated" && !disputed) {
+      reason = `confidence ${classifierOut.confidence} is within ${
+        Math.round((confidenceMin - dir.confidenceMin) * 100) / 100
+      } of the ${dir.confidenceMin} threshold`;
     }
     if (injection) reason = "possible prompt injection";
     else if (sensitive.length > 0 && disposition === "absorbed") {

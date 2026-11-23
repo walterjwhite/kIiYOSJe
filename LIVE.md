@@ -123,7 +123,8 @@ OAuth scopes: `gmail.modify` (read + drafts). The adapter polls
    `refreshToken`, later ones append to `accounts`.
 3. `mind doctor` should now say `ok gmail`.
 4. Start with one narrow Direction (a sender you know, or a topic), `posture:
-   absorb`, `autonomy: observe`. Read the Signals view for a day before adding
+   absorb`, `autonomy: observe`, in `~/.config/kIiYOSJe/mind/directions/`. The
+   repo's `directions/` are samples and are not loaded; copy one there to start. Read the Signals view for a day before adding
    another.
 
 What "observe" means here: the signal is stored, classified, matched, and the

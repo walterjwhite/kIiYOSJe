@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   aiBaseUrl,
+  modelReasoningEffort,
+  modelTemperature,
   aiConfigured,
   aiProvider,
   classifyModel,
@@ -107,5 +109,37 @@ describe("providers", () => {
     process.env["GROQ_API_KEY"] = "from-env";
     writeAiConfig({ provider: "groq", apiKey: "from-file" });
     expect(loadApiKey()).toBe("from-file");
+  });
+});
+
+describe("sampling", () => {
+  it("pins temperature to 0 unless ai.json sets it", () => {
+    expect(modelTemperature()).toBe(0);
+    writeAiConfig({ temperature: 0.3 });
+    expect(modelTemperature()).toBe(0.3);
+    writeAiConfig({ temperature: 5 });
+    expect(modelTemperature()).toBe(0);
+  });
+
+  it("pins low reasoning effort for gpt-oss and sends none for other models", () => {
+    expect(modelReasoningEffort("openai/gpt-oss-20b")).toBe("low");
+    expect(modelReasoningEffort("gpt-oss-120b")).toBe("low");
+    expect(modelReasoningEffort("qwen-3.8-27b")).toBeUndefined();
+    expect(modelReasoningEffort("deepseek/deepseek-v3.1")).toBeUndefined();
+  });
+
+  it("uses the reasoning effort set in ai.json for every model", () => {
+    writeAiConfig({ reasoningEffort: "medium" });
+    expect(modelReasoningEffort("openai/gpt-oss-20b")).toBe("medium");
+    expect(modelReasoningEffort("qwen-3.8-27b")).toBe("medium");
+    writeAiConfig({ reasoningEffort: "bogus" as never });
+    expect(modelReasoningEffort("openai/gpt-oss-20b")).toBe("low");
+  });
+
+  it("keeps temperature and reasoning effort when the provider is changed from the editor", () => {
+    writeAiConfig({ provider: "groq", temperature: 0.1, reasoningEffort: "high" });
+    writeAiConfig({ provider: "cerebras" });
+    expect(modelTemperature()).toBe(0.1);
+    expect(modelReasoningEffort("qwen-3.8-27b")).toBe("high");
   });
 });

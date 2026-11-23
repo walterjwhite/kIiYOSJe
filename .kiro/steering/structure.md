@@ -27,7 +27,9 @@ scripts             repo checks with no build step (check-licenses.mjs)
   never take the other sources down.
 - The server is the single source of truth. The extension holds no private copy
   of shared state.
-- `directions/*.yaml` is authoritative over the `directions` table. Accepting a
+- The operator's Direction YAML (`~/.config/kIiYOSJe/mind/directions/`, or
+  `MIND_DIRECTIONS_DIR`) is authoritative over the `directions` table. The repo's
+  `directions/` holds samples, loaded only by the demo. Accepting a
   learning-loop proposal returns the YAML edit to make by hand, because a reload
   would revert a DB-only change.
 - One adapter per file group under `packages/adapters/src/<source>/`; mapping is

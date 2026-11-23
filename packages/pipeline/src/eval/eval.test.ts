@@ -96,6 +96,8 @@ describe("report", () => {
     const text = formatReport(report);
     expect(text).toContain("Evaluation, 2026-03-02");
     expect(text).toContain("Model: stub (recorded output)");
+    expect(text).toContain("Settings: temperature 0, confidence margin 0.05");
+    expect(report.settings).toEqual({ temperature: 0, confidenceMargin: 0.05 });
     expect(text).toContain("Surface recall");
     expect(text).toContain("Gate violations     0");
     expect(text).toContain("Known gaps (not counted):");

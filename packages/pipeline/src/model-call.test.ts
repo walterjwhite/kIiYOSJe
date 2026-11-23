@@ -31,6 +31,8 @@ interface Call {
   auth: string;
   model?: string;
   structured: boolean;
+  temperature?: number;
+  reasoningEffort?: string;
 }
 
 const calls: Call[] = [];
@@ -58,11 +60,15 @@ beforeAll(async () => {
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
         model?: string;
         response_format?: unknown;
+        temperature?: number;
+        reasoning_effort?: string;
       };
       calls.push({
         auth: String(request.headers.authorization ?? ""),
         ...(body.model ? { model: body.model } : {}),
         structured: body.response_format !== undefined,
+        ...(body.temperature !== undefined ? { temperature: body.temperature } : {}),
+        ...(body.reasoning_effort !== undefined ? { reasoningEffort: body.reasoning_effort } : {}),
       });
       const content = body.response_format
         ? JSON.stringify(CLASSIFICATION)
@@ -139,5 +145,32 @@ describe("model call path", () => {
     expect(classify[0]?.auth).toBe("Bearer sk-test");
     expect(classify[0]?.model).toBe("stub-classify");
     expect(draft[0]?.model).toBe("stub-draft");
+  });
+
+  it("pins temperature to 0 and sends no reasoning effort to a model that has none", () => {
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((call) => call.temperature === 0)).toBe(true);
+    expect(calls.some((call) => call.reasoningEffort !== undefined)).toBe(false);
+  });
+
+  it("sends the temperature and reasoning effort set in ai.json", async () => {
+    const port = (server.address() as AddressInfo).port;
+    writeAiConfig({
+      provider: "openai",
+      baseURL: `http://127.0.0.1:${port}/v1`,
+      apiKey: "sk-test",
+      classifyModel: "stub-classify",
+      draftModel: "stub-draft",
+      temperature: 0.2,
+      reasoningEffort: "low",
+    });
+    const before = calls.length;
+    const db = openDb(":memory:");
+    ensureFallbackDirection(db);
+    await ingest(db, signal("3"), new AdapterRegistry());
+    const latest = calls.slice(before);
+    expect(latest.length).toBeGreaterThan(0);
+    expect(latest.every((call) => call.temperature === 0.2)).toBe(true);
+    expect(latest.every((call) => call.reasoningEffort === "low")).toBe(true);
   });
 });

@@ -9,6 +9,18 @@ versions while the project is `0.x`).
 
 ### Added
 
+- A confidence margin (Settings → Confidence margin, `decision.json`, `GET/PUT
+  /admin/decision`, default 0.05, 0 to 0.2). It is added to every Direction's
+  threshold: a message whose confidence only just clears the threshold becomes a
+  Thought instead of being absorbed. The reason says so, for example "confidence 0.72
+  is within 0.05 of the 0.7 threshold". The send gates are unchanged.
+- Model calls pin their sampling settings. Temperature is 0 unless `ai.json` sets
+  `temperature`. Reasoning effort is "low" for gpt-oss models and not sent to others,
+  unless `ai.json` sets `reasoningEffort` (`none`, `low`, `medium`, `high`). Both are
+  recorded on each model trace and kept when the provider is changed from the editor.
+  Answers from a run before this change are not directly comparable with answers after it.
+  The evaluation report now prints them, with the confidence margin, under "Settings".
+
 - Groq and Cerebras as model providers (`"provider": "groq"` or `"cerebras"` in `ai.json`,
   or the extension's provider picker). Both are OpenAI-compatible endpoints; keys come from
   `ai.json`, then `GROQ_API_KEY` or `CEREBRAS_API_KEY`. Defaults: Groq classifies with
@@ -124,6 +136,15 @@ versions while the project is `0.x`).
   Existing `learning.json` files keep working and get the defaults.
 
 ### Changed
+
+- **Breaking:** Directions are read from `~/.config/kIiYOSJe/mind/directions/` by
+  default (still overridable with `MIND_DIRECTIONS_DIR`), created empty on first start.
+  The repo's `directions/` folder is samples only and is no longer loaded unless you copy
+  files from it. To keep your current set, copy the files you use into the new folder. A
+  Direction already in the database stays there after its file is gone; disable it with
+  `PUT /directions/:id`. `npm run demo:serve` still uses the samples.
+- The Settings panel shows again. Since the model-call settings were added it loaded
+  only the first five sections and rendered nothing.
 
 - Model calls run one at a time by default (was 2). Raise "Calls at once" in Settings, or
   `maxConcurrent` in `resilience.json`, for a fast local model or a paid tier.

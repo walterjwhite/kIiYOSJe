@@ -13,7 +13,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
 import type { Adapter, NewSignal, OutboundDraft, SendResult } from "@mind/core";
-import { aiProvider, classifyModel, events, signals as signalsTable, thoughts } from "@mind/core";
+import {
+  aiProvider,
+  classifyModel,
+  decisionSettings,
+  events,
+  modelReasoningEffort,
+  modelTemperature,
+  signals as signalsTable,
+  thoughts,
+} from "@mind/core";
 import Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -55,6 +64,12 @@ class CountingAdapter implements Adapter {
 export interface EvalReport {
   readonly model: string;
   readonly promptVersions: Readonly<Record<string, string>>;
+  /** What else shapes the answers, so runs on two providers can be compared. */
+  readonly settings: {
+    readonly temperature: number;
+    readonly reasoningEffort?: string;
+    readonly confidenceMargin: number;
+  };
   readonly date: string;
   readonly live: boolean;
   readonly fixtures: number;
@@ -178,6 +193,12 @@ export async function runEval(
   // so the report is the same on every machine. A live run keeps the real config.
   const previousConfigDir = process.env["MIND_CONFIG_DIR"];
   if (!live) process.env["MIND_CONFIG_DIR"] = mkdtempSync(join(tmpdir(), "mind-eval-config-"));
+  const effort = live ? modelReasoningEffort(classifyModel()) : undefined;
+  const settings = {
+    temperature: modelTemperature(),
+    ...(effort ? { reasoningEffort: effort } : {}),
+    confidenceMargin: decisionSettings().confidenceMargin,
+  };
   const outcomes: FixtureOutcome[] = [];
   try {
     for (const fixture of fixtures) {
@@ -199,6 +220,7 @@ export async function runEval(
       classify: String(CLASSIFY_PROMPT_VERSION),
       draft: String(DRAFT_PROMPT_VERSION),
     },
+    settings,
     date: (options.now ?? (() => new Date()))().toISOString().slice(0, 10),
     live,
     fixtures: fixtures.length,

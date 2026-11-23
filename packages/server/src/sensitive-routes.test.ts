@@ -156,3 +156,25 @@ describe("/admin/focus, /admin/triage, /admin/digest", () => {
     }
   });
 });
+
+describe("/admin/decision", () => {
+  it("returns the 0.05 default margin, saves a change, and rejects one above 0.2", async () => {
+    const app = appWithDb();
+    const get = async () =>
+      (await (await app.request("/admin/decision", { headers: headers() })).json()) as {
+        confidenceMargin: number;
+      };
+    expect((await get()).confidenceMargin).toBe(0.05);
+
+    const put = (body: unknown) =>
+      app.request("/admin/decision", {
+        method: "PUT",
+        headers: headers(),
+        body: JSON.stringify(body),
+      });
+    expect((await put({ confidenceMargin: 0.1 })).status).toBe(200);
+    expect((await get()).confidenceMargin).toBe(0.1);
+    expect((await put({ confidenceMargin: 0.5 })).status).toBe(400);
+    expect((await app.request("/admin/decision")).status).toBe(401);
+  });
+});

@@ -41,6 +41,10 @@ interface ResilienceSettings {
   maxPerMinute: number;
 }
 
+interface DecisionSettings {
+  confidenceMargin: number;
+}
+
 interface SensitiveTopic {
   name: string;
   keywords: string[];
@@ -123,6 +127,10 @@ const SETTINGS_SCRIPT = `
       maxPerMinute: Number(val('rs-per-minute'))
     });
   });
+  var decision = document.getElementById('save-decision');
+  if (decision) decision.addEventListener('click', function () {
+    post({ command: 'saveDecision', confidenceMargin: Number(val('dc-margin')) });
+  });
   var sensitive = document.getElementById('save-sensitive');
   if (sensitive) sensitive.addEventListener('click', function () {
     var topics = [];
@@ -164,6 +172,7 @@ export class SettingsPanel extends SectionPanel {
   private learning: LearningSettings | undefined;
   private sensitive: SensitiveSettings | undefined;
   private resilience: ResilienceSettings | undefined;
+  private decision: DecisionSettings | undefined;
   private focus: FocusSettings | undefined;
   private triage: TriageSettings | undefined;
   private digest: DigestPreferences | undefined;
@@ -211,6 +220,7 @@ export class SettingsPanel extends SectionPanel {
       breakerResetSeconds?: number;
       maxConcurrent?: number;
       maxPerMinute?: number;
+      confidenceMargin?: number;
       limit?: number;
       staleDays?: number;
       deadlineDays?: number;
@@ -297,6 +307,13 @@ export class SettingsPanel extends SectionPanel {
         "Model call settings saved.",
         (v) => (this.resilience = v),
       );
+    } else if (m.command === "saveDecision" && this.decision) {
+      void this.save(
+        "/admin/decision",
+        { confidenceMargin: Number(m.confidenceMargin) },
+        "Confidence margin saved.",
+        (v) => (this.decision = v),
+      );
     } else if (m.command === "saveSensitive" && this.sensitive) {
       const rows = Array.isArray(m.topics) ? m.topics : [];
       // A row with no name is dropped, which is how a topic is removed.
@@ -323,19 +340,30 @@ export class SettingsPanel extends SectionPanel {
 
   private async load(): Promise<void> {
     try {
-      [this.settings, this.audio, this.autolink, this.learning, this.sensitive] = await Promise.all(
-        [
-          apiFetch<DisplaySettings>("/admin/display"),
-          apiFetch<AudioSettings>("/admin/audio"),
-          apiFetch<AutolinkSettings>("/admin/autolink"),
-          apiFetch<LearningSettings>("/admin/learning"),
-          apiFetch<SensitiveSettings>("/admin/sensitive"),
-          apiFetch<ResilienceSettings>("/admin/resilience"),
-          apiFetch<FocusSettings>("/admin/focus"),
-          apiFetch<TriageSettings>("/admin/triage"),
-          apiFetch<DigestPreferences>("/admin/digest"),
-        ],
-      );
+      // Every result is assigned; render() shows nothing until all of them are.
+      [
+        this.settings,
+        this.audio,
+        this.autolink,
+        this.learning,
+        this.sensitive,
+        this.resilience,
+        this.decision,
+        this.focus,
+        this.triage,
+        this.digest,
+      ] = await Promise.all([
+        apiFetch<DisplaySettings>("/admin/display"),
+        apiFetch<AudioSettings>("/admin/audio"),
+        apiFetch<AutolinkSettings>("/admin/autolink"),
+        apiFetch<LearningSettings>("/admin/learning"),
+        apiFetch<SensitiveSettings>("/admin/sensitive"),
+        apiFetch<ResilienceSettings>("/admin/resilience"),
+        apiFetch<DecisionSettings>("/admin/decision"),
+        apiFetch<FocusSettings>("/admin/focus"),
+        apiFetch<TriageSettings>("/admin/triage"),
+        apiFetch<DigestPreferences>("/admin/digest"),
+      ]);
       this.loadError = undefined;
     } catch (err) {
       this.loadError = String(err);
@@ -400,10 +428,11 @@ export class SettingsPanel extends SectionPanel {
     const w = this.learning;
     const sens = this.sensitive;
     const r = this.resilience;
+    const dc = this.decision;
     const f = this.focus;
     const tr = this.triage;
     const dg = this.digest;
-    if (!s || !a || !l || !w || !sens || !r || !f || !tr || !dg) return;
+    if (!s || !a || !l || !w || !sens || !r || !dc || !f || !tr || !dg) return;
 
     const topicRow = (t: SensitiveTopic | undefined, i: number) => `
         <tr class="st-row">
@@ -509,6 +538,15 @@ export class SettingsPanel extends SectionPanel {
         <input id="rs-per-minute" type="number" min="0" max="600" step="1" value="${r.maxPerMinute}" />
         <span></span>
         <div><button id="save-resilience">Save model call settings</button></div>
+      </div>
+
+      <h2>Confidence margin</h2>
+      <p class="sub">Each Direction acts on its own only when the model is at least as sure as its threshold. This margin is added on top: a message that only just clears the threshold becomes a Thought for you instead. The model's confidence moves by a few points from one run to the next, and between providers serving the same model. 0 turns the margin off. Applies to the next message.</p>
+      <div class="form">
+        <label for="dc-margin">Margin (0 to 0.2)</label>
+        <input id="dc-margin" type="number" min="0" max="0.2" step="0.01" value="${dc.confidenceMargin}" />
+        <span></span>
+        <div><button id="save-decision">Save margin</button></div>
       </div>
 
       <h2>Sensitive topics</h2>

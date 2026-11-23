@@ -5,7 +5,7 @@ import { apiFetch } from "./api-client.js";
 
 /**
  * Direction YAML lives where the mind server reads it (MIND_DIRECTIONS_DIR,
- * default <repo>/directions), which is not necessarily a folder VS Code has
+ * default ~/.config/kIiYOSJe/mind/directions), which is not necessarily a folder VS Code has
  * open. Ask the server instead of searching the workspace.
  */
 export async function directionsDir(): Promise<string> {

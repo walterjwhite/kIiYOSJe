@@ -210,7 +210,17 @@ export interface AiConfigFile {
   apiKey?: string | undefined;
   /** The model's context window in tokens; message text is cut to fit it. Default 4096 for ollama, else 32000. */
   contextTokens?: number | undefined;
+  /** Sampling temperature for every call, 0 to 2. Default 0, so the same message gets the same answer as far as the provider allows. */
+  temperature?: number | undefined;
+  /** Reasoning effort for models that reason (gpt-oss). Default "low" for gpt-oss, and not sent to other models. */
+  reasoningEffort?: ReasoningEffort | undefined;
 }
+
+export type ReasoningEffort = "none" | "low" | "medium" | "high";
+const REASONING_EFFORTS: readonly ReasoningEffort[] = ["none", "low", "medium", "high"];
+
+/** Settings that tune the model rather than choose it; a provider change from the editor keeps them. */
+const TUNING_FIELDS = ["contextTokens", "temperature", "reasoningEffort"] as const;
 
 function readAiConfigFile(): AiConfigFile {
   try {
@@ -226,16 +236,14 @@ export function writeAiConfig(config: AiConfigFile): void {
   ensureDirs();
   const path = aiConfigPath();
   const tmp = `${path}.tmp`;
-  // A provider change from the editor does not know about this tuning knob, so keep it.
-  const merged =
-    config.contextTokens === undefined
-      ? {
-          ...config,
-          ...(readAiConfigFile().contextTokens === undefined
-            ? {}
-            : { contextTokens: readAiConfigFile().contextTokens }),
-        }
-      : config;
+  // A provider change from the editor does not know about the tuning knobs, so keep them.
+  const stored = readAiConfigFile();
+  const merged: AiConfigFile = { ...config };
+  for (const field of TUNING_FIELDS) {
+    if (merged[field] === undefined && stored[field] !== undefined) {
+      Object.assign(merged, { [field]: stored[field] });
+    }
+  }
   writeFileSync(tmp, JSON.stringify(merged, null, 2), { mode: 0o600 });
   renameSync(tmp, path);
 }
@@ -253,6 +261,28 @@ export function contextTokens(): number {
     (Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : undefined);
   if (configured !== undefined && configured >= 1024) return Math.floor(configured);
   return aiProvider() === "ollama" ? 4096 : 32000;
+}
+
+/**
+ * Temperature for every model call: ai.json `temperature`, else 0. Pinned so a
+ * provider's own default does not decide how much answers vary, and so two
+ * providers serving the same model can be compared.
+ */
+export function modelTemperature(): number {
+  const t = readAiConfigFile().temperature;
+  return typeof t === "number" && Number.isFinite(t) && t >= 0 && t <= 2 ? t : 0;
+}
+
+/**
+ * Reasoning effort to send with a call to `modelId`: ai.json `reasoningEffort`
+ * when valid, else "low" for gpt-oss models (classify and draft are short tasks,
+ * and reasoning tokens count against a free tier's tokens-per-minute limit), else
+ * none: other models may reject the field.
+ */
+export function modelReasoningEffort(modelId: string): ReasoningEffort | undefined {
+  const configured = readAiConfigFile().reasoningEffort;
+  if (configured !== undefined && REASONING_EFFORTS.includes(configured)) return configured;
+  return /gpt-oss/i.test(modelId) ? "low" : undefined;
 }
 
 export function aiProvider(): AiProvider {

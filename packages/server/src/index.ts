@@ -2,7 +2,6 @@
  * Server entry point. Called by the CLI's `mind start` command.
  */
 
-import { existsSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { registerDefaultAdapters } from "@mind/adapters";
 import { logger, openDb, SERVER_HOST, SERVER_PORT, serverBindHost } from "@mind/core";
@@ -20,7 +19,7 @@ import {
   updateStatus,
 } from "@mind/pipeline";
 import { buildApp } from "./app.js";
-import { directionsRoot } from "./directions-dir.js";
+import { ensureDirectionsRoot } from "./directions-dir.js";
 
 /**
  * Live sources must never poll real accounts into the demo database. The demo
@@ -38,12 +37,8 @@ export async function startServer(): Promise<void> {
 
   ensureFallbackDirection(db);
 
-  const dRoot = directionsRoot();
-  if (existsSync(dRoot)) {
-    loadDirections(db, dRoot);
-  } else {
-    logger.warn({ path: dRoot }, "directions directory not found, skipping load");
-  }
+  const dRoot = ensureDirectionsRoot();
+  loadDirections(db, dRoot);
 
   process.on("SIGHUP", () => {
     logger.info("SIGHUP: reloading directions");

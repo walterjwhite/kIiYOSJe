@@ -52,9 +52,19 @@ run:
 npm run dev
 ```
 
-Directions (the rules it matches signals against) live in `directions/*.yaml`.
-Edit the example at `directions/work/boss.yaml` or add your own — the server
-picks up changes without a restart.
+Directions (the rules it matches signals against) live in
+`~/.config/kIiYOSJe/mind/directions/*.yaml` (or `MIND_DIRECTIONS_DIR`). The server
+creates the folder empty, and until you add a Direction every signal goes to the
+catch-all. The repo's `directions/` folder holds samples only and is never loaded
+by default; copy the ones you want and edit them:
+
+```bash
+mkdir -p ~/.config/kIiYOSJe/mind/directions/work
+cp directions/work/github-prs.yaml ~/.config/kIiYOSJe/mind/directions/work/
+```
+
+Send the server `SIGHUP` (or restart it) to load a new file. The demo
+(`npm run demo:serve`) points `MIND_DIRECTIONS_DIR` at the samples itself.
 
 By default nothing is sent anywhere: drafts wait in the review queue until
 you approve them. Autonomous sending is off until you explicitly opt in

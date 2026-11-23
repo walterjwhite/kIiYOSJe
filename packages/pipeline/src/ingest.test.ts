@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import * as schema from "@mind/core";
 import {
   directions,
+  writeDecisionSettings,
   parseCommitment,
   writeSensitiveSettings,
   writeTriageSettings,
@@ -128,6 +129,41 @@ describe("ingest", () => {
 
     expect(result.disposition).toBe("escalated");
     expect(db.select().from(schema.thoughts).get()?.state).toBe("active");
+  });
+
+  it("holds a signal whose confidence is within the margin above the threshold", async () => {
+    const db = setup("absorb", 0.7);
+    const result = await ingest(db, signal, new AdapterRegistry(), {
+      ...overrides("On it."),
+      classifierOutput: { ...classifier, confidence: 0.72 },
+    });
+
+    expect(result.disposition).toBe("escalated");
+    expect(result.reason).toBe("confidence 0.72 is within 0.05 of the 0.7 threshold");
+    expect(db.select().from(schema.actions).all()).toHaveLength(0);
+  });
+
+  it("absorbs once confidence clears the threshold plus the margin", async () => {
+    const db = setup("absorb", 0.7);
+    const result = await ingest(db, signal, new AdapterRegistry(), {
+      ...overrides("On it."),
+      classifierOutput: { ...classifier, confidence: 0.76 },
+    });
+
+    expect(result.disposition).toBe("absorbed");
+  });
+
+  it("uses the operator's margin, and 0 turns it off", async () => {
+    process.env["MIND_CONFIG_DIR"] = mkdtempSync(join(tmpdir(), "mind-margin-"));
+    process.env["MIND_DATA_DIR"] = mkdtempSync(join(tmpdir(), "mind-margin-data-"));
+    writeDecisionSettings({ confidenceMargin: 0 });
+    const db = setup("absorb", 0.7);
+    const result = await ingest(db, signal, new AdapterRegistry(), {
+      ...overrides("On it."),
+      classifierOutput: { ...classifier, confidence: 0.72 },
+    });
+
+    expect(result.disposition).toBe("absorbed");
   });
 
   it("files an absorb signal when the drafter returns nothing", async () => {

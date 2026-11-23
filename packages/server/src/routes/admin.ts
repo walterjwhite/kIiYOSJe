@@ -49,6 +49,9 @@ import {
   resilienceSettings,
   writeResilienceSettings,
   ResilienceSettingsSchema,
+  decisionSettings,
+  writeDecisionSettings,
+  DecisionSettingsSchema,
   writeSensitiveSettings,
   SensitiveSettingsSchema,
   writeAutolinkSettings,
@@ -203,6 +206,14 @@ export function adminRouter() {
   app.get("/resilience", (c) => c.json(resilienceSettings()));
   app.put("/resilience", zValidator("json", ResilienceSettingsSchema), (c) => {
     writeResilienceSettings(c.req.valid("json"));
+    return c.json({ ok: true });
+  });
+
+  // GET/PUT /admin/decision — the confidence margin added to every Direction's
+  // threshold before it acts without you. Applies to the next signal.
+  app.get("/decision", (c) => c.json(decisionSettings()));
+  app.put("/decision", zValidator("json", DecisionSettingsSchema), (c) => {
+    writeDecisionSettings(c.req.valid("json"));
     return c.json({ ok: true });
   });
 

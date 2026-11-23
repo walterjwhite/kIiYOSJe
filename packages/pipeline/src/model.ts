@@ -17,6 +17,8 @@ import {
   draftModel,
   isCliProvider,
   loadApiKey,
+  modelReasoningEffort,
+  modelTemperature,
 } from "@mind/core";
 import { generateObject, generateText, type LanguageModel } from "ai";
 import { z } from "zod";
@@ -59,6 +61,9 @@ export interface ModelTrace {
   omittedChars?: number;
   /** Whether the operator was waiting on this call or it came from a background signal. */
   priority?: CallPriority;
+  /** Sampling settings sent with an HTTP call, so runs can be compared. */
+  temperature?: number;
+  reasoningEffort?: string;
   inputTokens?: number;
   outputTokens?: number;
 }
@@ -86,6 +91,7 @@ async function traced<T>(
     endpoint: cli ? null : safeBaseUrl(),
     promptChars: request.system.length + request.prompt.length,
     priority: currentPriority(),
+    ...(cli ? {} : sampling(model)),
     ...(request.omittedChars ? { omittedChars: request.omittedChars } : {}),
   };
   try {
@@ -138,6 +144,7 @@ export async function generateStructured<T>(
         schema,
         system: request.system,
         prompt: request.prompt,
+        ...samplingOptions(model),
         abortSignal: signal,
         maxRetries: 0,
       });
@@ -164,6 +171,7 @@ export async function generateReply(request: ModelRequest): Promise<string> {
         model: await httpModel(model),
         system: request.system,
         prompt: request.prompt,
+        ...samplingOptions(model),
         abortSignal: signal,
         maxRetries: 0,
       });
@@ -175,6 +183,25 @@ export async function generateReply(request: ModelRequest): Promise<string> {
       };
     }),
   );
+}
+
+/** The pinned temperature and reasoning effort for `model` (config.ts). */
+function sampling(model: string): { temperature: number; reasoningEffort?: string } {
+  const effort = modelReasoningEffort(model);
+  return { temperature: modelTemperature(), ...(effort ? { reasoningEffort: effort } : {}) };
+}
+
+/**
+ * The same settings as AI SDK call options. Reasoning effort is an OpenAI
+ * chat-completions field (`reasoning_effort`), which Groq, Cerebras, and other
+ * OpenAI-compatible servers accept; Anthropic and Google ignore it.
+ */
+function samplingOptions(model: string) {
+  const { temperature, reasoningEffort } = sampling(model);
+  return {
+    temperature,
+    ...(reasoningEffort ? { providerOptions: { openai: { reasoningEffort } } } : {}),
+  };
 }
 
 async function cliComplete(request: ModelRequest, model: string, hint = ""): Promise<string> {

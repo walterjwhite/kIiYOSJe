@@ -32,6 +32,15 @@ Run on 2026-11-22/23 against local Ollama: surface recall 64.7% and false-absorb
 `qwen3:4b-instruct`, both far from the targets. `qwen3:8b` does much better on the hard
 cases. Details in [Live evaluation results](#live-evaluation-results) at the end of this file.
 
+## Observe week
+
+Started 2026-11-23 on the operator's accounts (6 Gmail, 6 calendar sources, GitHub), with
+local Ollama `qwen3:4b-instruct`. Every active Direction is `autonomy: observe`:
+`calendar/events`, `work/github-prs`, `work/google-signin`, and the catch-all. The demo and
+sample Directions are disabled, and `MIND_SEND_ENABLED=false`. Before the start, 184
+signals had made 138 Thoughts (1.33 signals per Thought), with demo Directions matching
+real mail; that is not a clean baseline. Compare the week against its own first day.
+
 ## Not verified
 
 - **Live accounts.** Gmail, Outlook (Graph), Calendar (Google and ICS), GitHub, and
