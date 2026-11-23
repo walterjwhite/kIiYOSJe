@@ -9,6 +9,12 @@ versions while the project is `0.x`).
 
 ### Added
 
+- `GET /stream/signals` and `GET /stream/events` stream new signals and audit
+  events as they are stored, as Server-Sent Events, for local clients that keep
+  their own index (the knowledge-base extension). A client resumes from the SSE
+  `id` via `Last-Event-ID` with no gap and no repeat, or backfills once with
+  `?since=`. `?omitBody=1` leaves message content out; both routes use the
+  existing bearer auth, and a paired device needs only the `read` scope.
 - Focus set. Mark up to 3 goals (a setting, 1 to 20) as in focus; the Queue lists only those and their
   sub-goals. Later goals come back under "Needs a look", with the reason, when a signal arrives, a deadline
   nears (3 days by default), or a review date passes. A goal untouched for 30 days is offered once as "Still

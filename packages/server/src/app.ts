@@ -23,6 +23,7 @@ import { metricsRouter } from "./routes/metrics.js";
 import { proposalsRouter } from "./routes/proposals.js";
 import { queueRouter } from "./routes/queue.js";
 import { signalsRouter } from "./routes/signals-ingress.js";
+import { streamRouter } from "./routes/stream.js";
 import { summaryRouter } from "./routes/summary.js";
 import { thoughtsRouter } from "./routes/thoughts.js";
 
@@ -54,6 +55,9 @@ export function buildApp(db: Db, adapters: AdapterRegistry) {
   app.route("/events", eventsRouter(db));
   app.route("/queue", queueRouter(db));
   app.route("/summary", summaryRouter(db));
+  // Long-lived SSE responses, read-only. GET, so a paired device only needs
+  // its `read` scope; the routes themselves are streamed, not JSON.
+  app.route("/stream", streamRouter(db));
   app.route("/devices", devicesRouter(db));
 
   return app;
