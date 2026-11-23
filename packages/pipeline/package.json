@@ -18,12 +18,12 @@
     "test": "vitest run --dir src"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.105",
+    "@ai-sdk/anthropic": "4.0.106",
     "@ai-sdk/google": "4.0.121",
-    "@ai-sdk/openai": "4.0.118",
+    "@ai-sdk/openai": "4.0.121",
     "@mind/core": "*",
     "@stackone/defender": "0.9.6",
-    "ai": "7.0.173",
+    "ai": "7.0.177",
     "chrono-node": "2.10.3",
     "cockatiel": "4.0.0",
     "email-reply-parser": "3.0.0",
@@ -34,6 +34,6 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.1"
   }
 }
