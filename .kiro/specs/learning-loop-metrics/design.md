@@ -26,6 +26,23 @@ live in a table with status (`open`, `accepted`, `rejected`) and signal-id
 citations. Acceptance returns a YAML patch; it does not write to the directions
 directory or the database.
 
+## Drafted Directions
+
+`learning-draft.ts` turns a "this sender has no Direction" finding into a Direction to
+review. `gatherHandling` reads, for one sender, the catch-all messages in the 7-day window
+(newest 8) and how each ended: a sent reply, a discarded draft, acknowledged, linked to a
+goal, or waiting. `draftDirectionFromHandling` asks the configured model for wording only
+(`name`, `posture`, `standard`, `matchPrompt`, `responsePrompt`); `toDirection` then sets
+the scope to the sender and `autonomy: observe`, so neither can come from model output.
+Message text and the operator's replies are clipped, wrapped in `<messages>`, and stripped
+of the closing delimiter. With no model, or an unusable reply, `ruleDraft` builds a
+Direction from the counts. `draftNewDirections` (learning-cycle.ts) does this for at most
+three senders per run before the proposals are stored. A proposal's identity for a new
+Direction is the sender, so a drafted one and the older sender-only form suppress each
+other, and storing a drafted one marks a pending sender-only one superseded.
+`POST /proposals/:id/accept` returns `directionYaml` for the extension to open as an
+unsaved document.
+
 ## Reading the result
 
 The metric is a trend, not a target. Compare weekly values against Direction

@@ -174,6 +174,47 @@ describe("accepting a proposal for a new Direction", () => {
   });
 });
 
+describe("accepting a drafted Direction", () => {
+  it("returns the Direction as file text to review, and writes no Direction", async () => {
+    const { db, app } = appAndDb();
+    db.insert(schema.events)
+      .values({
+        id: "p2",
+        actor: "system",
+        kind: "direction.proposal",
+        payload: JSON.stringify({
+          kind: "new",
+          source: "loop",
+          directionId: null,
+          field: "direction",
+          currentValue: null,
+          proposedValue: {
+            name: "Messages from alex@example.test",
+            scope: { kind: "person", value: "alex@example.test" },
+            posture: "draft",
+            autonomy: "observe",
+            standard: "Confirm the date in one line.\nKeep it friendly.",
+          },
+          rationale: "synthetic",
+          evidence: { total: 4, discarded: 0, sent: 0, overrideRate: 0 },
+          draftedBy: "rules",
+        }),
+      })
+      .run();
+    const accept = await app.request("/proposals/p2/accept", {
+      method: "POST",
+      headers: headers(),
+    });
+    expect(accept.status).toBe(200);
+    const body = (await accept.json()) as { yamlChange: string; directionYaml: string };
+    expect(body.yamlChange).toContain("new file under directions/");
+    expect(body.directionYaml).toContain("autonomy: observe");
+    expect(body.directionYaml).toContain("value: alex@example.test");
+    expect(body.directionYaml).toContain("standard: |");
+    expect(db.select().from(schema.directions).all()).toHaveLength(0);
+  });
+});
+
 describe("/learnings", () => {
   it("requires the token", async () => {
     expect((await appWithDb().request("/learnings")).status).toBe(401);

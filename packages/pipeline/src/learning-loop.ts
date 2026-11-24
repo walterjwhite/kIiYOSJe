@@ -41,6 +41,10 @@ export interface DirectionProposal {
   source?: "loop" | "charter";
   /** Charter that produced this proposal. Suppression keys on it, not on the Direction. */
   charterId?: string;
+  /** For a drafted Direction: who wrote its wording, the configured model or the rule-based fallback. */
+  draftedBy?: "model" | "rules";
+  /** For a drafted Direction: the signals it was drafted from (ids only, no content). */
+  signalIds?: string[];
 }
 
 const WINDOW_DAYS = 7;
@@ -56,18 +60,53 @@ export interface LearningLoopOptions {
   reproposeAfterDays?: number;
   /** Injected clock for tests. */
   now?: Date;
+  /**
+   * A pending "new Direction" suggestion that only names a sender (the old
+   * form) does not suppress a new one for that sender, so it can be replaced by
+   * a drafted Direction. The caller then supersedes it (`persistProposals`).
+   */
+  replaceNamedSender?: boolean;
 }
 
-/** Identity of a proposal: the same change to the same Direction. */
+/** Start of the window every run looks at. */
+export function windowStart(now: Date): string {
+  return new Date(now.getTime() - WINDOW_DAYS * 86_400_000).toISOString();
+}
+
+/** The sender a "new Direction" suggestion is about, whatever form it takes. */
+function newSender(p: DirectionProposal): string | null {
+  if (p.kind !== "new" || p.charterId) return null;
+  if (typeof p.proposedValue === "string") return p.proposedValue;
+  const scope = (p.proposedValue as { scope?: { kind?: unknown; value?: unknown } } | null)?.scope;
+  return scope?.kind === "person" && typeof scope.value === "string" ? scope.value : null;
+}
+
+/**
+ * Identity of a proposal: the same change to the same Direction. A suggestion
+ * for a new Direction for a sender has one identity whether it names the sender
+ * or carries a drafted Direction, so drafting does not reopen a rejected one.
+ */
 export function proposalKey(p: DirectionProposal): string {
+  const sender = newSender(p);
+  if (sender !== null) return `new|person:${sender}`;
   return [p.kind, p.directionId ?? "", p.field, JSON.stringify(p.proposedValue)].join("|");
+}
+
+/** True for the old form of a new-Direction suggestion: it names a sender and nothing more. */
+function isNamedSender(p: DirectionProposal): boolean {
+  return p.kind === "new" && p.field === "scope.value" && typeof p.proposedValue === "string";
 }
 
 /**
  * Keys that must not be proposed again: anything still pending, plus anything
  * resolved within the cooldown.
  */
-function suppressedKeys(db: Db, now: Date, reproposeAfterDays: number): Set<string> {
+function suppressedKeys(
+  db: Db,
+  now: Date,
+  reproposeAfterDays: number,
+  replaceNamedSender: boolean,
+): Set<string> {
   const cutoff = new Date(now.getTime() - reproposeAfterDays * 86_400_000).toISOString();
   const rows = db
     .select({ id: events.id, at: events.at, kind: events.kind, payload: events.payload })
@@ -92,7 +131,9 @@ function suppressedKeys(db: Db, now: Date, reproposeAfterDays: number): Set<stri
     const resolved = resolvedAt.get(e.id);
     if (resolved !== undefined && resolved < cutoff) continue;
     try {
-      keys.add(proposalKey(JSON.parse(e.payload) as DirectionProposal));
+      const proposal = JSON.parse(e.payload) as DirectionProposal;
+      if (replaceNamedSender && resolved === undefined && isNamedSender(proposal)) continue;
+      keys.add(proposalKey(proposal));
     } catch {
       /* skip */
     }
@@ -100,9 +141,43 @@ function suppressedKeys(db: Db, now: Date, reproposeAfterDays: number): Set<stri
   return keys;
 }
 
-export function runLearningLoop(db: Db, options: LearningLoopOptions = {}): DirectionProposal[] {
+/** Pending suggestions that only name this sender (the old form), as event ids. */
+function pendingNamedSenderEvents(db: Db, sender: string): string[] {
+  const rows = db
+    .select({ id: events.id, kind: events.kind, payload: events.payload })
+    .from(events)
+    .where(inArray(events.kind, ["direction.proposal", "direction.proposal.resolved"]))
+    .all();
+  const resolved = new Set<string>();
+  for (const e of rows) {
+    if (e.kind !== "direction.proposal.resolved") continue;
+    try {
+      const id = (JSON.parse(e.payload) as { proposalEventId?: unknown }).proposalEventId;
+      if (typeof id === "string") resolved.add(id);
+    } catch {
+      /* skip */
+    }
+  }
+  const ids: string[] = [];
+  for (const e of rows) {
+    if (e.kind !== "direction.proposal" || resolved.has(e.id)) continue;
+    try {
+      const p = JSON.parse(e.payload) as DirectionProposal;
+      if (isNamedSender(p) && p.proposedValue === sender) ids.push(e.id);
+    } catch {
+      /* skip */
+    }
+  }
+  return ids;
+}
+
+/**
+ * The proposals this run would make, not yet stored: the counting rules, minus
+ * anything already pending or resolved recently, and repeats within the run.
+ */
+export function collectProposals(db: Db, options: LearningLoopOptions = {}): DirectionProposal[] {
   const now = options.now ?? new Date();
-  const since = new Date(now.getTime() - WINDOW_DAYS * 86_400_000).toISOString();
+  const since = windowStart(now);
   const proposals: DirectionProposal[] = [];
 
   // ── Narrow / widen existing directions ───────────────────────────────────
@@ -178,7 +253,12 @@ export function runLearningLoop(db: Db, options: LearningLoopOptions = {}): Dire
   proposals.push(...unmatchedProposals);
 
   // Drop what is already pending or was resolved recently, and repeats within this run.
-  const seen = suppressedKeys(db, now, options.reproposeAfterDays ?? REPROPOSE_AFTER_DAYS);
+  const seen = suppressedKeys(
+    db,
+    now,
+    options.reproposeAfterDays ?? REPROPOSE_AFTER_DAYS,
+    options.replaceNamedSender ?? false,
+  );
   const fresh: DirectionProposal[] = [];
   for (const p of proposals) {
     const key = proposalKey(p);
@@ -186,9 +266,33 @@ export function runLearningLoop(db: Db, options: LearningLoopOptions = {}): Dire
     seen.add(key);
     fresh.push(p);
   }
+  logger.info(
+    { count: fresh.length, suppressed: proposals.length - fresh.length },
+    "learning loop: proposals generated",
+  );
+  return fresh;
+}
 
-  // Persist each proposal as an event so the operator can review them.
-  for (const p of fresh) {
+/**
+ * Stores each proposal as an event so the operator can review it. A drafted
+ * Direction for a sender replaces a pending suggestion that only named that
+ * sender: the old one is marked superseded, so there is one suggestion, not two.
+ */
+export function persistProposals(db: Db, proposals: readonly DirectionProposal[]): void {
+  for (const p of proposals) {
+    const sender = newSender(p);
+    if (sender !== null && !isNamedSender(p)) {
+      for (const oldId of pendingNamedSenderEvents(db, sender)) {
+        db.insert(events)
+          .values({
+            id: newId(),
+            actor: "system",
+            kind: "direction.proposal.resolved",
+            payload: JSON.stringify({ proposalEventId: oldId, resolution: "superseded" }),
+          })
+          .run();
+      }
+    }
     db.insert(events)
       .values({
         id: newId(),
@@ -198,11 +302,12 @@ export function runLearningLoop(db: Db, options: LearningLoopOptions = {}): Dire
       })
       .run();
   }
+}
 
-  logger.info(
-    { count: fresh.length, suppressed: proposals.length - fresh.length },
-    "learning loop: proposals generated",
-  );
+/** Collects and stores this run's counted proposals. The sender-only form of "new" stays as is. */
+export function runLearningLoop(db: Db, options: LearningLoopOptions = {}): DirectionProposal[] {
+  const fresh = collectProposals(db, options);
+  persistProposals(db, fresh);
   return fresh;
 }
 

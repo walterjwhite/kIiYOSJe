@@ -11,9 +11,14 @@
  */
 
 import type { Db } from "@mind/core";
-import { directions, events, learningSettings, newId } from "@mind/core";
+import { DirectionConfigSchema, directions, events, learningSettings, newId } from "@mind/core";
 import type { DirectionProposal } from "@mind/pipeline";
-import { isLearningRunning, lastLearningRun, runLearningCycle } from "@mind/pipeline";
+import {
+  directionYaml,
+  isLearningRunning,
+  lastLearningRun,
+  runLearningCycle,
+} from "@mind/pipeline";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 
@@ -35,7 +40,11 @@ const APPLICABLE_FIELDS = new Set(["confidenceMin", "autonomy"]);
 function yamlChangeFor(p: DirectionProposal): string | null {
   // A charter draft becomes a file when the operator accepts it and picks an
   // id; there is no one-line YAML edit to hand back from here.
-  if (p.field === "direction") return null;
+  if (p.field === "direction") {
+    return p.source === "charter"
+      ? null
+      : "Save the drafted Direction as a new file under directions/ (the draft opens for you to review)";
+  }
   if (p.kind !== "new" && p.directionId && APPLICABLE_FIELDS.has(p.field)) {
     return `In directions/${p.directionId}.yaml set ${p.field}: ${JSON.stringify(p.proposedValue)}`;
   }
@@ -202,7 +211,14 @@ export function proposalsRouter(db: Db) {
       })
       .run();
 
-    return c.json({ ok: true, yamlChange });
+    // A drafted Direction comes back as file text for the operator to review and
+    // save. Nothing is written here, and a draft never enables a send.
+    const draft = p.field === "direction" ? DirectionConfigSchema.safeParse(p.proposedValue) : null;
+    return c.json({
+      ok: true,
+      yamlChange,
+      directionYaml: draft?.success ? directionYaml(draft.data) : null,
+    });
   });
 
   // POST /proposals/:id/reject

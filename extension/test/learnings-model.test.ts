@@ -13,6 +13,63 @@ const base: ProposalView = {
 };
 
 describe("describeProposal", () => {
+  const drafted: ProposalView = {
+    kind: "new",
+    directionId: null,
+    field: "direction",
+    currentValue: null,
+    proposedValue: {
+      name: "Vendor invoices",
+      scope: { kind: "person", value: "vendor@example.test" },
+      posture: "draft",
+      autonomy: "observe",
+      standard: "Confirm the payment date in one line.",
+      matchPrompt: "An invoice or payment reminder.",
+      responsePrompt: "Two friendly sentences.",
+    },
+    rationale:
+      "5 messages from vendor@example.test matched no Direction in the last 7 days. You replied to 4, left waiting 1. This Direction would have handled them that way.",
+    evidence: { total: 5, discarded: 0, sent: 0, overrideRate: 0 },
+    draftedBy: "model",
+  };
+
+  it("shows a drafted Direction as a Direction to review, not as a bare sender", () => {
+    const t = describeProposal(drafted);
+    expect(t.headline).toBe("Vendor invoices");
+    expect(t.change).toContain("vendor@example.test");
+    expect(t.change).toContain("draft");
+    expect(t.change).not.toContain("[object Object]");
+    expect(t.why).toContain("You replied to 4");
+    expect(t.why).toContain("Worded by your model");
+    expect(t.draft).toEqual([
+      ["Name", "Vendor invoices"],
+      ["Matches", "person: vendor@example.test"],
+      ["Posture", "draft"],
+      ["Autonomy", "observe (only records what it would do)"],
+      ["Standard", "Confirm the payment date in one line."],
+      ["Matches when", "An invoice or payment reminder."],
+      ["Response guidance", "Two friendly sentences."],
+    ]);
+    expect(t.effect).toContain("opens");
+  });
+
+  it("says when a draft was built from counts alone, with no model", () => {
+    expect(describeProposal({ ...drafted, draftedBy: "rules" }).why).toContain(
+      "Built from counts alone",
+    );
+  });
+
+  it("still names the sender for the older form of the suggestion", () => {
+    const t = describeProposal({
+      ...drafted,
+      field: "scope.value",
+      proposedValue: "vendor@example.test",
+      draftedBy: undefined,
+    });
+    expect(t.headline).toBe("vendor@example.test");
+    expect(t.draft).toBeUndefined();
+  });
+
   it("explains a narrow proposal with percentages and counts", () => {
     const t = describeProposal(base);
     expect(t.headline).toBe('Be pickier about "work/boss"');

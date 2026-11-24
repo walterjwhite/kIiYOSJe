@@ -13,6 +13,9 @@ export interface ProposalView {
   proposedValue: unknown;
   rationale: string;
   evidence: { total: number; discarded: number; sent: number; overrideRate: number };
+  source?: "loop" | "charter" | undefined;
+  /** For a drafted Direction: who wrote the wording. */
+  draftedBy?: "model" | "rules" | undefined;
 }
 
 export interface ProposalText {
@@ -24,6 +27,44 @@ export interface ProposalText {
   why: string;
   /** What Accept does. */
   effect: string;
+  /** For a drafted Direction: its fields, as label and value, in order. */
+  draft?: Array<[string, string]>;
+}
+
+interface DraftView {
+  name: string;
+  scope: { kind: string; value: string };
+  posture: string;
+  autonomy: string;
+  standard: string;
+  matchPrompt?: string | null;
+  responsePrompt?: string | null;
+}
+
+/** The drafted Direction in a suggestion, or null when it carries only a sender. */
+function asDraft(v: unknown): DraftView | null {
+  if (typeof v !== "object" || v === null) return null;
+  const d = v as Record<string, unknown>;
+  const scope = d["scope"] as Record<string, unknown> | undefined;
+  if (
+    typeof d["name"] !== "string" ||
+    typeof d["posture"] !== "string" ||
+    typeof d["autonomy"] !== "string" ||
+    typeof d["standard"] !== "string" ||
+    typeof scope?.["kind"] !== "string" ||
+    typeof scope["value"] !== "string"
+  ) {
+    return null;
+  }
+  return {
+    name: d["name"],
+    scope: { kind: scope["kind"], value: scope["value"] },
+    posture: d["posture"],
+    autonomy: d["autonomy"],
+    standard: d["standard"],
+    matchPrompt: typeof d["matchPrompt"] === "string" ? d["matchPrompt"] : null,
+    responsePrompt: typeof d["responsePrompt"] === "string" ? d["responsePrompt"] : null,
+  };
 }
 
 const percent = (n: number): string => `${Math.round(n * 100)}%`;
@@ -53,6 +94,35 @@ export function describeProposal(p: ProposalView): ProposalText {
   const yamlEffect = p.directionId
     ? `Accept updates the saved Direction and shows the line to change in directions/${p.directionId}.yaml. The file is not edited for you, and until you edit it a restart will undo the change. Reject hides this suggestion for 30 days.`
     : "Accept shows what to add. Nothing is created for you. Reject hides this suggestion for 30 days.";
+
+  const draft = p.kind === "new" ? asDraft(p.proposedValue) : null;
+  if (draft) {
+    const who =
+      p.draftedBy === "model"
+        ? " Worded by your model from how you handled them; you review it before it is used."
+        : p.draftedBy === "rules"
+          ? " Built from counts alone (no model was used); you review it before it is used."
+          : "";
+    const rows: Array<[string, string]> = [
+      ["Name", draft.name],
+      ["Matches", `${draft.scope.kind}: ${draft.scope.value}`],
+      ["Posture", draft.posture],
+      ["Autonomy", autonomyLabel(draft.autonomy)],
+      ["Standard", draft.standard],
+    ];
+    if (draft.matchPrompt) rows.push(["Matches when", draft.matchPrompt]);
+    if (draft.responsePrompt) rows.push(["Response guidance", draft.responsePrompt]);
+    return {
+      headline: draft.name,
+      change: `New Direction for ${draft.scope.value}: posture ${draft.posture}, autonomy ${draft.autonomy}. ${draft.standard}`,
+      why: `${p.rationale}${who}`,
+      effect:
+        p.source === "charter"
+          ? "Accept opens the draft for you to save. Nothing is created for you. Reject hides this suggestion for 30 days."
+          : "Accept opens the drafted Direction as a file for you to review and save under directions/. Nothing is created for you. Reject hides this suggestion for 30 days.",
+      draft: rows,
+    };
+  }
 
   if (p.kind === "new") {
     const sender = String(p.proposedValue);

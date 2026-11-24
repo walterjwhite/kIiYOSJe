@@ -42,6 +42,18 @@ reach the operator.
    cite signal ids rather than copying content. The cadence is nightly, inside the
    operator's window (see `learnings-files`, requirement 3).
 4. Rejected proposals SHALL not be re-proposed within a configurable period.
+5. WHEN several messages from one sender matched no Direction, the proposal SHALL be a
+   complete drafted Direction (name, scope, posture, standard, and match and response
+   guidance), built from how the operator handled those messages: replied to, draft
+   discarded, acknowledged, linked to a goal, or left waiting. It SHALL NOT be only the
+   sender's name. The scope SHALL be the sender and `autonomy` SHALL be `observe`, set by
+   code and never read from model output. The draft SHALL cite the signal ids it came
+   from, and say whether the configured model or the rule-based fallback worded it. WHEN
+   no model is configured or its reply is unusable THEN the rule-based draft SHALL be used.
+   Accepting it SHALL open the Direction as a YAML document to review and save; nothing is
+   written to `directions/`. At most three senders are drafted per run; the rest are found
+   again on the next run. A drafted Direction replaces a still-pending suggestion that only
+   named the same sender, and a rejection of either suppresses both.
 
 ## Requirement 5 — Falsifiability
 

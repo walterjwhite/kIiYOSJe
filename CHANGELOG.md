@@ -219,6 +219,17 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Learnings: a suggested new Direction for a sender with no rule is now a drafted
+  Direction to review, not only the sender's name. The nightly (or manual) run looks at
+  how you handled that sender's messages in the last 7 days (replied to, discarded the
+  draft, acknowledged, linked to a goal, left waiting) and proposes a name, posture,
+  standard, and match and response guidance. Your configured model words it; with no model
+  or an unusable reply, a rule-based draft is built from the counts. The scope is the
+  sender and `autonomy` is always `observe`, set by code. Accept opens the Direction as a
+  YAML document to review and save; nothing is written for you. A run drafts at most three
+  senders; the rest are picked up the next time. A drafted suggestion replaces a pending
+  sender-only one for the same sender. A learning run now sends short excerpts of those
+  messages and your replies to the configured model (see `privacy-data.md`).
 - Queue: the goal buttons Later, Dates and Done (and Focus, on a goal not yet in focus)
   are icons now. Each keeps its tooltip and a screen-reader name.
 - Goal details: the Description is edited inline in an embedded Monaco editor with

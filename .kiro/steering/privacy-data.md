@@ -12,7 +12,7 @@ egress needs, and let the operator delete or export everything.
 
 | Data                                 | Location                              | Retention                            | Leaves the machine?                                                                           |
 | ------------------------------------ | ------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Signals (normalized message content) | SQLite                                | `MIND_RETENTION_DAYS`                | Only the text of a signal in a classifier or drafting prompt to the configured model provider |
+| Signals (normalized message content) | SQLite                                | `MIND_RETENTION_DAYS`                | Only the text of a signal in a classifier or drafting prompt to the configured model provider. A learning run also sends short excerpts (about 300 characters each) of up to 8 recent messages from one sender, with the operator's replies to them, when it drafts a Direction |
 | Thoughts, actions, events            | SQLite                                | same as signals unless kept as audit | No                                                                                            |
 | Directions                           | `~/.config/kIiYOSJe/mind/directions/` | operator-owned                       | No                                                                                            |
 | Learnings                            | Markdown under `learnings/`           | operator-owned                       | Yes: the text of each applicable learning is added to classifier and drafting prompts         |

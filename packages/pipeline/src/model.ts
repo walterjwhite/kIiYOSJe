@@ -39,7 +39,14 @@ export interface ModelRequest {
   onTrace?: (trace: ModelTrace) => void;
 }
 
-export type ModelOperation = "classify" | "draft" | "transform" | "link" | "charter" | "digest";
+export type ModelOperation =
+  | "classify"
+  | "draft"
+  | "transform"
+  | "link"
+  | "charter"
+  | "digest"
+  | "learning";
 
 /**
  * What happened on one model call: enough to show that the call went to the

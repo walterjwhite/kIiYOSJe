@@ -16,7 +16,50 @@ import { events, isWithinLearningWindow, learningSettings, logger, newId } from 
 import { desc, eq, sql } from "drizzle-orm";
 import { generateLearningInsight } from "./learning-insight.js";
 import type { DirectionProposal } from "./learning-loop.js";
-import { runLearningLoop } from "./learning-loop.js";
+import { collectProposals, persistProposals, windowStart } from "./learning-loop.js";
+import { draftDirectionFromHandling, gatherHandling, handlingSummary } from "./learning-draft.js";
+
+/**
+ * Most senders drafted in one run. Each is one model call; the rest are not
+ * stored, so the next run finds them again.
+ */
+export const MAX_DRAFTS_PER_RUN = 3;
+
+/**
+ * Replaces each "this sender matched no Direction" suggestion with a drafted
+ * Direction built from how the operator handled that sender's messages. The
+ * counts stay as the evidence; the draft is for the operator to review and is
+ * always observe-only.
+ */
+export async function draftNewDirections(
+  db: Db,
+  proposals: readonly DirectionProposal[],
+  now: Date,
+): Promise<DirectionProposal[]> {
+  const since = windowStart(now);
+  const out: DirectionProposal[] = [];
+  let drafted = 0;
+  for (const p of proposals) {
+    if (p.kind !== "new" || p.field !== "scope.value" || typeof p.proposedValue !== "string") {
+      out.push(p);
+      continue;
+    }
+    if (drafted >= MAX_DRAFTS_PER_RUN) continue;
+    drafted += 1;
+    const sender = p.proposedValue;
+    const handled = gatherHandling(db, sender, since);
+    const { draft, by } = await draftDirectionFromHandling(sender, handled);
+    out.push({
+      ...p,
+      field: "direction",
+      proposedValue: draft,
+      rationale: `${p.evidence.total} messages from ${sender} matched no Direction in the last 7 days. ${handlingSummary(handled)}. This Direction would have handled them that way.`,
+      draftedBy: by,
+      signalIds: handled.map((h) => h.signalId),
+    });
+  }
+  return out;
+}
 
 /** The nightly window part of the settings. */
 type LearningWindow = Pick<LearningSettings, "windowStart" | "windowEnd">;
@@ -64,7 +107,9 @@ async function runCycle(
   now: Date,
   started: number,
 ): Promise<{ proposals: DirectionProposal[]; insight: string | null }> {
-  const proposals = runLearningLoop(db, { now });
+  const counted = collectProposals(db, { now, replaceNamedSender: true });
+  const proposals = await draftNewDirections(db, counted, now);
+  persistProposals(db, proposals);
   const insight = await generateLearningInsight(proposals);
   const at = now.toISOString();
 

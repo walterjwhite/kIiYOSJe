@@ -9,6 +9,15 @@ import {
 import { esc, SectionPanel } from "./webview-base.js";
 
 /**
+ * Opens a drafted Direction as an unsaved YAML document for the operator to
+ * review and save under directions/. Nothing is written for them.
+ */
+export async function openDraftedDirection(yaml: string): Promise<void> {
+  const document = await vscode.workspace.openTextDocument({ content: yaml, language: "yaml" });
+  await vscode.window.showTextDocument(document);
+}
+
+/**
  * One suggested change from the learning loop, opened by clicking it in the
  * Learnings view: what would change and why, the counts behind it, when it was
  * suggested and answered, the run that produced it with that run's AI
@@ -63,11 +72,13 @@ export class LearningDetailPanel extends SectionPanel {
 
   private async resolve(action: "accept" | "reject"): Promise<void> {
     try {
-      const result = await apiFetch<{ yamlChange?: string | null }>(
+      const result = await apiFetch<{ yamlChange?: string | null; directionYaml?: string | null }>(
         `/proposals/${encodeURIComponent(this.id)}/${action}`,
         { method: "POST" },
       );
-      if (action === "accept" && result.yamlChange) {
+      if (action === "accept" && result.directionYaml) {
+        await openDraftedDirection(result.directionYaml);
+      } else if (action === "accept" && result.yamlChange) {
         vscode.window.showInformationMessage(`mind: ${result.yamlChange}`);
       }
     } catch (err) {
@@ -113,6 +124,16 @@ export class LearningDetailPanel extends SectionPanel {
         ${actions}
       </div>
       <p>${esc(t.change)}</p>
+      ${
+        t.draft
+          ? `<h2>The drafted Direction</h2><table>${t.draft
+              .map(
+                ([label, value]) =>
+                  `<tr><th>${esc(label)}</th><td style="white-space: pre-wrap;">${esc(value)}</td></tr>`,
+              )
+              .join("")}</table>`
+          : ""
+      }
       <table>${rows}</table>
       <h2>Why</h2>
       <p>${esc(t.why)}</p>
