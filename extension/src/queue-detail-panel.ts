@@ -82,6 +82,8 @@ export class QueueDetailPanel extends SectionPanel {
 
   private constructor(private readonly itemId: string) {
     super(`mind.queue.item.${itemId}`, "Queue item — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(["signal.", "action."], () => void this.load());
     void this.load();
   }
 

@@ -24,6 +24,8 @@
  *
  * Bodies are included by default, matching `GET /signals`. `?omitBody=1` drops
  * `body`, `htmlBody`, and `transformedSummary` for a metadata-only consumer.
+ * On `/stream/events`, `?kindsOnly=1` sends each event's id, kind, and time only,
+ * without the payload; the VS Code extension uses it to refresh open panels.
  *
  * Both streams poll their indexed cursor column rather than holding a
  * transaction open: SQLite here is a single local file, and a second writer
@@ -177,6 +179,9 @@ export function streamRouter(db: Db) {
   app.get("/events", (c) => {
     const interval = pollInterval(c.req.query("interval"));
     const kind = c.req.query("kind");
+    // For a client that only needs to know something happened (the editor's live
+    // refresh): id, kind, and time, no payload.
+    const kindsOnly = c.req.query("kindsOnly") === "1";
     const initial = startCursor(c.req.header("Last-Event-ID") ?? null, c.req.query("since"));
     const heartbeatPolls = Math.max(1, Math.round(HEARTBEAT_MS / interval));
 
@@ -217,7 +222,9 @@ export function streamRouter(db: Db) {
             await stream.writeSSE({
               id: formatCursor(cursor.at, cursor.seq),
               event: "audit",
-              data: JSON.stringify(project(row, true)),
+              data: JSON.stringify(
+                kindsOnly ? { id: row.id, kind: row.kind, at: row.at } : project(row, true),
+              ),
             });
           } catch {
             return;

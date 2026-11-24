@@ -89,6 +89,8 @@ export class LearningsPanel extends SectionPanel {
 
   private constructor() {
     super("mind.learnings", "Learnings — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(["direction.", "learning.", "signal.reclassified"], () => void this.load());
     this.load();
   }
 

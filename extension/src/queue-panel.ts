@@ -551,6 +551,11 @@ export class QueuePanel extends SectionPanel {
 
   private constructor() {
     super("mind.queue", "Queue — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(
+      ["signal.", "action.", "goal.", "thought.", "sending.", "reply.", "commitment."],
+      () => void this.load(),
+    );
     this.load();
   }
 

@@ -45,6 +45,27 @@ export class SystemEventsPanel extends SectionPanel {
 
   private constructor() {
     super("mind.systemEvents", "System Events — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(
+      [
+        "signal.",
+        "signals.",
+        "action.",
+        "goal.",
+        "thought.",
+        "direction.",
+        "learning.",
+        "charter.",
+        "charters.",
+        "device.",
+        "sending.",
+        "reply.",
+        "commitment.",
+        "journal.",
+        "digest.",
+      ],
+      () => void this.load(),
+    );
     this.load();
   }
 
@@ -63,7 +84,10 @@ export class SystemEventsPanel extends SectionPanel {
 
   private async load(): Promise<void> {
     try {
-      const all = await apiFetch<JournalEvent[]>(`/events?range=${this.range}&limit=500`);
+      // Model calls are shown in Model Trace; here they would crowd out everything else.
+      const all = await apiFetch<JournalEvent[]>(
+        `/events?range=${this.range}&limit=500&exclude=ai.call.`,
+      );
       this.events = all.filter((e) => e.kind !== "journal.note");
       this.loadError = undefined;
     } catch (err) {

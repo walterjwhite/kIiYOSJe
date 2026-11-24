@@ -40,6 +40,8 @@ export function eventsRouter(db: Db) {
   // views both show their own range control rather than assume "today".
   app.get("/", (c) => {
     const kind = c.req.query("kind");
+    // A kind prefix to leave out, e.g. `ai.call.` (Model Trace's own rows).
+    const exclude = c.req.query("exclude");
     const actor = c.req.query("actor");
     const range = c.req.query("range");
     const sinceParam = c.req.query("since");
@@ -67,6 +69,7 @@ export function eventsRouter(db: Db) {
 
     const conditions: ReturnType<typeof sql>[] = [];
     if (kind) conditions.push(sql`${events.kind} = ${kind}`);
+    if (exclude) conditions.push(sql`substr(${events.kind}, 1, ${exclude.length}) != ${exclude}`);
     if (actor) conditions.push(sql`${events.actor} = ${actor}`);
     if (since) conditions.push(sql`${events.at} >= ${since}`);
     if (untilParam) conditions.push(sql`${events.at} <= ${untilParam}`);

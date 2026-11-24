@@ -92,6 +92,8 @@ export class GoalDetailPanel extends SectionPanel {
 
   private constructor(private readonly goalId: string) {
     super(`mind.goal.${goalId}`, "Goal — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(["signal.", "thought.", "goal.", "charter."], () => void this.load());
     void this.load();
   }
 

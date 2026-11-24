@@ -59,6 +59,8 @@ export class SignalsPanel extends SectionPanel {
 
   private constructor() {
     super("mind.signals", "Signals — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(["signal.", "signals."], () => void this.load());
     this.load();
   }
 

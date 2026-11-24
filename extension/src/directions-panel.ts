@@ -90,6 +90,8 @@ export class DirectionsPanel extends SectionPanel {
 
   private constructor() {
     super("mind.directions", "Directions — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(["direction."], () => void this.load());
     this.load();
   }
 

@@ -260,4 +260,32 @@ describe("/stream/events", () => {
       await reader.cancel();
     }
   });
+
+  it("sends only the kind, id, and time with kindsOnly=1, never the payload", async () => {
+    const { db, app } = newApp();
+    const res = await app.request("/stream/events?interval=250&kindsOnly=1", {
+      headers: headers(),
+    });
+    const reader = res.body!.getReader();
+    try {
+      await readUntil(reader, (buf) => buf.includes("event: ready"));
+      db.insert(schema.events)
+        .values({
+          id: "ev-kind",
+          actor: "system",
+          kind: "signal.processed",
+          payload: JSON.stringify({ signalId: "sig-1", intent: "secret plan" }),
+        })
+        .run();
+      const text = await readUntil(reader, (buf) => buf.includes("ev-kind"), 5_000);
+      const frame =
+        text.split("\n").find((l) => l.startsWith("data:") && l.includes("ev-kind")) ?? "";
+      const data = JSON.parse(frame.slice(5)) as Record<string, unknown>;
+      expect(Object.keys(data).sort()).toEqual(["at", "id", "kind"]);
+      expect(data["kind"]).toBe("signal.processed");
+      expect(text).not.toContain("secret plan");
+    } finally {
+      await reader.cancel();
+    }
+  });
 });

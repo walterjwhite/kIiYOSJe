@@ -10,7 +10,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { actions, directions, openDb, writeAiConfig, type NewSignal } from "@mind/core";
-import { AdapterRegistry, ensureFallbackDirection, ingest } from "@mind/pipeline";
+import {
+  AdapterRegistry,
+  ensureFallbackDirection,
+  ingest,
+  type ModelCallEvent,
+  onModelCall,
+} from "@mind/pipeline";
 
 process.env["HOME"] = mkdtempSync(join(tmpdir(), "mind-model-call-"));
 delete process.env["OPENAI_API_KEY"];
@@ -172,5 +178,26 @@ describe("model call path", () => {
     expect(latest.length).toBeGreaterThan(0);
     expect(latest.every((call) => call.temperature === 0.2)).toBe(true);
     expect(latest.every((call) => call.reasoningEffort === "low")).toBe(true);
+  });
+});
+
+describe("model call events", () => {
+  it("announce each call when it is asked for and when it ends, with no message content", async () => {
+    const seen: ModelCallEvent[] = [];
+    const stop = onModelCall((e) => seen.push(e));
+    try {
+      const db = openDb(":memory:");
+      ensureFallbackDirection(db);
+      await ingest(db, signal("events"), new AdapterRegistry());
+    } finally {
+      stop();
+    }
+    const started = seen.filter((e) => e.phase === "started");
+    const finished = seen.filter((e) => e.phase === "finished");
+    expect(started.length).toBeGreaterThan(0);
+    expect(finished.map((e) => e.callId).sort()).toEqual(started.map((e) => e.callId).sort());
+    expect(started[0]).toMatchObject({ operation: "classify", transport: "http" });
+    expect(finished.every((e) => e.ok === true && typeof e.durationMs === "number")).toBe(true);
+    expect(JSON.stringify(seen)).not.toContain("rollout");
   });
 });

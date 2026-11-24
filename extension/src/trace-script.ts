@@ -497,6 +497,23 @@ export const TRACE_SCRIPT = `
     calls.forEach(function (c, i) { pulse(c, i * 350); });
   }
 
+  // Calls asked for and not finished yet: one line each, built with textContent.
+  function drawRunning(list) {
+    var box = document.getElementById('running');
+    if (!box) return;
+    box.textContent = '';
+    if (!list.length) return;
+    var h = document.createElement('h3');
+    h.textContent = 'Running now';
+    box.appendChild(h);
+    list.forEach(function (r) {
+      var d = document.createElement('div');
+      d.className = 'meta';
+      d.textContent = r.operation + ' · ' + r.model + ' · ' + Math.round(r.runningMs / 1000) + ' s' + (r.priority === 'interactive' ? ' · for you' : '');
+      box.appendChild(d);
+    });
+  }
+
   function draw() {
     if (!data) return;
     drawStats();
@@ -507,6 +524,7 @@ export const TRACE_SCRIPT = `
   window.addEventListener('message', function (ev) {
     var m = ev.data;
     if (m.type === 'data') {
+      drawRunning(m.running || []);
       data = { summary: m.summary, ops: m.summary.ops, signals: m.signals || {} };
       var fresh = m.summary.calls.filter(function (c) { return !seen[callKey(c)]; });
       m.summary.calls.forEach(function (c) { seen[callKey(c)] = true; });

@@ -51,6 +51,8 @@ export class DigestPanel extends SectionPanel {
 
   private constructor() {
     super("mind.digest", "Digest — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(["signal.processed", "signal.unfiled", "digest."], () => void this.load());
     this.load();
   }
 

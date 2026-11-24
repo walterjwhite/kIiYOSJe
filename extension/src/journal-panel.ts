@@ -32,6 +32,8 @@ export class JournalPanel extends SectionPanel {
 
   private constructor() {
     super("mind.journal", "Journal — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(["journal.note"], () => void this.load());
     this.load();
   }
 

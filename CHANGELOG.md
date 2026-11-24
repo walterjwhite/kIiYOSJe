@@ -9,6 +9,20 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Live refresh in the editor. One connection to `GET /stream/events?kindsOnly=1` (new: event
+  kind, id, and time only, no payload) tells each open panel when something it shows has
+  changed: Queue, Signals, Digest, Learnings, Model Trace, System Events, Journal,
+  Directions, and the goal, Queue item, and signal details. A burst of events is one reload;
+  a hidden panel reloads once when you open it. A page never redraws while you are typing,
+  have something selected, or have a card open; it shows "Updated · Refresh" instead. The
+  connection resumes after a drop without missing or repeating events. It replaces Model
+  Trace's 3-second poll.
+- Model Trace shows "Running now": each model call from when it is asked for until it ends,
+  not only when the whole signal is done. The server records `ai.call.started` and
+  `ai.call.finished` events (operation, provider, model, priority, duration, and an error's
+  type and status; never prompt, response, or error text). System Events leaves them out
+  (`GET /events?exclude=ai.call.`).
+
 - A Direction can resolve its signals when the GitHub pull request or issue they belong
   to closes: `resolve: [{ when: pr_closed | pr_merged | issue_closed, do: acknowledge |
   trash }]`. Signals link by the GitHub adapter's thread id or a notification email's

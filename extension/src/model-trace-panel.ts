@@ -4,7 +4,8 @@ import {
   type GoalLinks,
   localOllamaRoot,
   type RawEvent,
-  shouldReload,
+  type RunningCall,
+  runningCalls,
   summarize,
   type TraceSummary,
 } from "./trace-model.js";
@@ -22,11 +23,6 @@ const RANGE_LABEL: Record<TraceRange, string> = {
   "30d": "30 days",
 };
 
-/** How often the panel asks whether a new signal was processed. One row per probe. */
-const LIVE_INTERVAL_MS = 3000;
-/** Full reload at least this often, so a sliding range ("Last hour") drops old calls. */
-const MAX_AGE_MS = 60_000;
-
 interface SignalInfo {
   sender: string;
   subject: string | null;
@@ -43,9 +39,6 @@ export class ModelTracePanel extends SectionPanel {
   private static current: ModelTracePanel | undefined;
   private range: TraceRange = "today";
   private live = true;
-  private loadedId: string | undefined;
-  private loadedAt = 0;
-  private timer: ReturnType<typeof setInterval> | undefined;
   private summary: TraceSummary | undefined;
   private loadError: string | undefined;
 
@@ -60,14 +53,14 @@ export class ModelTracePanel extends SectionPanel {
   private constructor() {
     super("mind.modelTrace", "Model Trace — mind");
     this.renderShell();
-    this.panel.onDidChangeViewState(() => {
-      if (this.panel.visible) void this.tick();
+    // Live: reload when a signal is processed or a model call starts or ends
+    // (live-events.ts), instead of asking the server every few seconds.
+    this.followEvents(["signal.processed", "ai.call."], () => {
+      if (this.live) void this.load();
     });
-    this.startTimer();
   }
 
   protected onDispose(): void {
-    if (this.timer) clearInterval(this.timer);
     ModelTracePanel.current = undefined;
   }
 
@@ -84,27 +77,19 @@ export class ModelTracePanel extends SectionPanel {
 
   private setLive(on: boolean): void {
     this.live = on;
-    this.startTimer();
     this.renderShell();
   }
 
-  private startTimer(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = this.live ? setInterval(() => void this.tick(), LIVE_INTERVAL_MS) : undefined;
-  }
-
-  /** Cheap check: fetch the newest event only, and reload fully when it changed. Idle while hidden. */
-  private async tick(): Promise<void> {
-    if (!this.panel.visible) return;
+  /** Model calls asked for in the last hour that have not finished yet. Never blocks the graph. */
+  private async running(): Promise<RunningCall[]> {
     try {
-      const [newest] = await apiFetch<RawEvent[]>("/events?kind=signal.processed&limit=1");
-      if (shouldReload(newest?.id, this.loadedId, this.loadedAt, Date.now(), MAX_AGE_MS)) {
-        await this.load();
-        // The newest event can be older than the range, so remember what the probe saw.
-        this.loadedId = newest?.id;
-      }
+      const [started, finished] = await Promise.all([
+        apiFetch<RawEvent[]>("/events?kind=ai.call.started&range=1h&limit=200"),
+        apiFetch<RawEvent[]>("/events?kind=ai.call.finished&range=1h&limit=200"),
+      ]);
+      return runningCalls(started, finished, Date.now());
     } catch {
-      /* server unreachable: keep what is shown and try again next tick */
+      return [];
     }
   }
 
@@ -115,14 +100,13 @@ export class ModelTracePanel extends SectionPanel {
       );
       const signals = await this.signalLookup();
       this.summary = summarize(events, await this.goalLinks(signals));
-      this.loadedId = events[0]?.id;
-      this.loadedAt = Date.now();
       this.loadError = undefined;
       void this.panel.webview.postMessage({
         type: "data",
         summary: this.summary,
         signals,
         live: this.live,
+        running: await this.running(),
       });
     } catch (err) {
       this.loadError = String(err);
@@ -233,6 +217,7 @@ export class ModelTracePanel extends SectionPanel {
         <div id="tip"></div>
       </div>
       <div id="ping" class="meta"></div>
+      <div id="running"></div>
       <div id="calls"></div>
       <noscript>${esc("Scripts are disabled.")}</noscript>
     `;

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { localOllamaRoot, type RawEvent, shouldReload, summarize } from "../src/trace-model.js";
+import {
+  localOllamaRoot,
+  type RawEvent,
+  shouldReload,
+  summarize,
+  runningCalls,
+} from "../src/trace-model.js";
 
 const call = (operation: string, durationMs: number, extra: Record<string, unknown> = {}) => ({
   operation,
@@ -158,5 +164,54 @@ describe("shouldReload", () => {
   });
   it("reloads stale data even when nothing changed", () => {
     expect(shouldReload("a", "a", 1000, 61_000, 60_000)).toBe(true);
+  });
+});
+
+describe("runningCalls", () => {
+  const now = Date.parse("2026-11-23T12:00:00.000Z");
+  const ev = (id: string, at: string, callId: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    at,
+    payload: JSON.stringify({
+      callId,
+      operation: "classify",
+      model: "qwen3:4b-instruct",
+      priority: "background",
+      ...extra,
+    }),
+  });
+
+  it("is the calls asked for that have not finished, newest first, with how long they have run", () => {
+    const started = [
+      ev("e1", "2026-11-23T11:59:50.000Z", "a"),
+      ev("e2", "2026-11-23T11:59:30.000Z", "b", { operation: "draft", priority: "interactive" }),
+      ev("e3", "2026-11-23T11:59:00.000Z", "c"),
+    ];
+    const finished = [ev("e4", "2026-11-23T11:59:40.000Z", "c")];
+    expect(runningCalls(started, finished, now)).toEqual([
+      {
+        callId: "a",
+        operation: "classify",
+        model: "qwen3:4b-instruct",
+        priority: "background",
+        runningMs: 10_000,
+      },
+      {
+        callId: "b",
+        operation: "draft",
+        model: "qwen3:4b-instruct",
+        priority: "interactive",
+        runningMs: 30_000,
+      },
+    ]);
+  });
+
+  it("drops a call older than the time limit, which can only have been lost in a restart", () => {
+    const started = [ev("e1", "2026-11-23T11:30:00.000Z", "old")];
+    expect(runningCalls(started, [], now, 15 * 60_000)).toEqual([]);
+  });
+
+  it("skips rows it cannot read", () => {
+    expect(runningCalls([{ id: "x", at: "bad", payload: "{nope" }], [], now)).toEqual([]);
   });
 });

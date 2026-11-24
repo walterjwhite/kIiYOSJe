@@ -25,6 +25,7 @@ export * from "./link-quality.js";
 export * from "./match.js";
 export * from "./normalize.js";
 export * from "./acknowledge.js";
+export { type ModelCallEvent, onModelCall } from "./model.js";
 export * from "./call-queue.js";
 export * from "./github-key.js";
 export * from "./pr-resolution.js";

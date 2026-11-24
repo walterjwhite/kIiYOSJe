@@ -1,4 +1,6 @@
 import * as vscode from "vscode";
+import { liveEvents } from "./live-events.js";
+import { matchesKind, RefreshGate } from "./live-events-core.js";
 import * as crypto from "node:crypto";
 
 /**
@@ -11,13 +13,53 @@ import * as crypto from "node:crypto";
 export abstract class SectionPanel {
   protected readonly panel: vscode.WebviewPanel;
 
+  private readonly followers: Array<() => void> = [];
+  private readonly liveReloads: Array<() => void> = [];
+
   protected constructor(viewType: string, title: string) {
     this.panel = vscode.window.createWebviewPanel(viewType, title, vscode.ViewColumn.One, {
       enableScripts: true,
       retainContextWhenHidden: true,
     });
-    this.panel.onDidDispose(() => this.onDispose());
-    this.panel.webview.onDidReceiveMessage((msg: unknown) => this.onMessage(msg));
+    this.panel.onDidDispose(() => {
+      for (const stop of this.followers.splice(0)) stop();
+      this.onDispose();
+    });
+    this.panel.webview.onDidReceiveMessage((msg: unknown) => {
+      if ((msg as { command?: unknown } | null)?.command === "mind.liveRefresh") {
+        for (const reload of this.liveReloads) reload();
+        return;
+      }
+      this.onMessage(msg);
+    });
+  }
+
+  /**
+   * Reload when the server records an event this panel shows. `kinds` are exact
+   * kinds, prefixes ending in a dot (`signal.`), or `*`. A burst becomes one
+   * reload; a hidden panel reloads once when it is shown (live-events.ts). The
+   * page holds the reload while you are typing, selecting, or have a card open,
+   * and offers "Updated · Refresh" instead.
+   */
+  protected followEvents(kinds: readonly string[], reload: () => void): void {
+    // The page decides when to reload (see the shell script), so nothing you are
+    // doing on it is redrawn away; it answers with `mind.liveRefresh`.
+    this.liveReloads.push(reload);
+    const gate = new RefreshGate(
+      () => void this.panel.webview.postMessage({ type: "mind.changed" }),
+      () => this.panel.visible,
+    );
+    const unsubscribe = liveEvents.subscribe((kind) => {
+      if (matchesKind(kinds, kind)) gate.notify();
+    });
+    const view = this.panel.onDidChangeViewState?.(() => {
+      if (this.panel.visible) gate.shown();
+    });
+    this.followers.push(() => {
+      unsubscribe();
+      gate.dispose();
+      view?.dispose();
+    });
   }
 
   reveal(): void {
@@ -459,6 +501,45 @@ export abstract class SectionPanel {
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   function post(msg) { vscode.postMessage(msg); }
+
+  // Live refresh (live-events.ts): the extension says something changed; the page
+  // refreshes only when you are not in the middle of something here, so typing,
+  // a selection, or an open card is never wiped. Otherwise it offers a link.
+  (function () {
+    var pending = false;
+    function busy() {
+      var a = document.activeElement;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) return true;
+      var sel = window.getSelection && window.getSelection();
+      if (sel && String(sel).length > 0) return true;
+      return !!document.querySelector('.queue-item.selected, .queue-item.open, .editing');
+    }
+    function offer() {
+      if (document.getElementById('mind-live-bar')) return;
+      var bar = document.createElement('div');
+      bar.id = 'mind-live-bar';
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9;padding:4px 10px;border-radius:6px;border:1px solid var(--mind-accent);background:var(--vscode-editor-background);';
+      var b = document.createElement('button');
+      b.textContent = 'Updated · Refresh';
+      b.addEventListener('click', function () { refresh(); });
+      bar.appendChild(b);
+      document.body.appendChild(bar);
+    }
+    function refresh() {
+      pending = false;
+      var bar = document.getElementById('mind-live-bar');
+      if (bar) bar.remove();
+      vscode.postMessage({ command: 'mind.liveRefresh' });
+    }
+    function tryRefresh() { if (!pending) return; if (busy()) offer(); else refresh(); }
+    window.addEventListener('message', function (ev) {
+      if (ev.data && ev.data.type === 'mind.changed') { pending = true; tryRefresh(); }
+    });
+    // When you finish (leave a field, clear a selection), catch up.
+    document.addEventListener('focusout', function () { setTimeout(tryRefresh, 300); }, true);
+    document.addEventListener('selectionchange', function () { if (pending) setTimeout(tryRefresh, 300); });
+  })();
 
   // Keyboard accessibility: every clickable row/link gets a tab stop and
   // responds to Enter, without every panel template having to add

@@ -6,6 +6,7 @@
  * `copilot-cli` have no HTTP model API and are driven over ACP.
  */
 
+import { randomUUID } from "node:crypto";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
@@ -24,7 +25,7 @@ import { generateObject, generateText, type LanguageModel } from "ai";
 import { z } from "zod";
 import { acpAgent, acpPrompt } from "./acp.js";
 import { type CallPriority, currentPriority } from "./call-queue.js";
-import { withResilience } from "./resilience.js";
+import { describeModelError, withResilience } from "./resilience.js";
 
 export interface ModelRequest {
   system: string;
@@ -75,6 +76,43 @@ interface TracedResult<T> {
   outputTokens?: number | undefined;
 }
 
+/**
+ * One model call, announced when it is asked for (it may then wait in the call
+ * queue) and when it ends. For live views; never carries prompt, response, or
+ * error text: an error is its type and status only.
+ */
+export interface ModelCallEvent {
+  phase: "started" | "finished";
+  callId: string;
+  operation: ModelOperation | "other";
+  provider: string;
+  model: string;
+  transport: "http" | "acp";
+  priority: CallPriority;
+  durationMs?: number;
+  ok?: boolean;
+  errorType?: string;
+  statusCode?: number;
+}
+
+const callListeners = new Set<(event: ModelCallEvent) => void>();
+
+/** Hear about every model call. Returns a function that stops listening. */
+export function onModelCall(listener: (event: ModelCallEvent) => void): () => void {
+  callListeners.add(listener);
+  return () => callListeners.delete(listener);
+}
+
+function announce(event: ModelCallEvent): void {
+  for (const listener of callListeners) {
+    try {
+      listener(event);
+    } catch {
+      /* a listener must not break a model call */
+    }
+  }
+}
+
 /** Runs one model call and reports a ModelTrace, then returns or rethrows unchanged. */
 async function traced<T>(
   request: ModelRequest,
@@ -94,8 +132,24 @@ async function traced<T>(
     ...(cli ? {} : sampling(model)),
     ...(request.omittedChars ? { omittedChars: request.omittedChars } : {}),
   };
+  const callId = randomUUID();
+  const announced = {
+    callId,
+    operation: base.operation,
+    provider: base.provider,
+    model,
+    transport: base.transport,
+    priority: base.priority,
+  };
+  announce({ phase: "started", ...announced });
   try {
     const r = await call();
+    announce({
+      phase: "finished",
+      ...announced,
+      durationMs: Math.round(performance.now() - started),
+      ok: true,
+    });
     request.onTrace?.({
       ...base,
       durationMs: Math.round(performance.now() - started),
@@ -106,6 +160,15 @@ async function traced<T>(
     });
     return r.value;
   } catch (err) {
+    const why = describeModelError(err);
+    announce({
+      phase: "finished",
+      ...announced,
+      durationMs: Math.round(performance.now() - started),
+      ok: false,
+      errorType: why.type,
+      ...(why.statusCode !== undefined ? { statusCode: why.statusCode } : {}),
+    });
     request.onTrace?.({
       ...base,
       durationMs: Math.round(performance.now() - started),

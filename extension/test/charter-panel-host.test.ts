@@ -82,10 +82,17 @@ const host = vi.hoisted(() => {
               if (own) state.onMessage = own;
             },
           });
+          // The page's live-refresh answer: an idle page asks for the reload at once.
+          webview["postMessage"] = async (msg: { type?: string }) => {
+            if (msg?.type === "mind.changed" && own) own({ command: "mind.liveRefresh" });
+            return true;
+          };
           return {
             title,
             webview,
+            visible: true,
             onDidDispose: () => {},
+            onDidChangeViewState: () => ({ dispose() {} }),
             reveal() {},
             dispose() {},
           };
@@ -184,8 +191,8 @@ const DRAFT = {
   standard: "Be brief and confirm the renewal date.",
 };
 
-async function waitFor(check: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + 3000;
+async function waitFor(check: () => boolean, what: string, timeoutMs = 3000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (check()) return;
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -787,5 +794,42 @@ describe("Sending switches and the Trash box", () => {
       "kept",
     );
     await waitFor(() => !host.state.html.includes("Ready to move to Trash"), "the box gone");
+  });
+});
+
+describe("live refresh", () => {
+  it("shows a new signal in the open Queue without a refresh click", async () => {
+    QueuePanel.show();
+    send({ command: "view", view: "all" });
+    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    // Give the stream time to connect before the signal is written.
+    await new Promise((r) => setTimeout(r, 300));
+    db.insert(signals)
+      .values({
+        id: "live-sig",
+        adapter: "gmail",
+        externalId: "live-1",
+        sender: "arrives-live@example.test",
+        recipients: "[]",
+        kind: "email",
+        body: "Body",
+        receivedAt: new Date().toISOString(),
+        disposition: "escalated",
+        dedupeKey: "live-1",
+      })
+      .run();
+    db.insert(events)
+      .values({
+        id: "live-ev",
+        actor: "system",
+        kind: "signal.processed",
+        payload: JSON.stringify({ signalId: "live-sig" }),
+      })
+      .run();
+    await waitFor(
+      () => host.state.html.includes("arrives-live@example.test"),
+      "the live signal",
+      6000,
+    );
   });
 });

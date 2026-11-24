@@ -315,7 +315,8 @@ If outbound traffic goes through an HTTP/HTTPS proxy (`http_proxy`/
 `GET /signals`, `PATCH /signals/:id`, `GET /signals/:id/explain`,
 `POST /signals/:id/undo`, `POST /directions/preview`, `GET /metrics`,
 `GET /metrics/signals`, `GET /metrics/coverage`,
-`GET /proposals`, `GET /proposals/:id`, `POST /proposals/run`, `POST /admin/pause`,
+`GET /proposals`, `GET /proposals/:id`, `POST /proposals/run`, `GET /stream/events`
+(`?kindsOnly=1` for kinds only), `GET /events?exclude=<prefix>`, `POST /admin/pause`,
 `POST /admin/resume`, `GET /admin/status`, `GET /admin/ai-config`,
 `PUT /admin/ai-config`, `GET /admin/notifications`,
 `PUT /admin/notifications`, `GET /events`, `GET /queue`, `PUT /queue/order`,

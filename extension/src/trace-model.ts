@@ -344,3 +344,52 @@ export function shouldReload(
 ): boolean {
   return newestId !== loadedId || now - loadedAt >= maxAgeMs;
 }
+
+/** A model call that has been asked for and has not finished yet. */
+export interface RunningCall {
+  callId: string;
+  operation: string;
+  model: string;
+  priority: string;
+  runningMs: number;
+}
+
+/**
+ * Calls with an `ai.call.started` event and no `ai.call.finished` one, newest
+ * first. One older than `maxAgeMs` can only have been lost in a restart, so it is
+ * left out. Rows that do not parse are skipped.
+ */
+export function runningCalls(
+  started: readonly { at: string; payload: string }[],
+  finished: readonly { payload: string }[],
+  now: number,
+  maxAgeMs = 15 * 60_000,
+): RunningCall[] {
+  const read = (payload: string): Record<string, unknown> | null => {
+    try {
+      return JSON.parse(payload) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  };
+  const done = new Set(
+    finished.map((f) => read(f.payload)?.["callId"]).filter((v) => typeof v === "string"),
+  );
+  const out: RunningCall[] = [];
+  for (const s of started) {
+    const p = read(s.payload);
+    const at = Date.parse(s.at);
+    if (!p || Number.isNaN(at) || typeof p["callId"] !== "string" || done.has(p["callId"]))
+      continue;
+    const runningMs = Math.max(0, now - at);
+    if (runningMs > maxAgeMs) continue;
+    out.push({
+      callId: p["callId"],
+      operation: String(p["operation"] ?? "other"),
+      model: String(p["model"] ?? ""),
+      priority: String(p["priority"] ?? "background"),
+      runningMs,
+    });
+  }
+  return out.sort((a, b) => a.runningMs - b.runningMs);
+}

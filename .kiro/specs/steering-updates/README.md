@@ -40,6 +40,14 @@ The patch does not yet cover the focus set and the digest. When you apply it, al
   change needs the `--live` evaluation, and a rise in `signal.unfiled` events means wrong filings.
 - `structure.md`: `GET /goals`, `/digest`, and the settings routes `/admin/focus`, `/admin/triage`, `/admin/digest`.
 
+From live refresh:
+
+- `performance.md`, Process: "Refresh is on review cadence, not a tight poll" becomes: the extension holds one
+  `kindsOnly` event stream and reloads a panel only when an event it shows arrives, debounced, and only while it is
+  visible; a page never redraws under the operator's input.
+- `observability.md`: `ai.call.started` and `ai.call.finished` events, their allowlisted fields, and that they are
+  written per model call (about two rows per call).
+
 From `.kiro/specs/pr-resolution` (moving mail to Trash, and the Sending switches):
 
 - `security.md`, assets table: a row "Mailbox write (Trash) | pipeline gates | adapter `canTrash`, the Direction's

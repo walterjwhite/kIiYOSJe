@@ -21,6 +21,7 @@ import {
 import { buildApp } from "./app.js";
 import { ensureDirectionsRoot } from "./directions-dir.js";
 import { startPrResolution } from "./pr-resolution-job.js";
+import { recordModelCalls } from "./model-call-events.js";
 
 /**
  * Live sources must never poll real accounts into the demo database. The demo
@@ -68,6 +69,7 @@ export async function startServer(): Promise<void> {
   startLearningLoop(db);
   startDeferredRetry(db, adapters);
   startPrResolution(db, adapters);
+  recordModelCalls(db);
 
   const app = buildApp(db, adapters);
   const host = serverBindHost();

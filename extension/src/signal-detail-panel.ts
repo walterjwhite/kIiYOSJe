@@ -125,6 +125,8 @@ export class SignalDetailPanel extends SectionPanel {
 
   private constructor(private readonly signalId: string) {
     super(`mind.signal.${signalId}`, "Signal — mind");
+    // Reload when the server records something shown here (live-events.ts).
+    this.followEvents(["signal.", "action."], () => void this.load());
     // Flipping mind.debug re-renders open panels from the data already loaded.
     this.configListener = vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("mind.debug")) this.render();

@@ -3,7 +3,7 @@
  * Uses an in-memory database — no file I/O, no migration folder dependency.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
@@ -761,6 +761,23 @@ describe("/events (Journal)", () => {
     expect(res.status).toBe(200);
     const rows = (await res.json()) as { id: string }[];
     expect(rows.length).toBe(2);
+  });
+
+  it("leaves out kinds under an excluded prefix before the limit applies", async () => {
+    const db = openTestDb();
+    const app = buildApp(db, new AdapterRegistry());
+    const token = auth.getToken();
+    db.insert(schema.events)
+      .values([
+        { id: "ev-a", actor: "system", kind: "signal.processed", payload: "{}" },
+        { id: "ev-b", actor: "system", kind: "ai.call.started", payload: "{}" },
+        { id: "ev-c", actor: "system", kind: "ai.call.finished", payload: "{}" },
+      ])
+      .run();
+    const res = await app.request("/events?exclude=ai.call.&limit=1", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(((await res.json()) as { id: string }[]).map((r) => r.id)).toEqual(["ev-a"]);
   });
 
   it("appends an operator note and makes it retrievable by kind", async () => {
