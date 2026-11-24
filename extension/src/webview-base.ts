@@ -13,6 +13,20 @@ import * as crypto from "node:crypto";
 export abstract class SectionPanel {
   protected readonly panel: vscode.WebviewPanel;
 
+  private static readonly openPanels = new Set<SectionPanel>();
+  private static lastShown: SectionPanel | undefined;
+
+  /** The panel in front: the active one, else the one shown last. */
+  static front(): SectionPanel | undefined {
+    for (const p of SectionPanel.openPanels) if (p.panel.active) return p;
+    return SectionPanel.lastShown;
+  }
+
+  /** Plays one demo director step on this panel's page (demo-director.ts). */
+  demo(step: unknown): void {
+    void this.panel.webview.postMessage({ type: "mind.demo", step });
+  }
+
   private readonly followers: Array<() => void> = [];
   private readonly liveReloads: Array<() => void> = [];
 
@@ -21,7 +35,14 @@ export abstract class SectionPanel {
       enableScripts: true,
       retainContextWhenHidden: true,
     });
+    SectionPanel.openPanels.add(this);
+    SectionPanel.lastShown = this;
+    this.panel.onDidChangeViewState?.(() => {
+      if (this.panel.active) SectionPanel.lastShown = this;
+    });
     this.panel.onDidDispose(() => {
+      SectionPanel.openPanels.delete(this);
+      if (SectionPanel.lastShown === this) SectionPanel.lastShown = undefined;
       for (const stop of this.followers.splice(0)) stop();
       this.onDispose();
     });
@@ -539,6 +560,149 @@ export abstract class SectionPanel {
     // When you finish (leave a field, clear a selection), catch up.
     document.addEventListener('focusout', function () { setTimeout(tryRefresh, 300); }, true);
     document.addEventListener('selectionchange', function () { if (pending) setTimeout(tryRefresh, 300); });
+  })();
+
+  // Demo director (demo-director.ts): a drawn cursor glides to an element,
+  // highlights it, and performs the real click or drag through the page's own
+  // handlers, so the recording shows how each control works. Never clicks
+  // anything that approves or sends.
+  (function () {
+    var cursor = null, pos = { x: window.innerWidth - 60, y: window.innerHeight - 60 };
+    var GLIDE_MS = 650;
+    function ensureCursor() {
+      if (cursor) return;
+      var style = document.createElement('style');
+      style.textContent =
+        '#mind-demo-cursor{position:fixed;left:0;top:0;width:28px;height:28px;z-index:2147483646;pointer-events:none;transform:translate(-4px,-2px);}' +
+        '#mind-demo-cursor .halo{position:absolute;left:-14px;top:-14px;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--mind-accent) 28%,transparent);transition:transform .15s;}' +
+        '#mind-demo-cursor.down .halo{transform:scale(.7);background:color-mix(in srgb,var(--mind-accent) 45%,transparent);}' +
+        '.mind-demo-ring{position:fixed;z-index:2147483645;pointer-events:none;border:3px solid var(--mind-accent);border-radius:8px;animation:mind-demo-pulse 1s ease-in-out infinite;}' +
+        '@keyframes mind-demo-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--mind-accent) 55%,transparent);}50%{box-shadow:0 0 0 8px transparent;}}' +
+        '.mind-demo-ghost{position:fixed;z-index:2147483644;pointer-events:none;opacity:.85;box-shadow:0 6px 18px rgba(0,0,0,.35);}' +
+        '.mind-demo-hover{filter:brightness(1.18);outline:2px solid var(--mind-accent);outline-offset:2px;}';
+      document.head.appendChild(style);
+      cursor = document.createElement('div');
+      cursor.id = 'mind-demo-cursor';
+      var halo = document.createElement('div');
+      halo.className = 'halo';
+      cursor.appendChild(halo);
+      var svgNs = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(svgNs, 'svg');
+      svg.setAttribute('width', '22'); svg.setAttribute('height', '28'); svg.setAttribute('viewBox', '0 0 22 28');
+      var arrow = document.createElementNS(svgNs, 'path');
+      arrow.setAttribute('d', 'M1 1 L1 22 L7 16 L11 26 L15 24 L11 15 L19 15 Z');
+      arrow.setAttribute('fill', '#ffffff'); arrow.setAttribute('stroke', '#111111'); arrow.setAttribute('stroke-width', '1.5');
+      svg.appendChild(arrow);
+      svg.style.position = 'absolute';
+      cursor.appendChild(svg);
+      document.body.appendChild(cursor);
+      place(pos, 0);
+    }
+    function place(p, ms) {
+      cursor.style.transition = ms ? ('left ' + ms + 'ms cubic-bezier(.3,.7,.2,1), top ' + ms + 'ms cubic-bezier(.3,.7,.2,1)') : 'none';
+      cursor.style.left = p.x + 'px';
+      cursor.style.top = p.y + 'px';
+      pos = p;
+    }
+    function visible(el) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+    function find(t) {
+      if (!t || !t.selector) return null;
+      var els;
+      try { els = Array.prototype.slice.call(document.querySelectorAll(t.selector)); } catch (e) { return null; }
+      els = els.filter(visible);
+      if (t.text) els = els.filter(function (e) { return (e.textContent || '').indexOf(t.text) >= 0; });
+      return els[t.nth || 0] || null;
+    }
+    function spot(el) {
+      var r = el.getBoundingClientRect();
+      return { x: Math.round(r.left + Math.min(r.width / 2, 60)), y: Math.round(r.top + r.height / 2) };
+    }
+    function bring(el, then) {
+      var r = el.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        setTimeout(then, 450);
+      } else then();
+    }
+    function ring(el, ms) {
+      var r = el.getBoundingClientRect();
+      var d = document.createElement('div');
+      d.className = 'mind-demo-ring';
+      d.style.left = (r.left - 4) + 'px'; d.style.top = (r.top - 4) + 'px';
+      d.style.width = (r.width + 8) + 'px'; d.style.height = (r.height + 8) + 'px';
+      document.body.appendChild(d);
+      setTimeout(function () { d.remove(); }, ms);
+    }
+    function forbidden(el) {
+      var a = (el.getAttribute('data-action') || '') + ' ' + (el.getAttribute('data-act') || '');
+      return /approve|send/i.test(a);
+    }
+    function press(then) {
+      cursor.classList.add('down');
+      setTimeout(function () { cursor.classList.remove('down'); if (then) then(); }, 170);
+    }
+    function drag(from, to) {
+      var dt = new DataTransfer();
+      bring(from, function () {
+        place(spot(from), GLIDE_MS);
+        setTimeout(function () {
+          cursor.classList.add('down');
+          var r = from.getBoundingClientRect();
+          var ghost = from.cloneNode(true);
+          ghost.className += ' mind-demo-ghost';
+          ghost.style.width = r.width + 'px';
+          ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px';
+          ghost.style.transition = 'left 1100ms cubic-bezier(.3,.7,.2,1), top 1100ms cubic-bezier(.3,.7,.2,1)';
+          document.body.appendChild(ghost);
+          from.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+          var end = spot(to);
+          setTimeout(function () {
+            place(end, 1100);
+            ghost.style.left = (end.x - 20) + 'px'; ghost.style.top = (end.y - 14) + 'px';
+            to.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt }));
+          }, 60);
+          setTimeout(function () {
+            to.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: end.x, clientY: end.y }));
+          }, 700);
+          setTimeout(function () {
+            to.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: end.x, clientY: end.y }));
+            from.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+            ghost.remove();
+            cursor.classList.remove('down');
+          }, 1300);
+        }, GLIDE_MS + 120);
+      });
+    }
+    window.addEventListener('message', function (ev) {
+      var m = ev.data;
+      if (!m || m.type !== 'mind.demo' || !m.step) return;
+      var s = m.step;
+      ensureCursor();
+      if (s.do === 'drag') {
+        var from = find(s.from), to = find(s.to);
+        if (from && to) drag(from, to);
+        return;
+      }
+      var el = find(s.target);
+      if (!el) return;
+      var ms = Math.round((s.seconds || 1.6) * 1000);
+      bring(el, function () {
+        if (s.do === 'scroll') return;
+        place(spot(el), GLIDE_MS);
+        setTimeout(function () {
+          if (s.do === 'highlight') ring(el, ms);
+          else if (s.do === 'hover') {
+            el.classList.add('mind-demo-hover');
+            el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+            setTimeout(function () { el.classList.remove('mind-demo-hover'); }, ms);
+          } else if (s.do === 'click') {
+            if (forbidden(el)) { ring(el, ms); return; }
+            ring(el, 500);
+            press(function () { el.click(); });
+          }
+        }, GLIDE_MS);
+      });
+    });
   })();
 
   // Keyboard accessibility: every clickable row/link gets a tab stop and

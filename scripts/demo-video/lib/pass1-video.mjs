@@ -37,9 +37,11 @@ const outDir = path.resolve(value("--out", path.join(base, "..", "..", "out")));
 const workDir = path.join(outDir, "work");
 const ffmpeg = process.env.FFMPEG || "ffmpeg";
 const allowMissing = flag("--allow-missing");
-const burn = !flag("--no-burn");
+// Burned-in subtitles only when shots.json settings.captions is "burn" (default "off").
+let burn = false;
 
 const { project, settings, shots } = loadProject(shotsPath);
+burn = settings.captions === "burn" && !flag("--no-burn");
 const { fps, width, height } = project;
 const durations = resolveDurations(shots, settings, readNarration(outDir), (m) =>
   console.warn(`warn   ${m}`),

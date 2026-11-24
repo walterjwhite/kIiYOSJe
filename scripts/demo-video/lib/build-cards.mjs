@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Render the two non-screenshot cards (title, overview) to PNG frames.
+ * Render the title card (the pitch plays over it) to a PNG frame.
  *
  *   node scripts/demo-video/lib/build-cards.mjs [--frames DIR] [--force]
  *
@@ -26,10 +26,8 @@ const chromium = process.env.CHROMIUM || "chromium";
 const width = 1920;
 const height = 1080;
 
-const cards = [
-  { id: "01-title", file: path.join(here, "cards/title.html") },
-  { id: "02-overview", file: path.join(here, "cards/overview.html") },
-];
+// The pitch plays over the title card; the rest of the video is live recording.
+const cards = [{ id: "01-title", file: path.join(here, "cards/title.html") }];
 
 mkdirSync(frameDir, { recursive: true });
 

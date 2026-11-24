@@ -311,30 +311,23 @@ open_view() {
   sleep "${SETTLE:-1.2}"
 }
 
+# Stills of the same shots the live recording plays (shots.json). The live route
+# (make-my-vscode-video.sh) shows each one in motion; this one shows the screen.
 echo "==> capturing"
-open_view "View: Show mind"
-shot 03-sidebar
 open_view "mind: Open Queue"
-shot 04-queue
-open_view "mind: Open Signals"
-shot 07-signals
-open_view "mind: Open Directions"
-shot 08-directions
-open_view "mind: Open Learnings"
-shot 09-learnings
-open_view "mind: Open Analytics"
-shot 10-analytics
-open_view "mind: Open Devices"
-shot 11-devices
-
-if [[ -f "$FRAMES/04-queue.png" && ! -f "$FRAMES/16-close.png" ]]; then
-  cp "$FRAMES/04-queue.png" "$FRAMES/16-close.png"
-  echo "shot   16-close (copy of 04-queue)"
-fi
-
-for id in 05-details 06-approve; do
-  [[ -f "$FRAMES/$id.png" ]] || echo "todo   $id needs a manual capture (click the row / Approve)"
+shot 02-queue
+for id in 03-link 04-focus 05-reply 09-close; do
+  if [[ ! -f "$FRAMES/$id.png" || "$FORCE" == "1" ]]; then
+    cp "$FRAMES/02-queue.png" "$FRAMES/$id.png"
+    echo "shot   $id (still of the Queue)"
+  fi
 done
+open_view "mind: Open Digest"
+shot 06-digest
+open_view "mind: Open Learnings"
+shot 07-learnings
+open_view "mind: Open Model Trace"
+shot 08-trace
 
 echo
 echo "frames in $FRAMES; next: node scripts/demo-video/lib/mask.mjs"

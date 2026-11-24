@@ -4,6 +4,8 @@
     "leadInSeconds": 0.3,
     "gapSeconds": 0.6,
     "minShotSeconds": 3,
+    "captions": "off",
+    "_captionsHelp": "off: no subtitles (captions.srt is still written beside the video); track: a subtitle track players can turn on; burn: drawn into the picture.",
     "voice": {
       "_help": "engine: piper, espeak, or command. piperVoice: any name from https://huggingface.co/rhasspy/piper-voices (check its license on the model card). command: a program that reads the text on stdin and writes a WAV to the path in $OUT; $SAMPLE is the sample below. See README, Voice.",
       "engine": "piper",
@@ -20,118 +22,333 @@
     {
       "id": "01-title",
       "duration": "auto",
-      "caption": "mind — a local attention manager",
-      "narration": "Your attention is spread across mail, a calendar, pull requests, and a phone. mind gives back the part that is just triage.",
-      "card": true
+      "card": true,
+      "caption": "mind — rarely open your inbox",
+      "narration": "Most tools help you get through your inbox faster. mind is built so you rarely open it. Every email, meeting and pull request is a signal. Rules you write answer or file the routine ones, and only the decisions that need you reach you. Unlike a mail filter, nothing is lost: noise waits in a digest, and deadlines stay in view. It runs on your machine, and it never sends without your approval."
     },
     {
-      "id": "02-overview",
+      "id": "02-queue",
       "duration": "auto",
-      "caption": "One machine · one server · one SQLite file",
-      "narration": "It runs on one machine: one server, one SQLite file, one process. The server is the single source of truth; the editor and the phone are clients. You write Directions — rules for how a kind of signal should be handled. mind matches signals against them, drafts when a reply is needed, and leaves only the real decisions in a Queue. A thought appears only where there is ambiguity or consequence. Nothing is sent until you approve it.",
-      "card": true
-    },
-    {
-      "id": "03-sidebar",
-      "duration": "auto",
-      "caption": "One link per section",
-      "narration": "The VS Code extension is the main client. The mind icon opens a deliberately thin sidebar: one link per section, no live data until you open one.",
-      "open": "View: Show mind"
-    },
-    {
-      "id": "04-queue",
-      "duration": "auto",
-      "caption": "Goals on the left, waiting work on the right",
-      "narration": "On the left, your goals. On the right, everything waiting without one. Each item says when it needs you and why. Drag an item onto a goal to link it; new items link themselves when the model is confident.",
-      "open": "mind: Open Queue"
-    },
-    {
-      "id": "05-details",
-      "duration": "auto",
-      "caption": "Transcript, Audio, Details",
-      "narration": "Transcript gives you the day in text. Audio reads exactly that text aloud, rendered on this machine with Piper. Details opens the conversation, the thought, and the history. A goal's Charter tab asks at most three questions, then drafts a Direction at observe that you preview before accepting.",
-      "manual": "In the Queue, open an item's Details, then Transcript."
-    },
-    {
-      "id": "06-approve",
-      "duration": "auto",
-      "caption": "Approval is the only send",
-      "narration": "Approve a draft, and that is the only place a send is authorised. Discard closes it without sending. Nothing leaves the machine until you choose one of these.",
-      "manual": "In the Queue, show a drafted reply and hover its Approve button. Do not click it."
-    },
-    {
-      "id": "07-signals",
-      "duration": "auto",
-      "caption": "Signals — reclassify anything misrouted",
-      "narration": "Signals lists every signal, inbound and outbound, today by default. If one matched the wrong Direction, reclassify it here.",
-      "masks": [
+      "open": "mind: Open Queue",
+      "caption": "The Queue: where the day starts",
+      "narration": "This is the Queue, where the day starts. On the left are your goals. On the right is everything waiting that is not part of a goal yet. Each one says when it needs you: now, today, this week, or it can wait. You work it top to bottom: link what belongs to a goal, plan the rest for today, tomorrow or the backlog, and act on the rest in place.",
+      "steps": [
         {
-          "x": 596,
-          "y": 186,
-          "w": 240,
-          "h": 800
+          "at": 0,
+          "do": "command",
+          "command": "mind.queue"
+        },
+        {
+          "at": 1.2,
+          "do": "click",
+          "target": {
+            "selector": "[data-action=\"view\"][data-view=\"all\"]"
+          }
+        },
+        {
+          "at": 3.6,
+          "do": "highlight",
+          "target": {
+            "selector": ".goals-col"
+          },
+          "seconds": 2.2
+        },
+        {
+          "at": 6.2,
+          "do": "highlight",
+          "target": {
+            "selector": "#queue-list"
+          },
+          "seconds": 2.6
+        },
+        {
+          "at": 12.0,
+          "do": "highlight",
+          "target": {
+            "selector": "#queue-list .queue-item .timing"
+          },
+          "seconds": 3
+        },
+        {
+          "at": 19.5,
+          "do": "highlight",
+          "target": {
+            "selector": ".tabs"
+          },
+          "seconds": 3.5
         }
-      ],
-      "open": "mind: Open Signals"
+      ]
     },
     {
-      "id": "08-directions",
+      "id": "03-link",
       "duration": "auto",
-      "caption": "Directions are the rules",
-      "narration": "Directions is the rule table. Open a row to edit its standard and its prompts, and Preview dry-runs the saved rule against stored signals.",
-      "open": "mind: Open Directions"
+      "open": "mind: Open Queue",
+      "caption": "Link a signal to its goal by dragging it",
+      "narration": "Linking is a drag. Pick up a signal, drop it on its goal, and it files there. From then on it comes with the goal's context, and the goal comes back to you when it hears something new.",
+      "steps": [
+        {
+          "at": 1.8,
+          "do": "drag",
+          "from": {
+            "selector": "#queue-list .queue-item"
+          },
+          "to": {
+            "selector": ".goals-col .goal-card",
+            "text": "Hire a platform engineer"
+          }
+        },
+        {
+          "at": 6.5,
+          "do": "click",
+          "target": {
+            "selector": "#toggle-linked"
+          }
+        },
+        {
+          "at": 7.6,
+          "do": "highlight",
+          "target": {
+            "selector": ".goals-col .goal-card",
+            "text": "Hire a platform engineer"
+          },
+          "seconds": 3
+        }
+      ]
     },
     {
-      "id": "09-learnings",
+      "id": "04-focus",
       "duration": "auto",
-      "caption": "Learnings — proposals from your overrides",
-      "narration": "Learnings shows the policy proposals the learning loop generates from your own overrides.",
-      "open": "mind: Open Learnings"
+      "open": "mind: Open Queue",
+      "caption": "Focus mode: the goals you are working, nothing else",
+      "narration": "When it is time to work, switch on Focus mode. Only the goals in focus remain, with their signals. Something urgent that arrives now does not break your concentration: it waits for a break. Finish a signal, and that is a break. The urgent one appears, ready to add to the focus set, open, or leave for later.",
+      "steps": [
+        {
+          "at": 2.2,
+          "do": "click",
+          "target": {
+            "selector": ".switch[data-action=\"toggleFocusMode\"]"
+          }
+        },
+        {
+          "at": 4.6,
+          "do": "highlight",
+          "target": {
+            "selector": ".goals-col"
+          },
+          "seconds": 2.5
+        },
+        {
+          "at": 7.6,
+          "do": "stage",
+          "what": "urgent"
+        },
+        {
+          "at": 12.0,
+          "do": "click",
+          "target": {
+            "selector": ".goals-col .queue-item:has([data-act=\"acknowledge\"]) .item-line"
+          }
+        },
+        {
+          "at": 13.6,
+          "do": "click",
+          "target": {
+            "selector": ".goals-col .queue-item.open [data-action=\"itemAction\"][data-act=\"acknowledge\"]"
+          }
+        },
+        {
+          "at": 16.2,
+          "do": "highlight",
+          "target": {
+            "selector": ".interruptions"
+          },
+          "seconds": 4
+        },
+        {
+          "at": 21.5,
+          "do": "click",
+          "target": {
+            "selector": ".switch[data-action=\"toggleFocusMode\"]"
+          }
+        }
+      ]
     },
     {
-      "id": "10-analytics",
+      "id": "05-reply",
       "duration": "auto",
-      "caption": "Coverage: absorbed signals vs. Directions in force",
-      "narration": "Analytics puts the coverage curve first: how much is absorbed each week against the number of Directions in force. Click a week to see the signals behind it.",
-      "open": "mind: Open Analytics"
+      "open": "mind: Open Queue",
+      "caption": "Approval is the only place a send happens",
+      "narration": "A drafted reply waits for you. Open it to see the draft, the conversation, and why it needs you. Approve is the only place a reply is sent, and only with your click. Here it stops at pointing.",
+      "steps": [
+        {
+          "at": 1.2,
+          "do": "click",
+          "target": {
+            "selector": "#queue-list .queue-item:has(.draft-preview) .item-line"
+          }
+        },
+        {
+          "at": 2.6,
+          "do": "click",
+          "target": {
+            "selector": "#queue-list .queue-item:has(.draft-preview) [data-action=\"details\"]"
+          }
+        },
+        {
+          "at": 4.6,
+          "do": "highlight",
+          "target": {
+            "selector": "p.card"
+          },
+          "seconds": 2.5
+        },
+        {
+          "at": 7.8,
+          "do": "hover",
+          "target": {
+            "selector": "[data-action=\"itemAction\"][data-act=\"approve\"]"
+          },
+          "seconds": 4
+        }
+      ]
     },
     {
-      "id": "11-devices",
+      "id": "06-digest",
       "duration": "auto",
-      "caption": "Each client gets its own scoped credential",
-      "narration": "Devices is where a second client pairs. Name it, choose its permissions, and show a six-digit code.",
-      "open": "mind: Open Devices"
+      "open": "mind: Open Digest",
+      "caption": "The Digest: noise, at your leisure",
+      "narration": "Newsletters, adverts and news that the model is sure about never reach the Queue. They wait in the Digest, sorted by what you said you care about, until you have a minute. Move one back to the Queue, or clear them all in one click.",
+      "steps": [
+        {
+          "at": 0,
+          "do": "command",
+          "command": "mind.digest"
+        },
+        {
+          "at": 2.5,
+          "do": "highlight",
+          "target": {
+            "selector": ".card"
+          },
+          "seconds": 3
+        },
+        {
+          "at": 13.0,
+          "do": "hover",
+          "target": {
+            "selector": "[data-action=\"unfile\"]"
+          },
+          "seconds": 2
+        },
+        {
+          "at": 16.0,
+          "do": "click",
+          "target": {
+            "selector": "[data-action=\"markRead\"]"
+          }
+        }
+      ]
     },
     {
-      "id": "12-android-pair",
+      "id": "07-learnings",
       "duration": "auto",
-      "caption": "Not a second inbox",
-      "narration": "The Android client is not a second inbox. It pairs with that code."
+      "open": "mind: Open Learnings",
+      "caption": "Directions improve from what you do",
+      "narration": "Directions get better from what you do. When you keep discarding a Direction's drafts, the learning loop suggests a change, with the counts behind it and a model's short explanation. Nothing changes until you accept it.",
+      "steps": [
+        {
+          "at": 0,
+          "do": "command",
+          "command": "mind.learnings"
+        },
+        {
+          "at": 6.0,
+          "do": "highlight",
+          "target": {
+            "selector": ".proposal-card",
+            "text": "vendor-noise"
+          },
+          "seconds": 2.5
+        },
+        {
+          "at": 8.5,
+          "do": "click",
+          "target": {
+            "selector": ".proposal-card",
+            "text": "vendor-noise"
+          }
+        },
+        {
+          "at": 10.0,
+          "do": "highlight",
+          "target": {
+            "selector": "table"
+          },
+          "seconds": 3
+        },
+        {
+          "at": 12.5,
+          "do": "highlight",
+          "target": {
+            "selector": "p.card"
+          },
+          "seconds": 3
+        }
+      ]
     },
     {
-      "id": "13-android-queue",
+      "id": "08-trace",
       "duration": "auto",
-      "caption": "Read and capture, on the phone",
-      "narration": "With read and capture it can show the Queue, capture a thought, acknowledge a signal, and keep the last queue on the device."
+      "open": "mind: Open Model Trace",
+      "caption": "Every model call on the record",
+      "narration": "And every model call is on the record. Model Trace shows where each one went and how long it took, including the one running right now. With a local model, none of it leaves the machine.",
+      "steps": [
+        {
+          "at": 0,
+          "do": "command",
+          "command": "mind.modelTrace"
+        },
+        {
+          "at": 1.5,
+          "do": "stage",
+          "what": "call"
+        },
+        {
+          "at": 5.0,
+          "do": "highlight",
+          "target": {
+            "selector": "#graph"
+          },
+          "seconds": 3
+        },
+        {
+          "at": 9.5,
+          "do": "highlight",
+          "target": {
+            "selector": "#running"
+          },
+          "seconds": 3
+        },
+        {
+          "at": 13.5,
+          "do": "stage",
+          "what": "call-done"
+        }
+      ]
     },
     {
-      "id": "14-android-send",
+      "id": "09-close",
       "duration": "auto",
-      "caption": "Approve and discard need send",
-      "narration": "Approve and discard appear only when the device was granted send."
-    },
-    {
-      "id": "15-android-stale",
-      "duration": "auto",
-      "caption": "Offline, labelled stale",
-      "narration": "Cut the server and the cached queue stays, labelled stale. Revoke the device and it is locked out on its next request."
-    },
-    {
-      "id": "16-close",
-      "duration": "auto",
-      "caption": "BSD-3-Clause · local-first",
-      "narration": "One operator, one machine, BSD-3-Clause, local Ollama. Not a notification system or a cloud service — just the few decisions that need a person.",
-      "open": "mind: Open Queue"
+      "open": "mind: Open Queue",
+      "caption": "One operator · one machine · BSD-3-Clause",
+      "narration": "mind: one operator, one machine, one SQLite file, BSD-3-Clause, with a local model by default. Not a notification system and not a cloud inbox. Just fewer things to look at, and the right ones.",
+      "steps": [
+        {
+          "at": 0,
+          "do": "command",
+          "command": "mind.queue"
+        }
+      ]
     }
   ]
 }

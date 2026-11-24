@@ -47,6 +47,14 @@
         "title": "mind: Toggle Presentation Mode (hide real names and text)"
       },
       {
+        "command": "mind.demoDirector.on",
+        "title": "mind: Demo Director On"
+      },
+      {
+        "command": "mind.demoDirector.off",
+        "title": "mind: Demo Director Off"
+      },
+      {
         "command": "mind.presentationMode.on",
         "title": "mind: Presentation Mode On"
       },

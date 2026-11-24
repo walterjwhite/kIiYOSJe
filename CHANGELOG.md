@@ -9,6 +9,19 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Demo video, rebuilt around a live demo. It opens with a 30-second pitch, then shows
+  the Queue, linking a signal to a goal by dragging it, Focus mode with an urgent signal
+  held until a break, a drafted reply (Approve is pointed at, never clicked), the Digest,
+  a suggested change in Learnings, and Model Trace's "Running now". Each shot is played
+  by the new demo director inside the editor ("mind: Demo Director On/Off"): a drawn
+  cursor moves to each element, highlights it, and clicks or drags it for real, so
+  animations are the real ones. Steps live in `shots.json` and are checked before they
+  run (mind's own commands only, local server only, never a click on approve or send).
+  `make-my-vscode-video.sh` now records your VS Code against the sample database on a
+  second server (port 8788), staged by `stage-demo.mjs`, so your own server keeps running.
+  The server listens on `MIND_PORT` when set (1024 to 65535; default 8787).
+- Demo video subtitles are off by default (`settings.captions`: `off`, `track`, or `burn`).
+
 - A goal can have a description. On the goal's page, Add a description (or Edit description)
   opens it in an editor tab with Markdown highlighting and the editor's preview; saving the tab
   saves it. Plain text is fine. `PATCH /thoughts/:id` takes `body` (up to 20,000 characters);

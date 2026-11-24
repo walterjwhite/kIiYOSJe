@@ -80,7 +80,7 @@ ORIG_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --real) REAL=1; USE_RUNNING=1; SKIP_SEED=1; shift ;;
+    --real) REAL=1; shift ;;
     --seed) SEED=1; shift ;;
     --skip-seed) SKIP_SEED=1; shift ;;
     --use-running-server) USE_RUNNING=1; shift ;;
@@ -100,6 +100,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Your own VS Code is recorded against the sample database, served on a second
+# port so your own server on 8787 keeps running. Set MIND_DEMO_PORT to move it.
+DEMO_PORT="${MIND_DEMO_PORT:-8788}"
+if [[ "$REAL" == "1" ]]; then
+  SERVER_URL="http://127.0.0.1:$DEMO_PORT"
+fi
+
 cd "$ROOT"
 
 # The .vsix embeds the compiled packages and the extension, so it stays usable
@@ -116,10 +123,6 @@ extension_sources_newer_than_vsix() {
   [[ -n "$newer" ]]
 }
 
-if [[ "$REAL" == "1" && "$SEED" == "1" ]]; then
-  echo "error: --real records your own data through presentation mode; it does not seed" >&2
-  exit 2
-fi
 if [[ "$SEED" == "1" && "$SKIP_SEED" == "1" ]]; then
   echo "error: --seed and --skip-seed conflict" >&2
   exit 2
@@ -131,9 +134,9 @@ fi
 
 if [[ "$DRY" == "1" ]]; then
   if [[ "$REAL" == "1" ]]; then
-    echo "plan (your own VS Code, presentation mode):"
-    echo "  1. no seeding: your VS Code shows your own server"
-    echo "  2. use the server already on $SERVER_URL"
+    echo "plan (your own VS Code, sample data):"
+    echo "  1. seed $DEMO_DB if missing (or --seed to force), then stage the scene (stage-demo.mjs)"
+    echo "  2. start a sample server on $SERVER_URL; your own server keeps running"
   else
     echo "plan (sample instance):"
     echo "  1. seed $DEMO_DB if missing (or --seed to force)"
@@ -141,7 +144,7 @@ if [[ "$DRY" == "1" ]]; then
   fi
   echo "  3. build the extension if its .vsix is stale, and render the cards"
   if [[ "$REAL" == "1" ]]; then
-    echo "  4. record your VS Code as video (record-vscode.sh)$( [[ "$SKIP_VSCODE" == 1 ]] && echo ' (skipped)' )"
+    echo "  4. record your VS Code as video, played by the demo director (record-vscode.sh)$( [[ "$SKIP_VSCODE" == 1 ]] && echo ' (skipped)' )"
   else
     echo "  4. capture a throwaway VS Code as screenshots (capture-vscode.sh)$( [[ "$SKIP_VSCODE" == 1 ]] && echo ' (skipped)' )"
   fi
@@ -214,18 +217,14 @@ if [[ "$status" == "000" ]]; then
   fi
 else
   if [[ "$status" == "200" ]]; then
-    if [[ "$REAL" == "1" ]]; then
-      echo "==> using your server on $SERVER_URL; mind panels are recorded in presentation mode"
-    elif [[ "$USE_RUNNING" != "1" ]]; then
+    if [[ "$USE_RUNNING" != "1" ]]; then
       echo "refusing: something is already serving $SERVER_URL." >&2
       echo "That may be the real database. Stop it, or pass --use-running-server" >&2
       echo "after confirming the Queue shows the synthetic demo personas." >&2
       exit 1
     fi
-    if [[ "$REAL" != "1" ]]; then
-      echo "==> using the server already on $SERVER_URL (assumed demo)"
-      echo "    you are asserting that Queue shows synthetic personas; the PII gate is not a substitute" >&2
-    fi
+    echo "==> using the server already on $SERVER_URL (assumed demo)"
+    echo "    you are asserting that Queue shows synthetic personas; the PII gate is not a substitute" >&2
   else
     echo "error: $SERVER_URL answered HTTP $status instead of 200." >&2
     echo "The token at $TOKEN_FILE may belong to a different server. Stop it and retry." >&2
@@ -244,7 +243,17 @@ if [[ "$USE_RUNNING" == "0" ]]; then
   fi
 fi
 
-if [[ "$USE_RUNNING" == "0" ]]; then
+if [[ "$USE_RUNNING" == "0" && "$REAL" == "1" ]]; then
+  mkdir -p "$OUT" "$HOME/.data/kIiYOSJe/mind-demo"
+  echo "==> starting a sample server on $SERVER_URL ($DEMO_DB)"
+  npx tsc --build >/dev/null
+  # Its own data folder (status, logs, backups), so it never writes over your server's.
+  setsid env MIND_PORT="$DEMO_PORT" MIND_DB_PATH="$DEMO_DB" MIND_ADAPTERS=none \
+    MIND_DATA_DIR="$HOME/.data/kIiYOSJe/mind-demo" MIND_DIRECTIONS_DIR="$ROOT/directions" \
+    MIND_RETENTION_DAYS=36500 node packages/server/dist/main.js >"$OUT/server.log" 2>&1 &
+  SERVER_PID=$!
+  STARTED_SERVER=1
+elif [[ "$USE_RUNNING" == "0" ]]; then
   mkdir -p "$OUT"
   echo "==> starting npm run demo:serve"
   if [[ "$SKIP_ANDROID" == "0" ]] && command -v adb >/dev/null &&
@@ -256,7 +265,9 @@ if [[ "$USE_RUNNING" == "0" ]]; then
   fi
   SERVER_PID=$!
   STARTED_SERVER=1
+fi
 
+if [[ "$STARTED_SERVER" == "1" ]]; then
   for _ in $(seq 1 60); do
     token="$(cat "$TOKEN_FILE" 2>/dev/null || true)"
     if [[ -n "$token" ]]; then auth=(-H "Authorization: Bearer $token"); fi
@@ -272,6 +283,11 @@ if [[ "$USE_RUNNING" == "0" ]]; then
 fi
 
 [[ -f "$TOKEN_FILE" ]] || { echo "error: no operator token at $TOKEN_FILE" >&2; exit 1; }
+
+# Set the scene: goals, one in focus, filed newsletters, a waiting suggestion.
+# Refuses any database but demo.db.
+echo "==> staging the sample data"
+MIND_DB_PATH="$DEMO_DB" MIND_DATA_DIR="$HOME/.data/kIiYOSJe/mind-demo" node "$HERE/stage-demo.mjs" prepare
 
 vsix="$(ls -t "$ROOT"/extension/*.vsix 2>/dev/null | head -n1 || true)"
 if [[ "$SKIP_BUILD" == "0" ]]; then
@@ -305,8 +321,8 @@ if [[ "$NO_AUDIO" == "0" ]]; then
 fi
 
 if [[ "$SKIP_VSCODE" == "0" && "$REAL" == "1" ]]; then
-  echo "==> recording your VS Code (presentation mode)"
-  rec_args=()
+  echo "==> recording your VS Code against the sample server, played by the demo director"
+  rec_args=(--server "$SERVER_URL" --db "$DEMO_DB")
   if [[ "$FORCE" == "1" ]]; then rec_args+=(--force); fi
   bash "$HERE/record-vscode.sh" "${rec_args[@]}"
 elif [[ "$SKIP_VSCODE" == "0" ]]; then

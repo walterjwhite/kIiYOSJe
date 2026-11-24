@@ -11,9 +11,18 @@ import { presentationMode } from "./presentation.js";
 import { redact } from "./redact.js";
 import { statusIndicator } from "./status-indicator.js";
 
+let serverOverride: string | undefined;
+
+/** Points this window at another local server until cleared (the demo director's sample server). */
+export function setServerOverride(url: string | undefined): void {
+  serverOverride = url;
+}
+
 export function serverUrl(): string {
   return (
-    vscode.workspace.getConfiguration("mind").get<string>("serverUrl") ?? "http://127.0.0.1:8787"
+    serverOverride ??
+    vscode.workspace.getConfiguration("mind").get<string>("serverUrl") ??
+    "http://127.0.0.1:8787"
   );
 }
 
@@ -78,6 +87,11 @@ function tokenPath(): string {
 }
 
 /** The token, or undefined if the server has never run. */
+/** The folder that holds the API token (and the demo director's file). */
+export function tokenDir(): string {
+  return path.dirname(tokenPath());
+}
+
 export function readToken(): string | undefined {
   try {
     return getToken();

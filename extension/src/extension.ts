@@ -6,6 +6,7 @@ import { DevicesPanel } from "./devices-panel.js";
 import { editDirections, newDirection, reloadDirectionsOnSave } from "./direction-files.js";
 import { DirectionsPanel } from "./directions-panel.js";
 import { DigestPanel } from "./digest-panel.js";
+import { startDirector, stopDirector } from "./demo-director.js";
 import { presentationMode, setPresentationMode } from "./presentation.js";
 import { JournalPanel } from "./journal-panel.js";
 import { LearningsPanel } from "./learnings-panel.js";
@@ -87,6 +88,8 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.digest", () => DigestPanel.show()),
+    vscode.commands.registerCommand("mind.demoDirector.on", () => startDirector()),
+    vscode.commands.registerCommand("mind.demoDirector.off", () => stopDirector()),
     vscode.commands.registerCommand("mind.presentationMode.on", () => setPresentation(true)),
     vscode.commands.registerCommand("mind.presentationMode.off", () => setPresentation(false)),
     vscode.commands.registerCommand("mind.presentationMode.toggle", () => {

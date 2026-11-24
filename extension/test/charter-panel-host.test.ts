@@ -23,6 +23,8 @@ import { buildApp } from "../../packages/server/src/app.js";
 import { GoalDetailPanel } from "../src/goal-detail-panel.js";
 import { apiFetch } from "../src/api-client.js";
 import { QueuePanel } from "../src/queue-panel.js";
+import { directorFile, startDirector, stopDirector } from "../src/demo-director.js";
+import { writeFileSync as writeFile } from "node:fs";
 import { LearningsPanel } from "../src/learnings-panel.js";
 import { SettingsPanel } from "../src/settings-panel.js";
 import { steerAction } from "../src/queue-actions.js";
@@ -38,6 +40,8 @@ const host = vi.hoisted(() => {
     onMessage: undefined as ((msg: unknown) => void) | undefined,
     nextWarning: undefined as string | undefined,
     quickPicks: [] as string[][],
+    posts: [] as unknown[],
+    commands: [] as string[],
     fileTabs: [] as Array<{ fsPath: string; toString(): string }>,
     saveHandlers: [] as Array<(doc: unknown) => unknown>,
     infos: [] as string[],
@@ -86,6 +90,7 @@ const host = vi.hoisted(() => {
           });
           // The page's live-refresh answer: an idle page asks for the reload at once.
           webview["postMessage"] = async (msg: { type?: string }) => {
+            state.posts.push(msg);
             if (msg?.type === "mind.changed" && own) own({ command: "mind.liveRefresh" });
             return true;
           };
@@ -156,7 +161,11 @@ const host = vi.hoisted(() => {
         },
         onDidCloseTextDocument: () => ({ dispose() {} }),
       },
-      commands: { executeCommand: async () => {} },
+      commands: {
+        executeCommand: async (id: string) => {
+          state.commands.push(id);
+        },
+      },
       env: { openExternal: async () => true },
       Uri: {
         parse: (value: string) => value,
@@ -918,5 +927,69 @@ describe("goal details: description and dates", () => {
           .find((t) => t.id === "date-goal")?.reviewAt === null,
       "the cleared date",
     );
+  });
+});
+
+describe("page script", () => {
+  it("compiles: the shared shell's inline script has no syntax error", async () => {
+    QueuePanel.show();
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    const scripts = [
+      ...host.state.html.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g),
+    ].map((m) => m[1] ?? "");
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const code of scripts) expect(() => new Function(code)).not.toThrow();
+  });
+});
+
+describe("demo director", () => {
+  it("plays a shot from its file: runs mind commands and sends page steps to the panel in front", async () => {
+    QueuePanel.show();
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    host.state.commands = [];
+    host.state.posts = [];
+    startDirector();
+    try {
+      writeFile(
+        directorFile(),
+        JSON.stringify({
+          seq: 1,
+          shot: "04-queue",
+          steps: [
+            { at: 0, do: "command", command: "mind.queue" },
+            { at: 0.1, do: "highlight", target: { selector: ".goals-col" }, seconds: 1 },
+          ],
+        }),
+      );
+      await waitFor(
+        () =>
+          host.state.commands.includes("mind.queue") &&
+          host.state.posts.some((p) => (p as { type?: string }).type === "mind.demo"),
+        "the played steps",
+      );
+      const step = (
+        host.state.posts.find((p) => (p as { type?: string }).type === "mind.demo") as {
+          step: { do: string };
+        }
+      ).step;
+      expect(step.do).toBe("highlight");
+
+      // A message that fails the checks plays nothing.
+      host.state.commands = [];
+      writeFile(
+        directorFile(),
+        JSON.stringify({
+          seq: 2,
+          shot: "x",
+          steps: [{ at: 0, do: "command", command: "workbench.action.terminal.new" }],
+        }),
+      );
+      await new Promise((r) => setTimeout(r, 600));
+      expect(host.state.commands).toEqual([]);
+    } finally {
+      stopDirector();
+    }
   });
 });

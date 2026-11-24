@@ -588,7 +588,18 @@ export function writeDisplaySettings(settings: DisplaySettings): void {
   renameSync(tmp, path);
 }
 
-export const SERVER_PORT = 8787;
+/**
+ * The port from MIND_PORT, when it is a whole number from 1024 to 65535; else
+ * 8787. A second server (the demo recording's sample database) runs on another
+ * port so the operator's own server keeps running.
+ */
+export function serverPortFrom(value: string | undefined): number {
+  if (!value || !/^[0-9]+$/.test(value)) return 8787;
+  const port = Number(value);
+  return port >= 1024 && port <= 65535 ? port : 8787;
+}
+
+export const SERVER_PORT = serverPortFrom(process.env["MIND_PORT"]);
 export const SERVER_HOST = "127.0.0.1";
 
 /**

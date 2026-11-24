@@ -1,5 +1,11 @@
 import { afterEach, describe, it, expect } from "vitest";
-import { configDir, dataDir, isWithinNotificationWindow, DEFAULT_QUIET_PERIOD } from "./config.js";
+import {
+  configDir,
+  dataDir,
+  isWithinNotificationWindow,
+  DEFAULT_QUIET_PERIOD,
+  serverPortFrom,
+} from "./config.js";
 import type { QuietPeriodConfig } from "./config.js";
 
 // Nov 2026, local time: the 9th is a Monday, the 14th is a Saturday.
@@ -83,5 +89,16 @@ describe("isWithinNotificationWindow", () => {
     };
     expect(isWithinNotificationWindow(at(SATURDAY_DAY, 10, 0), weekendsOnly)).toBe(true);
     expect(isWithinNotificationWindow(at(MONDAY_DAY, 10, 0), weekendsOnly)).toBe(false);
+  });
+});
+
+describe("serverPortFrom", () => {
+  it("is 8787 unless MIND_PORT names a port from 1024 to 65535", () => {
+    expect(serverPortFrom(undefined)).toBe(8787);
+    expect(serverPortFrom("8788")).toBe(8788);
+    expect(serverPortFrom("80")).toBe(8787);
+    expect(serverPortFrom("70000")).toBe(8787);
+    expect(serverPortFrom("8788abc")).toBe(8787);
+    expect(serverPortFrom("")).toBe(8787);
   });
 });

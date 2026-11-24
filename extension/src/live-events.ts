@@ -26,6 +26,13 @@ class LiveEvents {
   private lastId: string | undefined;
   private since: string | undefined;
 
+  /** Reconnect from now, for example after the server address changed. */
+  restart(): void {
+    if (this.listeners.size === 0) return;
+    this.close();
+    this.open();
+  }
+
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     if (this.listeners.size === 1) this.open();

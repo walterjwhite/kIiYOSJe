@@ -8,6 +8,33 @@ Two commands, one per way of filming VS Code:
 ```
 
 Both take the same options (`--help`) and write `out/demo.mp4` at the repo root.
+
+The video opens with a 30-second pitch over the title card, then shows each
+feature live. With `make-my-vscode-video.sh`, your own VS Code is pointed at the
+**sample database** on a second server (port 8788, `MIND_DEMO_PORT` to move it),
+so your own server keeps running and none of your data is on screen.
+`stage-demo.mjs` sets the scene first (goals, one in focus, filed newsletters, a
+waiting suggestion) and adds an urgent signal and a model call on cue. It
+refuses any database not named `demo.db`.
+
+Each shot in `shots.json` has `steps`, played by mind's **demo director** inside
+the editor: a drawn cursor glides to an element, highlights it, then clicks or
+drags it for real, through the same code a person's click uses, so animations
+are the real ones. Steps are timed in seconds from the start of the shot,
+against its narration:
+
+```json
+{ "at": 3.6, "do": "highlight", "target": { "selector": ".goals-col" }, "seconds": 2.2 }
+{ "at": 1.8, "do": "drag", "from": { "selector": "#queue-list .queue-item" },
+  "to": { "selector": ".goal-card", "text": "Hire a platform engineer" } }
+{ "at": 7.6, "do": "stage", "what": "urgent" }
+```
+
+`do` is `command` (mind's own commands only), `point`, `highlight`, `click`,
+`hover`, `drag`, `scroll`, `wait`, or `stage`. The director never clicks
+anything that approves or sends; a step that tries only highlights it. The real
+pointer is hidden while recording. Subtitles are off (`settings.captions`:
+`off`, `track`, or `burn`); `captions.srt` is still written beside the video.
 Everything else is in `lib/`: the scripts, `shots.json` (pace, voice, shots),
 the cards, `shell.nix`, and the nightly workflow. `frames/`, `models/`, and
 `work/` beside `lib/` are generated and git-ignored; `frames/` can hold real

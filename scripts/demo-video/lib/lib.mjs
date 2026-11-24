@@ -20,6 +20,9 @@ export const DEFAULT_SETTINGS = {
   minShotSeconds: 3,
   voice: { engine: "piper", piperVoice: "en_US-joe-medium", command: "", sample: "" },
   defaultMasks: [],
+  // "off": no subtitles in the video (captions.srt is still written beside it);
+  // "track": a subtitle track players can turn on; "burn": drawn into the picture.
+  captions: "off",
 };
 
 /** Speaking rate used to estimate a shot before any narration has been rendered. */
