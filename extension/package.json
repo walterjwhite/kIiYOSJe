@@ -211,10 +211,11 @@
     "build": "tsc --build",
     "dev": "tsc --build --watch"
   },
-  "dependencies": {},
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/vscode": "1.144.0",
+    "esbuild": "0.28.2",
+    "monaco-editor": "0.58.0",
     "typescript": "7.0.2"
   }
 }

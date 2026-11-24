@@ -219,6 +219,16 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Queue: the goal buttons Later, Dates and Done (and Focus, on a goal not yet in focus)
+  are icons now. Each keeps its tooltip and a screen-reader name.
+- Goal details: the Description is edited inline in an embedded Monaco editor with
+  Markdown highlighting, not in a separate editor tab. Save, Revert, and Ctrl/Cmd+S sit
+  under it. Text you have typed but not saved is kept when the page redraws. The editor
+  is bundled into the extension (`scripts/build-monaco.mjs`, run by
+  `build-extension.sh`), so nothing loads from the network; the page's security policy
+  allows only the extension's own folder. If the bundle is missing, the field falls back
+  to a plain text box with the same buttons. New dev dependencies: `monaco-editor`
+  0.58.0 and `esbuild` 0.28.2 (both MIT).
 - Marking a goal done now marks the signals still waiting on it as handled. The
   confirmation says so and offers "Mark them handled" or Cancel; Cancel leaves the goal
   open. The old choices (move them to the parent goal, or keep them in the Queue) are

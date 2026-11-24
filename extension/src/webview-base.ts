@@ -100,15 +100,21 @@ export abstract class SectionPanel {
     bodyHtml: string,
     extraStyle = "",
     extraScript = "",
-    options: { heading?: boolean } = {},
+    options: { heading?: boolean; localSource?: string | undefined } = {},
   ): string {
     const nonce = crypto.randomBytes(16).toString("base64");
+    // A page that loads files shipped inside the extension (the Monaco editor)
+    // also allows the webview's own local-resource origin. Never a remote host.
+    const local = options.localSource;
+    const csp = local
+      ? `default-src 'none'; script-src 'nonce-${nonce}' ${local}; style-src 'unsafe-inline' ${local}; font-src ${local}; worker-src blob:; media-src data:; frame-src 'self' data:; child-src 'self' data: blob:;`
+      : `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; media-src data:; frame-src 'self' data:; child-src 'self' data:;`;
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; media-src data:; frame-src 'self' data:; child-src 'self' data:;">
+  <meta http-equiv="Content-Security-Policy" content="${csp}">
   <style>
     :root {
       /* Falls back to the theme's own accent-ish colors when a newer

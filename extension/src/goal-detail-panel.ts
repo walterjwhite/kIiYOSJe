@@ -13,7 +13,12 @@ import {
 import { pickDay } from "./date-choices.js";
 import { goalDateIso } from "./goal-dates.js";
 import { ago, channelLabel, stamp } from "./format.js";
-import { editAsMarkdown } from "./markdown-editor.js";
+import {
+  MARKDOWN_FIELD_SCRIPT,
+  MARKDOWN_FIELD_STYLE,
+  markdownField,
+  monacoBundle,
+} from "./monaco-field.js";
 import { localDate } from "./queue-view.js";
 import type { Goal } from "./goals.js";
 import { QueuePanel } from "./queue-panel.js";
@@ -33,7 +38,7 @@ interface LinkedSignal {
 
 type Tab = "details" | "signals" | "charter";
 
-const STYLE = `
+const STYLE = `${MARKDOWN_FIELD_STYLE}
   .tabs { display: flex; gap: 6px; margin: 0 0 12px; }
   .tab.active { background: var(--mind-accent); color: var(--mind-accent-fg); border-color: transparent; }
   .pane[hidden] { display: none; }
@@ -73,6 +78,8 @@ export class GoalDetailPanel extends SectionPanel {
   private prefill = "";
   private error: string | undefined;
   private gone = false;
+  /** Description text typed but not saved; survives a redraw of the page. */
+  private descriptionDraft: string | null = null;
 
   static show(goalId: string, opts?: { tab?: Tab; answer?: string }): void {
     const existing = GoalDetailPanel.open.get(goalId);
@@ -122,8 +129,10 @@ export class GoalDetailPanel extends SectionPanel {
       this.tab = m.tab;
     } else if (m.command === "renameGoal" && typeof m.value === "string") {
       void this.rename(m.value);
-    } else if (m.command === "editDescription") {
-      void this.editDescription();
+    } else if (m.command === "descriptionDraft" && typeof m.text === "string") {
+      this.descriptionDraft = m.text === (this.goal?.body ?? "") ? null : m.text;
+    } else if (m.command === "saveDescription" && typeof m.text === "string") {
+      void this.saveDescription(m.text);
     } else if (
       (m.command === "setDate" || m.command === "clearDate") &&
       (m.field === "reviewAt" || m.field === "escalateBy")
@@ -191,20 +200,10 @@ export class GoalDetailPanel extends SectionPanel {
     await this.load();
   }
 
-  /**
-   * Opens the description in an editor tab with Markdown highlighting and the
-   * editor's own preview. Saving the tab saves the description.
-   */
-  private async editDescription(): Promise<void> {
-    const goal = this.goal;
-    if (!goal) return;
-    await editAsMarkdown(
-      `${goal.title.slice(0, 60)} description`,
-      goal.body ?? "",
-      async (text) => {
-        await this.patch({ body: text }, "save the description");
-      },
-    );
+  /** Saves the description from the inline editor. The draft is dropped once it is saved. */
+  private async saveDescription(text: string): Promise<void> {
+    this.descriptionDraft = null;
+    await this.patch({ body: text }, "save the description");
   }
 
   /** Sets or clears the review date or the deadline, with the same day choices as the Queue. */
@@ -395,6 +394,7 @@ export class GoalDetailPanel extends SectionPanel {
       return;
     }
 
+    const bundle = monacoBundle(this.panel.webview);
     const parent = this.goals.find((g) => g.id === goal.parentId);
     const subGoals = this.goals.filter((g) => g.parentId === goal.id);
     const row = (label: string, value: string) => `<tr><th>${label}</th><td>${value}</td></tr>`;
@@ -414,12 +414,8 @@ export class GoalDetailPanel extends SectionPanel {
         ${row("Sub-goals", subGoals.length ? subGoals.map((g) => esc(g.title)).join(", ") : "—")}
       </table>
       <h2>Description</h2>
-      ${
-        goal.body
-          ? `<div class="card" style="white-space: pre-wrap;">${esc(goal.body)}</div>`
-          : '<p class="empty">No description yet. What this goal is for, what it waits on, what done looks like.</p>'
-      }
-      <div class="toolbar"><button data-action="editDescription" title="Opens it in an editor tab; Markdown works, plain text is fine. Save the tab to save it.">${goal.body ? "Edit description" : "Add a description"}</button></div>`;
+      <p class="meta">What this goal is for, what it waits on, what done looks like. Markdown works; plain text is fine.</p>
+      ${markdownField("description", this.descriptionDraft ?? goal.body ?? "", goal.body ?? "", bundle)}`;
 
     const rows = this.signals
       .map(
@@ -446,10 +442,17 @@ export class GoalDetailPanel extends SectionPanel {
       <div class="pane" data-pane="details"${this.tab === "details" ? "" : " hidden"}>${details}</div>
       <div class="pane" data-pane="signals"${this.tab === "signals" ? "" : " hidden"}>${signals}</div>
       <div class="pane" data-pane="charter"${this.tab === "charter" ? "" : " hidden"}>${this.charterPane()}</div>`;
-    this.panel.webview.html = this.shell(goal.title.slice(0, 80), body, STYLE, SCRIPT, {
-      // The editable title at the top of the body is the heading.
-      heading: false,
-    });
+    this.panel.webview.html = this.shell(
+      goal.title.slice(0, 80),
+      body,
+      STYLE,
+      `${SCRIPT}${MARKDOWN_FIELD_SCRIPT}`,
+      {
+        // The editable title at the top of the body is the heading.
+        heading: false,
+        localSource: bundle?.source,
+      },
+    );
   }
 
   private charterPane(): string {

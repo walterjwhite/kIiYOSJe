@@ -39,6 +39,21 @@ import {
 } from "./queue-view.js";
 import { esc, SectionPanel, toggleSwitch } from "./webview-base.js";
 
+/**
+ * Line icons for the goal buttons (16px, drawn in the button's text colour).
+ * Inline SVG, because the page's CSP allows no remote or font resource. Each
+ * button carries its own aria-label and title, so the icon is never the only name.
+ */
+const GOAL_ICONS = {
+  focus:
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15"/></svg>',
+  later:
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>',
+  dates:
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>',
+  done: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>',
+} as const;
+
 /** One row of GET /resolutions. */
 interface Resolution {
   id: string;
@@ -115,6 +130,8 @@ const QUEUE_STYLE = `
   #transcript { white-space: pre-wrap; margin: 6px 0; padding: 8px 10px; background: var(--mind-row-alt); border-radius: 4px; }
   #audio-box audio { width: 100%; max-width: 480px; }
   .goal-actions { display: flex; gap: 6px; margin-top: 4px; }
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 3px 7px; }
+  .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   .col-sub { margin: 10px 0 4px; font-size: 0.9em; opacity: 0.8; font-weight: 600; }
   .prune-card { border-left: 3px solid var(--mind-yellow); }
   .look .goal-card { border-left-color: var(--mind-yellow); }
@@ -1416,11 +1433,11 @@ export class QueuePanel extends SectionPanel {
           ? `<div class="goal-actions">
         ${
           goal.focused
-            ? `<button data-action="laterGoal" data-goal="${esc(goal.id)}" title="Move to Later">Later</button>`
-            : `<button data-action="focusGoal" data-goal="${esc(goal.id)}" title="Put this goal in focus">Focus</button>`
+            ? `<button class="icon-btn" data-action="laterGoal" data-goal="${esc(goal.id)}" title="Move to Later" aria-label="Later">${GOAL_ICONS.later}</button>`
+            : `<button class="icon-btn" data-action="focusGoal" data-goal="${esc(goal.id)}" title="Put this goal in focus" aria-label="Focus">${GOAL_ICONS.focus}</button>`
         }
-        <button data-action="goalDates" data-goal="${esc(goal.id)}" title="Set a review date or deadline">Dates…</button>
-        <button data-action="goalDone" data-goal="${esc(goal.id)}" title="You finished this goal. It is closed and leaves the Queue.">Done</button>
+        <button class="icon-btn" data-action="goalDates" data-goal="${esc(goal.id)}" title="Set a review date or deadline" aria-label="Dates">${GOAL_ICONS.dates}</button>
+        <button class="icon-btn" data-action="goalDone" data-goal="${esc(goal.id)}" title="You finished this goal. It is closed and leaves the Queue." aria-label="Done">${GOAL_ICONS.done}</button>
       </div>`
           : ""
       }

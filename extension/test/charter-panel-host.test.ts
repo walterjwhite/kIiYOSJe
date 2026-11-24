@@ -487,6 +487,23 @@ describe("Queue focus mode", () => {
     await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
     expect(host.state.html).toContain("Plan the offsite");
 
+    // Goal buttons are icons: no words, but a name for screen readers and a tooltip.
+    const goalButton = (action: string) =>
+      new RegExp(`<button[^>]*data-action="${action}"[^>]*>([\\s\\S]*?)</button>`).exec(
+        host.state.html,
+      );
+    for (const [action, name] of [
+      ["laterGoal", "Later"],
+      ["goalDates", "Dates"],
+      ["goalDone", "Done"],
+    ] as const) {
+      const button = goalButton(action);
+      expect(button, action).not.toBeNull();
+      expect(button?.[1]).toContain("<svg");
+      expect(button?.[1]?.replace(/<svg[\s\S]*?<\/svg>/g, "").trim()).toBe("");
+      expect(button?.[0]).toContain(`aria-label="${name}"`);
+      expect(button?.[0]).toMatch(/title="[^"]+"/);
+    }
     send({ command: "toggleFocusMode" });
     await waitFor(() => host.state.html.includes("In focus"), "focus mode");
     expect(host.state.html).toContain("Ship the release");
@@ -912,22 +929,14 @@ describe("live refresh", () => {
 });
 
 describe("goal details: description and dates", () => {
-  it("edits the description in an editor tab and saves it on save", async () => {
+  it("edits the description inline and saves it on Save", async () => {
     db.insert(thoughts).values({ id: "desc-goal", title: "Vendor fix", state: "goal" }).run();
     GoalDetailPanel.show("desc-goal");
-    await waitFor(() => host.state.html.includes("Add a description"), "the empty description");
+    await waitFor(() => host.state.html.includes("data-md-field"), "the inline editor");
+    // No separate editor tab and no Edit button.
+    expect(host.state.html).not.toContain('data-action="editDescription"');
 
-    host.state.fileTabs = [];
-    host.state.saveHandlers = [];
-    send({ command: "editDescription" });
-    await waitFor(
-      () => host.state.fileTabs.length === 1 && host.state.saveHandlers.length > 0,
-      "the editor tab",
-    );
-    const tab = host.state.fileTabs[0];
-    for (const handler of host.state.saveHandlers) {
-      await handler({ uri: tab, getText: () => "## Waiting on\n\nThe vendor's patch." });
-    }
+    send({ command: "saveDescription", text: "## Waiting on\n\nThe vendor's patch." });
     await waitFor(
       () =>
         db
@@ -937,8 +946,41 @@ describe("goal details: description and dates", () => {
           .find((t) => t.id === "desc-goal")?.body === "## Waiting on\n\nThe vendor's patch.",
       "the saved description",
     );
-    await waitFor(() => host.state.html.includes("Edit description"), "the description shown");
-    expect(host.state.html).toContain("## Waiting on");
+    await waitFor(() => host.state.html.includes("## Waiting on"), "the description shown");
+    expect(host.state.fileTabs).toHaveLength(0);
+  });
+
+  it("keeps unsaved description text when the page redraws", async () => {
+    db.insert(thoughts)
+      .values({ id: "draft-goal", title: "Draft goal", state: "goal", body: "Saved text" })
+      .run();
+    GoalDetailPanel.show("draft-goal");
+    await waitFor(() => host.state.html.includes("Saved text"), "the saved text");
+
+    send({ command: "descriptionDraft", text: "Typed but not saved" });
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Typed but not saved"), "the draft kept");
+    expect(
+      db
+        .select()
+        .from(thoughts)
+        .all()
+        .find((t) => t.id === "draft-goal")?.body,
+    ).toBe("Saved text");
+
+    // Saving makes it the saved text and drops the draft.
+    send({ command: "saveDescription", text: "Typed but not saved" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(thoughts)
+          .all()
+          .find((t) => t.id === "draft-goal")?.body === "Typed but not saved",
+      "the saved draft",
+    );
+    send({ command: "refresh" });
+    await waitFor(() => !host.state.html.includes("Saved text"), "the old text gone");
   });
 
   it("sets a review date from the day choices and clears it", async () => {

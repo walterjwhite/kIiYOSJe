@@ -44,6 +44,9 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
 
   echo "==> Building the extension"
   npx tsc --build "$EXT_DIR"
+
+  echo "==> Bundling the Monaco editor (inline Description editor)"
+  node "$SCRIPT_DIR/build-monaco.mjs"
 else
   echo "==> Skipping build (--no-build)"
 fi

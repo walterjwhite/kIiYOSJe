@@ -70,6 +70,12 @@ quoted replies and signatures), `email-addresses` 5.0.0 (MIT; parses address hea
 and `node-ical` 0.27.6 (Apache-2.0; reads calendar feeds, with `rrule-temporal` and
 `temporal-polyfill`, MIT). Why each was chosen is in `.kiro/specs/build-vs-buy`.
 
+`monaco-editor` 0.58.0 (MIT) is the embedded Markdown editor for a goal's Description.
+`scripts/build-monaco.mjs` bundles it with `esbuild` 0.28.2 (MIT) into
+`extension/dist/monaco` (about 5 MB), and the VSIX ships that bundle with Monaco's
+`LICENSE` and `ThirdPartyNotices` beside it. Both are dev dependencies of the extension,
+unmodified; nothing is loaded from a network at run time.
+
 ## Authorship
 
 TODO: list contributors. State any contributor honestly; do not claim sole
