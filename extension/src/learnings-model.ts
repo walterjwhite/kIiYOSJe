@@ -57,7 +57,7 @@ export function describeProposal(p: ProposalView): ProposalText {
   if (p.kind === "new") {
     const sender = String(p.proposedValue);
     return {
-      headline: `Add a Direction for ${sender}`,
+      headline: sender,
       change: `New Direction that matches messages from ${sender}.`,
       why: `${plural(e.total, "message")} from this sender matched no Direction in the last ${days} days, so each one landed in the catch-all and needed your attention.`,
       effect: yamlEffect,

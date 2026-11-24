@@ -66,7 +66,7 @@ describe("describeProposal", () => {
       rationale: "raw",
       evidence: { total: 3, discarded: 0, sent: 0, overrideRate: 0 },
     });
-    expect(t.headline).toBe("Add a Direction for news@example.com");
+    expect(t.headline).toBe("news@example.com");
     expect(t.why).toContain("3 messages");
     expect(t.why).not.toContain("scope.value");
     expect(t.effect).toContain("Nothing is created for you");

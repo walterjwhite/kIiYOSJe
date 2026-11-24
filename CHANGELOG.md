@@ -178,6 +178,9 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Learnings view: a suggested new Direction is titled with the sender alone (no "Add a
+  Direction for" in front), and the section is called "Suggested changes", without a count.
+
 - `@types/vscode` is pinned back to 1.144.0 to match `engines.vscode`, so the VSIX builds
   and installs on VS Code 1.144. The 1.146.0 bump made packaging fail.
 

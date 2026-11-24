@@ -288,7 +288,7 @@ export class LearningsPanel extends SectionPanel {
       <p class="sub">Plain notes you write in <code>${esc(files?.dir ?? "learnings")}</code>, one <code>.md</code> file each. They are added to the prompts the classifier and drafter see, so edit them like any file and commit them to git. They can change how a message is judged or worded. They cannot allow a send.</p>
       ${learningRows || '<p class="empty">No learnings yet. Add a file such as learnings/tone.md. See learnings/README.md.</p>'}
       ${problemRows}
-      <h2>Suggested changes to Directions (${pending.length})</h2>
+      <h2>Suggested changes</h2>
       <p class="sub">${esc(this.schedule ? describeSchedule(this.schedule, (iso) => `${new Date(iso).toLocaleString()} (${ago(iso)})`) : "")}</p>
       <p class="sub">Each suggestion comes from counting what you approved and discarded in the last 7 days. Nothing changes until you accept it.</p>
       ${proposalRows || '<p class="empty">Nothing to suggest right now.</p>'}
