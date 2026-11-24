@@ -73,6 +73,11 @@ REAL=0
 SERVER_PID=""
 STARTED_SERVER=0
 
+# The option loop below consumes "$@" with shift; keep the original arguments so
+# the re-exec through demo-video-env passes them on (it used to pass none, which
+# silently dropped --real and --use-running-server).
+ORIG_ARGS=("$@")
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --real) REAL=1; USE_RUNNING=1; SKIP_SEED=1; shift ;;
@@ -175,10 +180,10 @@ if [[ "${MIND_DEMO_REEXEC:-0}" != "1" ]]; then
   done
   if [[ -n "$missing" ]]; then
     if command -v demo-video-env >/dev/null; then
-      MIND_DEMO_REEXEC=1 exec demo-video-env "$0" "$@"
+      MIND_DEMO_REEXEC=1 exec demo-video-env "$0" "${ORIG_ARGS[@]}"
     fi
     echo "error: missing tools:$missing" >&2
-    echo "run 'demo-video-env $0' on this workstation, or enter nix-shell scripts/demo-video/lib/shell.nix" >&2
+    echo "run 'demo-video-env $0 ${ORIG_ARGS[*]}' on this workstation, or enter nix-shell scripts/demo-video/lib/shell.nix" >&2
     exit 1
   fi
 fi

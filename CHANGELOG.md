@@ -200,6 +200,11 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Demo video: options are no longer dropped when the script re-runs itself through
+  `demo-video-env` (the tools are not on PATH by default). Before, `--real` and
+  `--use-running-server` were lost on that re-run, so `make-my-vscode-video.sh` behaved like
+  the sample route and refused a running server.
+
 - The demo video scripts are reorganised: two commands, `scripts/demo-video/make-sample-video.sh`
   (a throwaway VS Code on the seeded demo database) and `make-my-vscode-video.sh` (your own
   VS Code, in presentation mode); everything else, including `shots.json`, is in
