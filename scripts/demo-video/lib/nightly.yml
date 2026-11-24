@@ -108,13 +108,13 @@ jobs:
       - name: Render cards
         env:
           CHROMIUM: google-chrome
-        run: node scripts/demo-video/build-cards.mjs --force
+        run: node scripts/demo-video/lib/build-cards.mjs --force
 
       - name: Capture VS Code
         env:
           MIND_CAPTURE_NO_SANDBOX: "1"
           MIND_CAPTURE_CONFIRM: demo
-        run: bash scripts/demo-video/capture-vscode.sh --install --xvfb --force
+        run: bash scripts/demo-video/lib/capture-vscode.sh --install --xvfb --force
 
       - uses: actions/setup-java@v4
         with:
@@ -138,18 +138,18 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash scripts/demo-video/capture-android.sh --reset --force
+          script: bash scripts/demo-video/lib/capture-android.sh --reset --force
 
       - name: Mask and check for PII
         run: |
-          node scripts/demo-video/mask.mjs
-          node scripts/demo-video/mask.mjs --check
+          node scripts/demo-video/lib/mask.mjs
+          node scripts/demo-video/lib/mask.mjs --check
 
       - name: Pass 1 — silent video
-        run: node scripts/demo-video/pass1-video.mjs --allow-missing
+        run: node scripts/demo-video/lib/pass1-video.mjs --allow-missing
 
       - name: Pass 2 — audio and mux
-        run: node scripts/demo-video/pass2-audio.mjs
+        run: node scripts/demo-video/lib/pass2-audio.mjs
 
       - name: Upload the draft
         if: always()

@@ -18,7 +18,7 @@ Then in shots.json:
 
     "voice": {
       "engine": "command",
-      "command": "~/.venvs/chatterbox/bin/python scripts/demo-video/say-clone.py",
+      "command": "~/.venvs/chatterbox/bin/python scripts/demo-video/lib/say-clone.py",
       "sample": "models/my-voice.wav"
     }
 

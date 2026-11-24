@@ -2,8 +2,8 @@
 /**
  * Pass 2: narration -> audio -> muxed video.
  *
- *   node scripts/demo-video/pass2-audio.mjs --tts-only      # render speech, write out/narration.json
- *   node scripts/demo-video/pass2-audio.mjs [--trim]        # fit to pass 1's slots and mux
+ *   node scripts/demo-video/lib/pass2-audio.mjs --tts-only      # render speech, write out/narration.json
+ *   node scripts/demo-video/lib/pass2-audio.mjs [--trim]        # fit to pass 1's slots and mux
  *        [--engine piper|espeak|command] [--voice NAME] [--download-voice] [--music FILE]
  *
  * Run --tts-only first: it renders one clip per shot and records how long each
@@ -26,6 +26,8 @@ import path from "node:path";
 import { loadProject, mediaDuration } from "./lib.mjs";
 
 const here = import.meta.dirname;
+// models/ is beside lib/ (git-ignored); out/ is at the repo root.
+const base = path.join(here, "..");
 const argv = process.argv.slice(2);
 const value = (name, fallback) => {
   const index = argv.indexOf(name);
@@ -35,7 +37,7 @@ const flag = (name) => argv.includes(name);
 
 const shotsPath = path.resolve(value("--shots", path.join(here, "shots.json")));
 const { shots, settings } = loadProject(shotsPath);
-const outDir = path.resolve(value("--out", path.join(here, "..", "..", "out")));
+const outDir = path.resolve(value("--out", path.join(base, "..", "..", "out")));
 const ttsDir = path.join(outDir, "work", "tts");
 const video = path.resolve(value("--video", path.join(outDir, "video-silent.mp4")));
 const captions = path.resolve(value("--captions", path.join(outDir, "captions.srt")));
@@ -47,10 +49,10 @@ const ffmpeg = process.env.FFMPEG || "ffmpeg";
 
 const voice = value("--voice", process.env.PIPER_VOICE || settings.voice.piperVoice);
 const model = path.resolve(
-  value("--model", process.env.PIPER_MODEL || path.join(here, "models", `${voice}.onnx`)),
+  value("--model", process.env.PIPER_MODEL || path.join(base, "models", `${voice}.onnx`)),
 );
 const command = value("--command", process.env.MIND_TTS_COMMAND || settings.voice.command);
-const sample = settings.voice.sample ? path.resolve(here, settings.voice.sample) : "";
+const sample = settings.voice.sample ? path.resolve(base, settings.voice.sample) : "";
 
 mkdirSync(ttsDir, { recursive: true });
 

@@ -4,8 +4,8 @@
  * matches, using adb + uiautomator. Keeps the Android capture script free of
  * hard-coded coordinates.
  *
- *   node scripts/demo-video/tap-text.mjs "Pair"
- *   node scripts/demo-video/tap-text.mjs --last "Capture"   # dialog button
+ *   node scripts/demo-video/lib/tap-text.mjs "Pair"
+ *   node scripts/demo-video/lib/tap-text.mjs --last "Capture"   # dialog button
  *
  * ADB_SERIAL selects a device; ADB overrides the adb binary.
  */

@@ -1,5 +1,18 @@
 # Demo video pipeline
 
+Two commands, one per way of filming VS Code:
+
+```bash
+./scripts/demo-video/make-sample-video.sh       # a throwaway VS Code on the seeded demo database
+./scripts/demo-video/make-my-vscode-video.sh    # your own VS Code, in presentation mode
+```
+
+Both take the same options (`--help`) and write `out/demo.mp4` at the repo root.
+Everything else is in `lib/`: the scripts, `shots.json` (pace, voice, shots),
+the cards, `shell.nix`, and the nightly workflow. `frames/`, `models/`, and
+`work/` beside `lib/` are generated and git-ignored; `frames/` can hold real
+screenshots until they are masked.
+
 Produces the submission video from **real recordings** of the running app:
 pass 1 assembles a silent, captioned video; pass 2 adds the voiceover and muxes
 it. Nothing about the UI is redrawn. VS Code shots are screen recordings, so
@@ -60,7 +73,7 @@ ffmpeg. No npm package is added.
 On NixOS:
 
 ```bash
-nix-shell scripts/demo-video/shell.nix
+nix-shell scripts/demo-video/lib/shell.nix
 ```
 
 or, without the shell file:
@@ -85,12 +98,12 @@ users.users.<you>.extraGroups = [ "kvm" ];
 
 ```bash
 bash scripts/build-extension.sh                    # presentation mode needs the current extension
-node scripts/demo-video/pass2-audio.mjs --tts-only --download-voice   # sets each shot's length
-bash scripts/demo-video/record-vscode.sh           # all shots; or name one: ... 04-queue
-node scripts/demo-video/mask.mjs && node scripts/demo-video/mask.mjs --check
+node scripts/demo-video/lib/pass2-audio.mjs --tts-only --download-voice   # sets each shot's length
+bash scripts/demo-video/lib/record-vscode.sh           # all shots; or name one: ... 04-queue
+node scripts/demo-video/lib/mask.mjs && node scripts/demo-video/lib/mask.mjs --check
 ```
 
-or all of it: `./scripts/demo-video/make-demo-video.sh --real`.
+or all of it: `./scripts/demo-video/make-my-vscode-video.sh`.
 
 - Backends: Sway (`swaymsg`, `wtype`, `wf-recorder`) or X11 (`xdotool`, ffmpeg
   `x11grab`), picked automatically. Other Wayland compositors are not supported.
@@ -112,7 +125,7 @@ or all of it: `./scripts/demo-video/make-demo-video.sh --real`.
 | Option | Setting | Notes |
 | --- | --- | --- |
 | A different Piper voice | `"engine": "piper", "piperVoice": "<name>"` | Local, fast, free. Default is now `en_US-joe-medium` (male, CC0). Other male voices with permissive licenses: `en_US-john-medium` and `en_US-bryce-medium` and `en_US-norman-medium` (public domain), `en_US-mike-medium` (CC0), `en_US-sam-medium` (Apache-2.0). `en_US-ryan-high` sounds good but its data is CC BY-NC-SA (non-commercial). Check each model card. `--download-voice` fetches the one you name. |
-| Your own voice, cloned | `"engine": "command"`, `"command": "<venv>/bin/python scripts/demo-video/say-clone.py"`, `"sample": "models/my-voice.wav"` | Chatterbox (Resemble AI, MIT), local: a 10 to 30 second clean recording of you is enough, and every line is then spoken in your voice. Needs Python and PyTorch, a few GB of weights on first run, and a GPU to be quick. Keep the sample in `models/`, which git ignores; pass 2 refuses a sample git would commit. |
+| Your own voice, cloned | `"engine": "command"`, `"command": "<venv>/bin/python scripts/demo-video/lib/say-clone.py"`, `"sample": "models/my-voice.wav"` | Chatterbox (Resemble AI, MIT), local: a 10 to 30 second clean recording of you is enough, and every line is then spoken in your voice. Needs Python and PyTorch, a few GB of weights on first run, and a GPU to be quick. Keep the sample in `models/`, which git ignores; pass 2 refuses a sample git would commit. |
 | Any other engine | `"engine": "command"`, `"command": "..."` | Any program that reads text on stdin and writes a WAV to `$OUT`. `$SAMPLE` is passed too. |
 | espeak-ng | `"engine": "espeak"` or `--espeak` | Robotic; for timing drafts only. |
 
@@ -126,7 +139,7 @@ To compare voices, render the title line in each and listen:
 
 ```bash
 for v in en_US-joe-medium en_US-john-medium en_US-norman-medium; do
-  node scripts/demo-video/pass2-audio.mjs --tts-only --voice "$v" --download-voice --out "out/try-$v"
+  node scripts/demo-video/lib/pass2-audio.mjs --tts-only --voice "$v" --download-voice --out "out/try-$v"
 done   # out/try-*/work/tts/01-title.raw.wav
 ```
 
@@ -137,18 +150,18 @@ npm run demo:seed                 # synthetic signals through the real pipeline
 npm run demo:serve                # http://127.0.0.1:8787, demo.db
 
 bash scripts/build-extension.sh
-node scripts/demo-video/build-cards.mjs          # 01-title, 02-overview
+node scripts/demo-video/lib/build-cards.mjs          # 01-title, 02-overview
 
-MIND_CAPTURE_CONFIRM=demo bash scripts/demo-video/capture-vscode.sh --install
-# or: MIND_CAPTURE_CONFIRM=demo bash scripts/demo-video/capture-vscode.sh --install --xvfb
+MIND_CAPTURE_CONFIRM=demo bash scripts/demo-video/lib/capture-vscode.sh --install
+# or: MIND_CAPTURE_CONFIRM=demo bash scripts/demo-video/lib/capture-vscode.sh --install --xvfb
 
-bash scripts/demo-video/capture-android.sh --reset             # emulator/phone
+bash scripts/demo-video/lib/capture-android.sh --reset             # emulator/phone
 
-node scripts/demo-video/mask.mjs                 # frames/ -> frames/masked/
-node scripts/demo-video/mask.mjs --check         # OCR gate
+node scripts/demo-video/lib/mask.mjs                 # frames/ -> frames/masked/
+node scripts/demo-video/lib/mask.mjs --check         # OCR gate
 
-node scripts/demo-video/pass1-video.mjs          # silent video + captions.srt
-node scripts/demo-video/pass2-audio.mjs --download-voice
+node scripts/demo-video/lib/pass1-video.mjs          # silent video + captions.srt
+node scripts/demo-video/lib/pass2-audio.mjs --download-voice
 ```
 
 ## One command
@@ -156,10 +169,10 @@ node scripts/demo-video/pass2-audio.mjs --download-voice
 On this workstation the dotfiles install `demo-video-env` (see
 `~/.data/configuration/modules/demo-video.nix`), which carries the ffmpeg,
 Chromium, Piper, Xvfb and Android tools. Elsewhere use `nix-shell
-scripts/demo-video/shell.nix`. Then:
+scripts/demo-video/lib/shell.nix`. Then:
 
 ```bash
-./scripts/demo-video/make-demo-video.sh
+./scripts/demo-video/make-sample-video.sh
 ```
 
 It seeds `demo.db` if missing, starts the demo server itself, rebuilds the
@@ -225,7 +238,7 @@ frames as well. `--debug` prints what OCR matched.
 
 ## Nightly CI
 
-`scripts/demo-video/nightly.yml` is a complete draft workflow: Ollama model,
+`scripts/demo-video/lib/nightly.yml` is a complete draft workflow: Ollama model,
 demo seed, VS Code capture under Xvfb, emulator capture, masking gate, both
 passes, artifact upload.
 

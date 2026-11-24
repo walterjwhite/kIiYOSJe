@@ -8,7 +8,9 @@ Hand **§1 Prompt** and **§4 Voiceover script** to the video tool (or to the
 person recording and narrating). The rest is preparation and guardrails.
 
 To produce it from real screenshots instead, with a silent video pass and a
-separate audio pass, see `scripts/demo-video/README.md`.
+separate audio pass, see `scripts/demo-video/lib/README.md`. To build it, run
+`scripts/demo-video/make-sample-video.sh` (the sample instance) or
+`scripts/demo-video/make-my-vscode-video.sh` (your own VS Code).
 
 ## 0. At a glance
 

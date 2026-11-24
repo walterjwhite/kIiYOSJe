@@ -2,8 +2,8 @@
 #
 # Record the VS Code part of the demo as real video, from your own VS Code.
 #
-#   ./scripts/demo-video/record-vscode.sh            # every shot with "open" or "manual" in shots.json
-#   ./scripts/demo-video/record-vscode.sh 04-queue   # one shot
+#   ./scripts/demo-video/lib/record-vscode.sh            # every shot with "open" or "manual" in shots.json
+#   ./scripts/demo-video/lib/record-vscode.sh 04-queue   # one shot
 #
 # It opens a new window of your normal VS Code (your profile, extensions, and
 # server connection), turns on mind's presentation mode in that window so every
@@ -43,9 +43,10 @@ WINDOW_WAIT=30         # seconds to wait for the new VS Code window
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"
-FRAMES="$HERE/frames"
-WORK="$HERE/work"
+BASE="$(cd "$HERE/.." && pwd)"
+ROOT="$(cd "$BASE/../.." && pwd)"
+FRAMES="$BASE/frames"
+WORK="$BASE/work"
 PROFILE=""
 FORCE=0
 MANUAL=1
@@ -77,7 +78,7 @@ missing=""
 for tool in "${needed[@]}"; do command -v "$tool" >/dev/null || missing="$missing $tool"; done
 if [[ -n "$missing" ]]; then
   echo "error: missing tools for the $BACKEND backend:$missing" >&2
-  echo "       nix-shell scripts/demo-video/shell.nix" >&2
+  echo "       nix-shell scripts/demo-video/lib/shell.nix" >&2
   exit 1
 fi
 if [[ "$BACKEND" == "wayland" && -z "${SWAYSOCK:-}" ]]; then
@@ -282,4 +283,4 @@ while IFS=$'\t' read -r id seconds how what; do
 done <<<"$PLAN"
 
 echo
-echo "clips in $FRAMES; next: node scripts/demo-video/mask.mjs && node scripts/demo-video/mask.mjs --check"
+echo "clips in $FRAMES; next: node scripts/demo-video/lib/mask.mjs && node scripts/demo-video/lib/mask.mjs --check"

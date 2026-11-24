@@ -2,7 +2,7 @@
 /**
  * Mask sensitive regions on the captured frames and recordings, then check them.
  *
- *   node scripts/demo-video/mask.mjs [--frames DIR] [--out DIR] [--check]
+ *   node scripts/demo-video/lib/mask.mjs [--frames DIR] [--out DIR] [--check]
  *
  * Raw captures in frames/ are never modified: every PNG and recording (.mp4,
  * .mkv, .webm) is copied to frames/masked/ and the masks declared on its shot
@@ -32,6 +32,8 @@ import path from "node:path";
 import { loadProject, VIDEO_EXTENSIONS } from "./lib.mjs";
 
 const here = import.meta.dirname;
+// frames/ is beside lib/ (git-ignored).
+const base = path.join(here, "..");
 const argv = process.argv.slice(2);
 const value = (name, fallback) => {
   const index = argv.indexOf(name);
@@ -40,8 +42,8 @@ const value = (name, fallback) => {
 const flag = (name) => argv.includes(name);
 
 const shotsPath = path.resolve(value("--shots", path.join(here, "shots.json")));
-const frameDir = path.resolve(value("--frames", path.join(here, "frames")));
-const outDir = path.resolve(value("--out", path.join(here, "frames", "masked")));
+const frameDir = path.resolve(value("--frames", path.join(base, "frames")));
+const outDir = path.resolve(value("--out", path.join(base, "frames", "masked")));
 const radius = Number(value("--radius", "18"));
 const check = flag("--check");
 const warnOnly = flag("--warn");

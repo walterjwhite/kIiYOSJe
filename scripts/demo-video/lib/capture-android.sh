@@ -30,7 +30,8 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FRAMES="$HERE/frames"
+BASE="$(cd "$HERE/.." && pwd)"
+FRAMES="$BASE/frames"
 PHONE_SERVER="http://10.0.2.2:8787"
 API="http://127.0.0.1:8787"
 RESET=0
@@ -152,4 +153,4 @@ else
 fi
 
 echo
-echo "frames in $FRAMES; next: node scripts/demo-video/mask.mjs"
+echo "frames in $FRAMES; next: node scripts/demo-video/lib/mask.mjs"

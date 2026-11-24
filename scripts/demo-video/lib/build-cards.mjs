@@ -2,7 +2,7 @@
 /**
  * Render the two non-screenshot cards (title, overview) to PNG frames.
  *
- *   node scripts/demo-video/build-cards.mjs [--frames DIR] [--force]
+ *   node scripts/demo-video/lib/build-cards.mjs [--frames DIR] [--force]
  *
  * Everything else in the video is a real screenshot. These two are the only
  * typographic cards, and they are rendered from cards/*.html so they can be
@@ -14,10 +14,12 @@ import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
 const here = import.meta.dirname;
+// frames/ is beside lib/ (git-ignored).
+const base = path.join(here, "..");
 const argv = process.argv.slice(2);
 const framesIndex = argv.indexOf("--frames");
 const frameDir = path.resolve(
-  framesIndex >= 0 && argv[framesIndex + 1] ? argv[framesIndex + 1] : path.join(here, "frames"),
+  framesIndex >= 0 && argv[framesIndex + 1] ? argv[framesIndex + 1] : path.join(base, "frames"),
 );
 const force = argv.includes("--force");
 const chromium = process.env.CHROMIUM || "chromium";

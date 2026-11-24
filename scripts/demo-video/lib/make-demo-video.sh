@@ -2,7 +2,8 @@
 #
 # Build the demo video from real captures in one command.
 #
-#   ./scripts/demo-video/make-demo-video.sh
+#   ./scripts/demo-video/make-sample-video.sh      (this script)
+#   ./scripts/demo-video/make-my-vscode-video.sh   (this script with --real)
 #
 # Steps: verify the toolchain, seed demo.db if it is missing, start the demo
 # server (or refuse if something is already on 8787), build the extension and
@@ -11,7 +12,7 @@
 #
 # The tools are not on PATH by default. On this workstation the dotfiles install
 # `demo-video-env`; the script re-execs through it automatically. Elsewhere:
-# nix-shell scripts/demo-video/shell.nix.
+# nix-shell scripts/demo-video/lib/shell.nix.
 #
 # Two ways to film the VS Code part:
 #   default  screenshots of a throwaway VS Code against the seeded demo database
@@ -45,9 +46,11 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"
+# lib/ holds the scripts; frames/, models/, and work/ (git-ignored) sit beside it.
+BASE="$(cd "$HERE/.." && pwd)"
+ROOT="$(cd "$BASE/../.." && pwd)"
 OUT="$ROOT/out"
-FRAMES="$HERE/frames"
+FRAMES="$BASE/frames"
 DEMO_DB="${MIND_DEMO_DB:-$HOME/.data/kIiYOSJe/mind/demo.db}"
 TOKEN_FILE="${MIND_TOKEN_FILE:-$HOME/.config/kIiYOSJe/mind/token}"
 SERVER_URL="${MIND_SERVER_URL:-http://127.0.0.1:8787}"
@@ -122,11 +125,21 @@ if [[ "$SEED" == "1" && "$USE_RUNNING" == "1" ]]; then
 fi
 
 if [[ "$DRY" == "1" ]]; then
-  echo "plan:"
-  echo "  1. seed $DEMO_DB if missing (or --seed to force)"
-  echo "  2. start npm run demo:serve on $SERVER_URL; refuse if it is already serving"
+  if [[ "$REAL" == "1" ]]; then
+    echo "plan (your own VS Code, presentation mode):"
+    echo "  1. no seeding: your VS Code shows your own server"
+    echo "  2. use the server already on $SERVER_URL"
+  else
+    echo "plan (sample instance):"
+    echo "  1. seed $DEMO_DB if missing (or --seed to force)"
+    echo "  2. start npm run demo:serve on $SERVER_URL; refuse if it is already serving"
+  fi
   echo "  3. build the extension if its .vsix is stale, and render the cards"
-  echo "  4. capture VS Code$( [[ "$SKIP_VSCODE" == 1 ]] && echo ' (skipped)' )"
+  if [[ "$REAL" == "1" ]]; then
+    echo "  4. record your VS Code as video (record-vscode.sh)$( [[ "$SKIP_VSCODE" == 1 ]] && echo ' (skipped)' )"
+  else
+    echo "  4. capture a throwaway VS Code as screenshots (capture-vscode.sh)$( [[ "$SKIP_VSCODE" == 1 ]] && echo ' (skipped)' )"
+  fi
   echo "  5. capture Android if adb shows a device$( [[ "$SKIP_ANDROID" == 1 ]] && echo ' (skipped)' )"
   echo "  6. mask + PII gate"
   echo "  7. pass 1 (silent)$( [[ "$STRICT" == 1 ]] && echo ', strict' || echo ', slates allowed' )"
@@ -165,7 +178,7 @@ if [[ "${MIND_DEMO_REEXEC:-0}" != "1" ]]; then
       MIND_DEMO_REEXEC=1 exec demo-video-env "$0" "$@"
     fi
     echo "error: missing tools:$missing" >&2
-    echo "run 'demo-video-env $0' on this workstation, or enter nix-shell scripts/demo-video/shell.nix" >&2
+    echo "run 'demo-video-env $0' on this workstation, or enter nix-shell scripts/demo-video/lib/shell.nix" >&2
     exit 1
   fi
 fi
@@ -278,7 +291,7 @@ node "$HERE/build-cards.mjs"
 pass2_engine=()
 if [[ "$ENGINE" == "espeak" ]]; then
   pass2_engine+=(--engine espeak)
-elif [[ "$(node -e 'console.log(require("./scripts/demo-video/shots.json").settings?.voice?.engine ?? "piper")')" == "piper" ]] && command -v piper >/dev/null; then
+elif [[ "$(node -e 'console.log(require("./scripts/demo-video/lib/shots.json").settings?.voice?.engine ?? "piper")')" == "piper" ]] && command -v piper >/dev/null; then
   pass2_engine+=(--download-voice)
 fi
 if [[ "$NO_AUDIO" == "0" ]]; then
@@ -328,7 +341,7 @@ node "$HERE/mask.mjs" --check
 missing="$(node -e '
   const fs = require("node:fs");
   const path = require("node:path");
-  const shots = JSON.parse(fs.readFileSync("scripts/demo-video/shots.json", "utf8")).shots;
+  const shots = JSON.parse(fs.readFileSync("scripts/demo-video/lib/shots.json", "utf8")).shots;
   const dir = "scripts/demo-video/frames/masked";
   const has = (id) => [".mp4", ".mkv", ".webm", ".png"].some((e) => fs.existsSync(path.join(dir, id + e)));
   console.log(shots.filter((s) => !has(s.id)).map((s) => s.id).join(" "));

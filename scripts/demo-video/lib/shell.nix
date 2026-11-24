@@ -1,6 +1,6 @@
 # NixOS tools for producing the demo video.
 #
-#   nix-shell scripts/demo-video/shell.nix
+#   nix-shell scripts/demo-video/lib/shell.nix
 #
 # ffmpeg does the assembly, masking, probing and muxing. Chromium renders the
 # two cards. tesseract backs the PII check. piper-tts is the good voice and

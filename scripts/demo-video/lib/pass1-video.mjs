@@ -2,7 +2,7 @@
 /**
  * Pass 1: recordings and stills -> silent video + captions.
  *
- *   node scripts/demo-video/pass1-video.mjs [--frames DIR] [--out DIR] [--no-burn]
+ *   node scripts/demo-video/lib/pass1-video.mjs [--frames DIR] [--out DIR] [--no-burn]
  *
  * Input per shot in shots.json, normally in frames/masked/ (mask.mjs output):
  *   <id>.mp4 | .mkv | .webm   a screen recording, kept as video so animations and
@@ -22,6 +22,8 @@ import path from "node:path";
 import { loadProject, mediaDuration, readNarration, resolveDurations, sourceFor } from "./lib.mjs";
 
 const here = import.meta.dirname;
+// frames/ is beside lib/ (git-ignored); out/ is at the repo root.
+const base = path.join(here, "..");
 const argv = process.argv.slice(2);
 const value = (name, fallback) => {
   const index = argv.indexOf(name);
@@ -30,8 +32,8 @@ const value = (name, fallback) => {
 const flag = (name) => argv.includes(name);
 
 const shotsPath = path.resolve(value("--shots", path.join(here, "shots.json")));
-const frameDir = path.resolve(value("--frames", path.join(here, "frames", "masked")));
-const outDir = path.resolve(value("--out", path.join(here, "..", "..", "out")));
+const frameDir = path.resolve(value("--frames", path.join(base, "frames", "masked")));
+const outDir = path.resolve(value("--out", path.join(base, "..", "..", "out")));
 const workDir = path.join(outDir, "work");
 const ffmpeg = process.env.FFMPEG || "ffmpeg";
 const allowMissing = flag("--allow-missing");

@@ -200,6 +200,12 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- The demo video scripts are reorganised: two commands, `scripts/demo-video/make-sample-video.sh`
+  (a throwaway VS Code on the seeded demo database) and `make-my-vscode-video.sh` (your own
+  VS Code, in presentation mode); everything else, including `shots.json`, is in
+  `scripts/demo-video/lib/`. Generated `frames/`, `models/`, and `work/` stay where they were,
+  still git-ignored. Run `lib/make-demo-video.sh` directly only if you need to.
+
 - Learnings view: a suggested new Direction is titled with the sender alone (no "Add a
   Direction for" in front), and the section is called "Suggested changes", without a count.
 

@@ -31,9 +31,10 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"
+BASE="$(cd "$HERE/.." && pwd)"
+ROOT="$(cd "$BASE/../.." && pwd)"
 
-FRAMES="$HERE/frames"
+FRAMES="$BASE/frames"
 WORKSPACE="$ROOT"
 WIDTH=1920
 HEIGHT=1080
@@ -67,9 +68,9 @@ if ! command -v maim >/dev/null && ! command -v ffmpeg >/dev/null; then
   exit 1
 fi
 
-PROFILE="$HERE/work/vscode-profile-$$"
-EXTENSIONS="$HERE/work/vscode-extensions"
-mkdir -p "$FRAMES" "$PROFILE/User" "$EXTENSIONS" "$HERE/work"
+PROFILE="$BASE/work/vscode-profile-$$"
+EXTENSIONS="$BASE/work/vscode-extensions"
+mkdir -p "$FRAMES" "$PROFILE/User" "$EXTENSIONS" "$BASE/work"
 # A brand-new profile opens the Copilot sign-in/welcome dialog, which takes
 # focus and swallows the command-palette keystrokes. Turn those prompts off.
 cat > "$PROFILE/User/settings.json" <<'JSON'
@@ -105,7 +106,7 @@ if [[ "$XVFB" == "1" ]]; then
     display_num=$((display_num + 1))
   done
   export DISPLAY=":${display_num}"
-  Xvfb "$DISPLAY" -screen 0 "${WIDTH}x${HEIGHT}x24" -nolisten tcp >"$HERE/work/xvfb.log" 2>&1 &
+  Xvfb "$DISPLAY" -screen 0 "${WIDTH}x${HEIGHT}x24" -nolisten tcp >"$BASE/work/xvfb.log" 2>&1 &
   XVFB_PID=$!
   ready=0
   for _ in $(seq 1 100); do
@@ -114,8 +115,8 @@ if [[ "$XVFB" == "1" ]]; then
     sleep 0.1
   done
   if [[ "$ready" != "1" ]]; then
-    echo "error: Xvfb did not come up on $DISPLAY (see $HERE/work/xvfb.log)" >&2
-    tail -n 5 "$HERE/work/xvfb.log" >&2 || true
+    echo "error: Xvfb did not come up on $DISPLAY (see $BASE/work/xvfb.log)" >&2
+    tail -n 5 "$BASE/work/xvfb.log" >&2 || true
     exit 1
   fi
   openbox >/dev/null 2>&1 &
@@ -176,7 +177,7 @@ code --user-data-dir "$PROFILE" --extensions-dir "$EXTENSIONS" \
   "${ELECTRON_ARGS[@]}" \
   --new-window --disable-workspace-trust --skip-welcome --skip-release-notes \
   ${MIND_CAPTURE_NO_SANDBOX:+--no-sandbox} \
-  "$WORKSPACE" >"$HERE/work/vscode.log" 2>&1 &
+  "$WORKSPACE" >"$BASE/work/vscode.log" 2>&1 &
 LAUNCH_PID=$!
 
 # Pick the largest visible VS Code window. The search also returns transient and
@@ -211,12 +212,12 @@ for _ in $(seq 1 "$WAIT"); do
   sleep 1
 done
 if [[ -z "$WID" ]]; then
-  echo "error: no VS Code window appeared after ${WAIT}s (see $HERE/work/vscode.log)" >&2
+  echo "error: no VS Code window appeared after ${WAIT}s (see $BASE/work/vscode.log)" >&2
   echo "--- visible windows on ${DISPLAY}" >&2
   for id in $(xdotool search --onlyvisible --name '.*' 2>/dev/null | tail -n 8); do
     echo "    $id $(xdotool getwindowname "$id" 2>/dev/null)" >&2
   done
-  tail -n 20 "$HERE/work/vscode.log" >&2 || true
+  tail -n 20 "$BASE/work/vscode.log" >&2 || true
   echo "hint: on Wayland use --xvfb; in containers also set MIND_CAPTURE_NO_SANDBOX=1" >&2
   exit 1
 fi
@@ -336,4 +337,4 @@ for id in 05-details 06-approve; do
 done
 
 echo
-echo "frames in $FRAMES; next: node scripts/demo-video/mask.mjs"
+echo "frames in $FRAMES; next: node scripts/demo-video/lib/mask.mjs"
