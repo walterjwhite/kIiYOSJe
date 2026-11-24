@@ -41,8 +41,10 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
 11. Each goal SHALL have Done. Done closes the goal and takes it out of the focus set, and
     writes one `goal.done` event. WHEN the goal has open sub-goals THEN the operator SHALL
     choose: done as well, or moved up one level. WHEN signals are still waiting on it THEN
-    the operator SHALL choose: moved to the parent goal, or kept in the Queue unlinked. A
-    waiting signal SHALL NOT leave the Queue because its goal was closed.
+    the operator SHALL confirm that they will be marked handled, or cancel and leave the
+    goal open. Confirming marks each waiting signal handled (acknowledged) and keeps its
+    link to the closed goal as history; the `goal.done` event records the count. A closed
+    goal is not re-opened by a later signal; that is not specified yet.
 12. Next focus set SHALL offer every open goal not in focus, at any level, overdue first
     and then by deadline, with the first ones up to the limit ticked. Confirming moves the
     current focus set to Later and focuses the ticked goals.

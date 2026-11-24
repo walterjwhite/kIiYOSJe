@@ -21,6 +21,12 @@ versions while the project is `0.x`).
   second server (port 8788), staged by `stage-demo.mjs`, so your own server keeps running.
   The server listens on `MIND_PORT` when set (1024 to 65535; default 8787).
 - Demo video subtitles are off by default (`settings.captions`: `off`, `track`, or `burn`).
+- Demo video email rule: `mask.mjs` blurs every email address OCR finds in a frame or
+  clip, where and when it appears (`settings.maskEmails`, on by default). The mask and
+  check steps skip captures from older shot lists.
+- The demo recorder pauses desktop notifications (mako, dunst, swaync) and refuses when it
+  cannot (`--allow-notifications` overrides). It stops instead of keeping a take when the
+  demo director does not confirm the shot or the VS Code window leaves the screen.
 
 - A goal can have a description. On the goal's page, Add a description (or Edit description)
   opens it in an editor tab with Markdown highlighting and the editor's preview; saving the tab
@@ -213,6 +219,12 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Marking a goal done now marks the signals still waiting on it as handled. The
+  confirmation says so and offers "Mark them handled" or Cancel; Cancel leaves the goal
+  open. The old choices (move them to the parent goal, or keep them in the Queue) are
+  gone, and `POST /goals/:id/done` no longer takes `signals`. The `goal.done` event
+  records `signalsHandled` in place of `signalsMoved` and `movedToParent`. A new signal
+  does not re-open a closed goal; that needs its own spec.
 - Demo video: options are no longer dropped when the script re-runs itself through
   `demo-video-env` (the tools are not on PATH by default). Before, `--real` and
   `--use-running-server` were lost on that re-run, so `make-my-vscode-video.sh` behaved like

@@ -142,6 +142,22 @@ or all of it: `./scripts/demo-video/make-my-vscode-video.sh`.
   extensions appear as they are. The window opens with no folder. Put anything
   else that must not show in `settings.defaultMasks` (pixel rectangles on every
   recorded clip), and `mask.mjs --check` OCRs one frame per second of every clip.
+- Desktop notifications are drawn over every window, so a mail pop-up lands in
+  the clip with its real address and subject. The recorder pauses them for the
+  run (mako's `do-not-disturb` mode, dunst, or swaync) and refuses when it
+  cannot, unless you pass `--allow-notifications`. mako needs the mode in its
+  config:
+
+  ```ini
+  [mode=do-not-disturb]
+  invisible=1
+  ```
+
+- The recorder waits for the demo director to confirm each shot
+  (`demo-director.ack` beside the token). If the director never turned on (the
+  palette command did not reach the window), or the VS Code window leaves the
+  screen mid-take (Sway only: another window or a workspace switch), the take
+  is deleted and the run stops instead of recording an idle or wrong window.
 - Ids stay real, because panels send them back to the server. A Direction id
   such as `work/alice` is shown as is: rename it or mask it.
 - The window is made floating at 1920x1080 (logical). A smaller screen clips it;
@@ -257,6 +273,18 @@ Blur is the default (radius 18, `--radius` to change). `solid` paints black.
 Cover the whole value plus a margin — a mask that clips the last characters
 still leaks a fragment. Raw captures in `frames/` are never modified; the
 masked copies in `frames/masked/` are what pass 1 uses.
+
+The email rule runs on every shot that is not a card (`settings.maskEmails`,
+on by default; `--no-email-mask` turns it off). `mask.mjs` OCRs each frame, and
+a frame every `settings.emailSampleSeconds` (0.5) of each recording, with
+tesseract, and blurs every word that looks like an email address in that spot,
+from a little before it appears to a little after. The logic is in
+`email-mask.mjs`. An address in a clip recorded against the sample server
+means something else was on screen, so treat a hit as a reason to look, then
+re-record: the rule hides the address, not the subject or folder names beside it.
+
+Only files named after a shot in `shots.json` are masked and checked. Older
+captures in `frames/` are listed as stale and skipped; delete them when you like.
 
 `mask.mjs --check` OCRs every masked frame and exits non-zero on anything that
 still looks like an email, phone number, card number, API key or private key.

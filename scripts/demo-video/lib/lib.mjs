@@ -23,6 +23,10 @@ export const DEFAULT_SETTINGS = {
   // "off": no subtitles in the video (captions.srt is still written beside it);
   // "track": a subtitle track players can turn on; "burn": drawn into the picture.
   captions: "off",
+  // Blur anything OCR reads as an email address (mask.mjs, email-mask.mjs).
+  maskEmails: true,
+  // How often a recording is OCR'd for the email rule, in seconds.
+  emailSampleSeconds: 0.5,
 };
 
 /** Speaking rate used to estimate a shot before any narration has been rendered. */

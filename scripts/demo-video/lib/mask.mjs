@@ -21,6 +21,16 @@
  * black over the region instead, for anything that must not be readable even
  * as a silhouette.
  *
+ * The email rule (settings.maskEmails, on by default; --no-email-mask turns it
+ * off) OCRs every frame, and a frame every settings.emailSampleSeconds of each
+ * recording, and blurs any word that looks like an email address, in that spot
+ * and for those seconds (email-mask.mjs). It is a safety net: a real address
+ * on screen means something outside the sample data was recorded, so find out
+ * what before trusting the clip.
+ *
+ * Only files named after a shot in shots.json are masked and checked; older
+ * captures left in frames/ are listed as stale and skipped.
+ *
  * --check OCRs the masked frames, and one frame per second of each recording
  * (--every N to change), with tesseract and exits 1 if it finds
  * something that still looks like an email address, a phone number, a card
@@ -29,6 +39,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
+import { emailBoxes, enableFor, mergeTimed, splitByShot } from "./email-mask.mjs";
 import { loadProject, VIDEO_EXTENSIONS } from "./lib.mjs";
 
 const here = import.meta.dirname;
@@ -53,7 +64,19 @@ const ffprobe = process.env.FFPROBE || "ffprobe";
 const { shots, settings } = loadProject(shotsPath);
 const byId = new Map(shots.map((shot) => [shot.id, shot]));
 const every = Number(value("--every", "1"));
-const isMedia = (name) => name.endsWith(".png") || VIDEO_EXTENSIONS.some((e) => name.endsWith(e));
+const maskEmails = settings.maskEmails !== false && !flag("--no-email-mask");
+const emailEvery = Number(settings.emailSampleSeconds ?? 0.5);
+/** Media for the current shot list; anything else in the folder is reported once. */
+function currentMedia(dir) {
+  const names = readdirSync(dir)
+    .filter((name) => !name.includes(".tmp."))
+    .sort();
+  const { current, stale } = splitByShot(names, [...byId.keys()]);
+  if (stale.length > 0) {
+    console.log(`stale  ${stale.join(", ")} (not in shots.json; skipped, safe to delete)`);
+  }
+  return current;
+}
 const isVideo = (name) => VIDEO_EXTENSIONS.some((e) => name.endsWith(e));
 const idOf = (name) => name.replace(/\.(png|mp4|mkv|webm)$/, "");
 
@@ -90,19 +113,68 @@ function filterFor(masks) {
       throw new Error(`bad mask ${JSON.stringify(mask)}: x, y, w and h must be positive numbers`);
     }
     const tag = `v${index}`;
+    const enable = enableFor(mask);
+    // boxblur's radius must stay under half the region's shorter side on the
+    // chroma planes too, which are half size in yuv420; two passes make up for
+    // the smaller radius on short regions such as one line of text.
+    const blur = Math.max(1, Math.min(radius, Math.floor((Math.min(w, h) / 2 - 1) / 2)));
     if (mask.mode === "solid") {
       const color =
         typeof mask.color === "string" ? mask.color.replace(/[^a-zA-Z0-9@#.]/g, "") : "black";
-      parts.push(`[${input}]drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=${color}@1:t=fill[${tag}]`);
+      parts.push(
+        `[${input}]drawbox=x=${x}:y=${y}:w=${w}:h=${h}:color=${color}@1:t=fill${enable}[${tag}]`,
+      );
     } else {
       parts.push(`[${input}]split=2[base${index}][crop${index}]`);
-      parts.push(`[crop${index}]crop=${w}:${h}:${x}:${y},boxblur=${radius}[blur${index}]`);
-      parts.push(`[base${index}][blur${index}]overlay=${x}:${y}[${tag}]`);
+      parts.push(`[crop${index}]crop=${w}:${h}:${x}:${y},boxblur=${blur}:2[blur${index}]`);
+      parts.push(`[base${index}][blur${index}]overlay=${x}:${y}${enable}[${tag}]`);
     }
     input = tag;
     output = tag;
   });
   return { filter: parts.join(";"), output };
+}
+
+function ocrTsv(file) {
+  return execFileSync("tesseract", [file, "stdout", "tsv"], {
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+}
+
+function requireTesseract(why) {
+  try {
+    execFileSync("tesseract", ["--version"], { stdio: "ignore" });
+  } catch {
+    console.error(`error: tesseract not found; it is needed ${why}.`);
+    console.error("       install it (nix shell nixpkgs#tesseract) or use demo-video-env");
+    process.exit(1);
+  }
+}
+
+/** Timed blur regions over every email address OCR finds in a frame or recording. */
+function emailMasks(source) {
+  const { width, height } = imageSize(source);
+  if (!isVideo(source)) return emailBoxes(ocrTsv(source), { width, height });
+  const dir = path.join(outDir, ".email", idOf(path.basename(source)));
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  execFileSync(
+    ffmpeg,
+    ["-hide_banner", "-loglevel", "error", "-y", "-i", source, "-vf", `fps=1/${emailEvery}`].concat(
+      [path.join(dir, "%05d.png")],
+    ),
+    { stdio: "inherit" },
+  );
+  const samples = readdirSync(dir)
+    .sort()
+    .map((name) => ({
+      t: (Number(name.slice(0, 5)) - 1) * emailEvery,
+      boxes: emailBoxes(ocrTsv(path.join(dir, name)), { width, height }),
+    }));
+  rmSync(dir, { recursive: true, force: true });
+  return mergeTimed(samples, { margin: emailEvery * 1.5 });
 }
 
 function maskFrame(source, target, masks) {
@@ -146,14 +218,7 @@ if (check) {
     console.error(`error: ${outDir} does not exist — run without --check first`);
     process.exit(1);
   }
-  try {
-    execFileSync("tesseract", ["--version"], { stdio: "ignore" });
-  } catch {
-    console.error(
-      "error: tesseract not found; install it (nix shell nixpkgs#tesseract) or skip --check",
-    );
-    process.exit(1);
-  }
+  requireTesseract("for --check");
 
   const patterns = [
     { label: "email", regex: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi },
@@ -167,9 +232,7 @@ if (check) {
     { label: "private key", regex: /BEGIN [A-Z ]*PRIVATE KEY/g },
   ];
 
-  const media = readdirSync(outDir)
-    .filter((name) => isMedia(name) && !name.includes(".tmp."))
-    .sort();
+  const media = currentMedia(outDir);
   if (media.length === 0) {
     console.error(`error: no masked frames in ${outDir} — run mask.mjs without --check first`);
     process.exit(1);
@@ -241,7 +304,9 @@ if (check) {
   for (const hit of hits) {
     console.log(`LEAK   ${hit.frame}: ${hit.label}: ${hit.match}`);
   }
-  console.log(`\n${hits.length} hit(s). Add masks to the matching shot in shots.json and rerun.`);
+  console.log(
+    `\n${hits.length} hit(s). Find out why it was on screen, then re-record the shot or add masks in shots.json, and rerun.`,
+  );
   process.exit(warnOnly ? 0 : 1);
 }
 
@@ -250,9 +315,8 @@ if (path.resolve(outDir) !== path.resolve(frameDir)) {
   mkdirSync(outDir, { recursive: true });
 }
 
-const frames = readdirSync(frameDir)
-  .filter((name) => isMedia(name) && !name.includes(".tmp."))
-  .sort();
+const frames = currentMedia(frameDir);
+if (maskEmails) requireTesseract("for the email rule (or pass --no-email-mask)");
 if (frames.length === 0) {
   console.error(`error: no frames or recordings in ${frameDir}; record or build the cards first`);
   process.exit(1);
@@ -269,6 +333,11 @@ for (const name of frames) {
   }
   const shot = byId.get(id);
   const masks = [...(shot?.card ? [] : (settings.defaultMasks ?? [])), ...(shot?.masks ?? [])];
+  const emails = maskEmails && !shot?.card ? emailMasks(source) : [];
+  if (emails.length > 0) {
+    console.log(`email  ${name}: ${emails.length} address region(s) blurred`);
+    masks.push(...emails);
+  }
   if (masks.length === 0) {
     copyFileSync(source, target);
     continue;

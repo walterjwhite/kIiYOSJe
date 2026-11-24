@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseControl } from "../src/demo-director-core.js";
+import { ackMessage, parseAck, parseControl } from "../src/demo-director-core.js";
 
 const ok = (over: Record<string, unknown> = {}) =>
   JSON.stringify({
@@ -59,6 +59,13 @@ describe("parseControl", () => {
     expect(parseControl(ok({ steps: [{ at: -1, do: "wait" }] }))).toBeNull();
     expect(parseControl("{ nope")).toBeNull();
     expect(parseControl(JSON.stringify({ seq: "x", shot: "a", steps: [] }))).toBeNull();
+  });
+
+  it("acknowledges a played shot with its seq only", () => {
+    expect(JSON.parse(ackMessage(7))).toEqual({ seq: 7 });
+    expect(parseAck(ackMessage(7))).toBe(7);
+    expect(parseAck("{ nope")).toBeNull();
+    expect(parseAck(JSON.stringify({ seq: "7" }))).toBeNull();
   });
 
   it("keeps selectors short and plain", () => {

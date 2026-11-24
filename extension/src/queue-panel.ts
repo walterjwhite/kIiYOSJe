@@ -1268,9 +1268,9 @@ export class QueuePanel extends SectionPanel {
   }
 
   /**
-   * Marks a goal done. When it still has open sub-goals or waiting messages,
-   * asks where they go first: sub-goals done too or up a level; messages to the
-   * parent goal or left in the Queue.
+   * Marks a goal done. When it has open sub-goals, asks where they go: done too or up a level.
+   * When signals are waiting on it, asks the operator to confirm they will be marked handled;
+   * cancelling leaves the goal open.
    */
   private async goalDone(goalId: string): Promise<void> {
     const goal = this.goals.find((g) => g.id === goalId);
@@ -1289,23 +1289,20 @@ export class QueuePanel extends SectionPanel {
       if (!pick) return;
       subGoals = pick === done ? "done" : "parent";
     }
-    let waiting: "stay" | "parent" = "stay";
     if (itemsForGoal(this.items, goalId).length > 0) {
-      const keep = "Keep them in the Queue";
-      const move = parent ? `Move them to “${parent.title}”` : undefined;
+      const handled = "Mark them handled";
       const pick = await vscode.window.showWarningMessage(
-        `Signals are still waiting on “${goal.title}”.`,
+        `Signals are still waiting on “${goal.title}”. Marking the goal done marks them handled.`,
         { modal: true },
-        ...(move ? [move] : []),
-        keep,
+        handled,
       );
-      if (!pick) return;
-      waiting = move && pick === move ? "parent" : "stay";
+      // Cancel leaves the goal open and the signals waiting.
+      if (pick !== handled) return;
     }
     try {
       await apiFetch(`/goals/${encodeURIComponent(goalId)}/done`, {
         method: "POST",
-        body: JSON.stringify({ signals: waiting, subGoals }),
+        body: JSON.stringify({ subGoals }),
       });
     } catch (err) {
       vscode.window.showErrorMessage(`mind: could not mark the goal done. ${String(err)}`);

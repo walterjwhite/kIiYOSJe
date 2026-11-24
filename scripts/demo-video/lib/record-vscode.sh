@@ -25,12 +25,25 @@
 #   --force          re-record shots that already have a clip
 #   --no-manual      skip the shots you perform by hand (05-details, 06-approve)
 #   --keep-open      leave the window open when done
+#   --allow-notifications  record even if desktop pop-ups cannot be paused
 #   -h, --help
 #
 # Safety: presentation mode replaces real content in mind's panels only. VS Code
 # itself (title bar, status bar, accounts, other extensions) is not changed, so
 # the new window opens with no folder, and mask.mjs --check OCRs every clip.
 # Set "defaultMasks" in shots.json for anything else on screen.
+#
+# Desktop notifications are drawn over every window and would be recorded, so
+# they are paused for the run: mako's do-not-disturb mode (which your mako
+# config must define, see below), dunst, or swaync. Without one of those it
+# refuses unless --allow-notifications is given. For mako, add to its config:
+#
+#   [mode=do-not-disturb]
+#   invisible=1
+#
+# A take is thrown away, and the run stops, if the director does not confirm
+# it started the shot or the VS Code window stops being visible mid-take
+# (another window taking the screen, a workspace switch).
 
 # ── Timing: edit these to change the pace of the recording ──────────────────
 # Shot length comes from shots.json (settings + narration). These only shape
@@ -59,6 +72,7 @@ SAMPLE_DB=""
 FORCE=0
 MANUAL=1
 KEEP_OPEN=0
+ALLOW_NOTIFICATIONS=0
 ONLY=()
 
 while [[ $# -gt 0 ]]; do
@@ -69,7 +83,8 @@ while [[ $# -gt 0 ]]; do
     --force) FORCE=1; shift ;;
     --no-manual) MANUAL=0; shift ;;
     --keep-open) KEEP_OPEN=1; shift ;;
-    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --allow-notifications) ALLOW_NOTIFICATIONS=1; shift ;;
+    -h|--help) sed -n '2,46p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $1 (try --help)" >&2; exit 2 ;;
     *) ONLY+=("$1"); shift ;;
   esac
@@ -111,7 +126,40 @@ fi
 
 # The director reads its file beside the API token (demo-director.ts).
 DIRECTOR_FILE="$(dirname "${MIND_TOKEN_FILE:-${MIND_CONFIG_DIR:-$HOME/.config/kIiYOSJe/mind}/token}")/demo-director.json"
+ACK_FILE="${DIRECTOR_FILE%.json}.ack"
 SEQ="$(date +%s)"
+ACK_WAIT=5             # seconds to wait for the director to confirm a shot
+
+# ── desktop notifications ─────────────────────────────────────────────────────
+NOTIFY_RESTORE=""
+pause_notifications() {
+  if pgrep -x mako >/dev/null && command -v makoctl >/dev/null; then
+    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/mako/config"
+    if grep -qs '^\[mode=do-not-disturb\]' "$conf"; then
+      makoctl mode -a do-not-disturb >/dev/null && NOTIFY_RESTORE="makoctl mode -r do-not-disturb"
+      makoctl dismiss --all >/dev/null 2>&1 || true
+    fi
+  elif pgrep -x dunst >/dev/null && command -v dunstctl >/dev/null; then
+    dunstctl set-paused true && NOTIFY_RESTORE="dunstctl set-paused false"
+  elif pgrep -x swaync >/dev/null && command -v swaync-client >/dev/null; then
+    swaync-client -dn >/dev/null && NOTIFY_RESTORE="swaync-client -df"
+  elif ! pgrep -x 'mako|dunst|swaync|fnott' >/dev/null; then
+    NOTIFY_RESTORE=":"   # no notification daemon running
+  fi
+  if [[ -z "$NOTIFY_RESTORE" && "$ALLOW_NOTIFICATIONS" != "1" ]]; then
+    echo "refusing: desktop notifications cannot be paused, and they would be recorded" >&2
+    echo "          (mail pop-ups show real addresses and subjects). For mako, add to" >&2
+    echo "          ~/.config/mako/config:  [mode=do-not-disturb]  invisible=1" >&2
+    echo "          or pass --allow-notifications to record anyway." >&2
+    exit 1
+  fi
+  [[ -n "$NOTIFY_RESTORE" && "$NOTIFY_RESTORE" != ":" ]] && echo "==> desktop notifications paused"
+  return 0
+}
+restore_notifications() {
+  [[ -n "$NOTIFY_RESTORE" ]] && $NOTIFY_RESTORE >/dev/null 2>&1 || true
+  NOTIFY_RESTORE=""
+}
 
 # Shot plan from shots.json: id, seconds, how to open it.
 PLAN="$(node --input-type=module -e '
@@ -206,6 +254,43 @@ show_pointer() {
   if [[ "$BACKEND" == "wayland" ]]; then swaymsg 'seat * hide_cursor 0' >/dev/null 2>&1 || true; fi
 }
 
+# The director writes the seq it started to $ACK_FILE (demo-director.ts).
+wait_ack() {
+  local seq="$1" deadline=$((SECONDS + ACK_WAIT))
+  while (( SECONDS < deadline )); do
+    [[ "$(node -e 'try { const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); console.log(m.seq) } catch {}' "$ACK_FILE")" == "$seq" ]] && return 0
+    sleep 0.1
+  done
+  return 1
+}
+
+# True while the recorded window is on screen (Sway). X11 is not checked.
+window_visible() {
+  [[ "$BACKEND" == "wayland" ]] || return 0
+  swaymsg -t get_tree | node -e '
+    let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{ const id=Number(process.argv[1]);
+      const walk=n=>{ if(n.id===id) return n; for(const k of [...(n.nodes||[]),...(n.floating_nodes||[])]){ const f=walk(k); if(f) return f; } };
+      const n=walk(JSON.parse(s)); process.exit(n && n.visible ? 0 : 1); });' "$WID"
+}
+
+# Sleeps for a take, checking twice a second that the window stays on screen.
+hold_watch() {
+  local end; end="$(node -e "console.log(Date.now() + $1 * 1000)")"
+  while (( $(date +%s%3N) < end )); do
+    window_visible || return 1
+    sleep 0.5
+  done
+}
+
+# Ends a take that cannot be trusted: no clip is kept and the run stops.
+reject_take() {
+  stop_recording
+  rm -f "$1"
+  echo "error: $2" >&2
+  echo "       $(basename "$1") was not kept. Fix that and rerun; finished shots are kept." >&2
+  exit 1
+}
+
 # One message per shot for the demo director: its steps, played from now.
 write_control() {
   SEQ=$((SEQ + 1))
@@ -267,8 +352,9 @@ fi
 
 cleanup() {
   stop_recording
+  restore_notifications
   [[ -n "$SERVER" ]] && show_pointer
-  rm -f "$DIRECTOR_FILE"
+  rm -f "$DIRECTOR_FILE" "$ACK_FILE"
   if [[ -n "$WID" ]]; then
     if [[ -n "$SERVER" ]]; then run_command "mind: Demo Director Off" 2>/dev/null || true
     else run_command "mind: Presentation Mode Off" 2>/dev/null || true; fi
@@ -290,12 +376,26 @@ fi
 sleep 3
 focus
 keys_escape
+pause_notifications
 
 if [[ -n "$SERVER" ]]; then
   echo "==> demo director on, against $SERVER"
+  rm -f "$ACK_FILE"
   run_command "mind: Demo Director On"
-  # Point the window at the sample server before the first shot.
+  # Point the window at the sample server before the first shot, and make sure
+  # the director heard it: without that every take would be an idle window.
   write_control "setup" '[]'
+  if ! wait_ack "$SEQ"; then
+    echo "    no answer from the director; trying the command once more"
+    run_command "mind: Demo Director On"
+    if ! wait_ack "$SEQ"; then
+      echo "error: the demo director did not start in the new window within ${ACK_WAIT}s." >&2
+      echo "       The palette command probably never reached VS Code. Check that" >&2
+      echo "       $( [[ "$BACKEND" == wayland ]] && echo wtype || echo xdotool ) can type into it, and that it runs the extension from" >&2
+      echo "       bash scripts/build-extension.sh (it needs the demo-director.ack change)." >&2
+      exit 1
+    fi
+  fi
   sleep 1
   hide_pointer
 else
@@ -325,11 +425,13 @@ while IFS=$'\t' read -r id seconds how what; do
 
   if [[ "$how" == "steps" ]]; then
     focus
+    window_visible || reject_take "$out" "the VS Code window is not on screen before $id"
     start_recording "$out" "$GEOM"
     sleep "$PRE_ROLL"
     write_control "$id" "$(cat "$what")"
+    wait_ack "$SEQ" || reject_take "$out" "the demo director did not start $id within ${ACK_WAIT}s"
     stage_later "$what"
-    sleep "$hold"
+    hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
     stop_recording
     echo "rec    $id ${seconds}s (director)"
     continue
@@ -342,7 +444,7 @@ while IFS=$'\t' read -r id seconds how what; do
     read -r -p "       Press Enter, then do it. Recording ${seconds}s. " </dev/tty
     focus
     start_recording "$out" "$GEOM"
-    sleep "$hold"
+    hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
     stop_recording
     echo "rec    $id ${seconds}s"
     continue
@@ -357,7 +459,7 @@ while IFS=$'\t' read -r id seconds how what; do
   start_recording "$out" "$GEOM"
   sleep "$PRE_ROLL"
   keys_enter
-  sleep "$hold"
+  hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
   stop_recording
   echo "rec    $id ${seconds}s"
 done <<<"$PLAN"

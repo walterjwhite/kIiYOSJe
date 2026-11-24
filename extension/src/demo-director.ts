@@ -5,7 +5,9 @@
  *
  * "mind: Demo Director On" starts watching `demo-director.json` beside the API
  * token (mode 600). The recorder (scripts/demo-video/lib/record-vscode.sh)
- * writes one message per shot; each new `seq` plays once. The message is checked
+ * writes one message per shot; each new `seq` plays once and is acknowledged in
+ * `demo-director.ack`, so the recorder stops instead of filming an idle window
+ * when the director never turned on. The message is checked
  * in demo-director-core.ts. Page steps go to the panel in front; the page draws
  * the cursor and refuses to click anything that approves or sends. "Off" stops
  * watching and points the extension back at its usual server.
@@ -17,7 +19,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { setServerOverride, tokenDir } from "./api-client.js";
-import { type ControlMessage, parseControl, type Step } from "./demo-director-core.js";
+import { ackMessage, type ControlMessage, parseControl, type Step } from "./demo-director-core.js";
 import { liveEvents } from "./live-events.js";
 import { SectionPanel } from "./webview-base.js";
 
@@ -26,7 +28,7 @@ const POLL_MS = 200;
 let watching: string | undefined;
 let poller: ReturnType<typeof setInterval> | undefined;
 let lastSeq = -1;
-let timers: ReturnType<typeof setTimeout>[] = [];
+const timers: ReturnType<typeof setTimeout>[] = [];
 
 export function directorFile(): string {
   return path.join(tokenDir(), "demo-director.json");
@@ -65,6 +67,18 @@ function read(file: string): void {
   if (!message || message.seq === lastSeq) return;
   lastSeq = message.seq;
   play(message);
+  acknowledge(message.seq);
+}
+
+/** Tells the recorder this shot started; it refuses to record without it. */
+function acknowledge(seq: number): void {
+  const file = path.join(tokenDir(), "demo-director.ack");
+  try {
+    fs.writeFileSync(`${file}.tmp`, ackMessage(seq), { mode: 0o600 });
+    fs.renameSync(`${file}.tmp`, file);
+  } catch {
+    // The recorder times out and says why; nothing to do here.
+  }
 }
 
 /** Runs the shot's steps at their times, from now. */

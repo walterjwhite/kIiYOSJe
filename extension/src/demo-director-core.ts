@@ -124,3 +124,25 @@ export function parseControl(text: string): ControlMessage | null {
     steps,
   };
 }
+
+/**
+ * What the director writes to `demo-director.ack` once it starts a shot, so the
+ * recorder can tell a playing director from one that never turned on.
+ */
+export function ackMessage(seq: number): string {
+  return JSON.stringify({ seq });
+}
+
+/** The seq in an ack file, or null if it is not one. */
+export function parseAck(text: string): number | null {
+  try {
+    const raw: unknown = JSON.parse(text);
+    if (raw && typeof raw === "object") {
+      const seq = (raw as Record<string, unknown>)["seq"];
+      if (Number.isInteger(seq)) return seq as number;
+    }
+  } catch {
+    // not JSON
+  }
+  return null;
+}

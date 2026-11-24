@@ -618,7 +618,7 @@ describe("Queue: next focus set and Done with waiting messages", () => {
     expect(byId.get("n-sub")?.focusedAt).not.toBeNull();
   });
 
-  it("asks where waiting signals go before marking a goal done", async () => {
+  it("confirms that waiting signals will be marked handled before marking a goal done", async () => {
     db.insert(thoughts)
       .values([
         { id: "d-parent", title: "Quarter plan", state: "goal" },
@@ -644,25 +644,76 @@ describe("Queue: next focus set and Done with waiting messages", () => {
     send({ command: "refresh" });
     await waitFor(() => host.state.html.includes("Book the venue"), "the goal");
     host.state.warnings = [];
-    host.state.nextWarning = "Move them to “Quarter plan”";
+    host.state.nextWarning = "Mark them handled";
     send({ command: "goalDone", goal: "d-child" });
     await waitFor(
       () =>
         db
           .select()
-          .from(signals)
+          .from(thoughts)
           .all()
-          .find((x) => x.id === "d-msg")?.thoughtId === "d-parent",
-      "the signal moved to the parent",
+          .find((t) => t.id === "d-child")?.state === "closed",
+      "the goal closed",
     );
-    expect(host.state.warnings[0]?.message).toBe("Signals are still waiting on “Book the venue”.");
+    expect(host.state.warnings[0]?.message).toBe(
+      "Signals are still waiting on “Book the venue”. Marking the goal done marks them handled.",
+    );
+    expect(host.state.warnings[0]?.items).toEqual(["Mark them handled"]);
+    expect(
+      db
+        .select()
+        .from(signals)
+        .all()
+        .find((x) => x.id === "d-msg")?.reviewedAt,
+    ).not.toBeNull();
+  });
+
+  it("leaves the goal open and the signals waiting when the operator cancels", async () => {
+    db.insert(thoughts)
+      .values([
+        { id: "e-parent", title: "Annual plan", state: "goal" },
+        { id: "e-child", title: "Book the caterer", state: "goal", parentId: "e-parent" },
+      ])
+      .run();
+    db.insert(signals)
+      .values({
+        id: "e-msg",
+        adapter: "gmail",
+        externalId: "e-msg",
+        sender: "caterer@example.test",
+        recipients: "[]",
+        kind: "email",
+        body: "Body",
+        receivedAt: new Date().toISOString(),
+        disposition: "escalated",
+        dedupeKey: "e-msg",
+        thoughtId: "e-child",
+      })
+      .run();
+    QueuePanel.show();
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Book the caterer"), "the goal");
+    host.state.warnings = [];
+    host.state.nextWarning = undefined;
+    send({ command: "goalDone", goal: "e-child" });
+    await waitFor(() => host.state.warnings.length > 0, "the confirmation");
+    // A refresh round trip runs after the cancelled handler has returned.
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Book the caterer"), "the goal still listed");
     expect(
       db
         .select()
         .from(thoughts)
         .all()
-        .find((t) => t.id === "d-child")?.state,
-    ).toBe("closed");
+        .find((t) => t.id === "e-child")?.state,
+    ).toBe("goal");
+    expect(
+      db
+        .select()
+        .from(signals)
+        .all()
+        .find((x) => x.id === "e-msg")?.reviewedAt,
+    ).toBeNull();
   });
 });
 

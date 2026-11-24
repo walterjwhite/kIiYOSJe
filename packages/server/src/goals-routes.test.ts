@@ -297,25 +297,34 @@ describe("POST /goals/:id/done", () => {
     expect(JSON.parse(ev?.payload ?? "{}")).toMatchObject({ goalId: "g" });
   });
 
-  it("moves signals still waiting to the parent goal when asked", async () => {
-    const { db, app } = setup();
-    addGoal(db, "parent");
-    addGoal(db, "child", { parentId: "parent" });
-    addSignal(db, "s1", "child", new Date().toISOString());
-    expect((await queue(app)).find((i) => i.signalId === "s1")?.goalId).toBe("child");
-
-    await post(app, "/goals/child/done", { signals: "parent" });
-    expect(signalGoal(db, "s1")).toBe("parent");
-    expect((await queue(app)).find((i) => i.signalId === "s1")?.goalId).toBe("parent");
-  });
-
-  it("leaves waiting signals in the Queue, unlinked, by default", async () => {
+  it("marks signals still waiting on the goal as handled", async () => {
     const { db, app } = setup();
     addGoal(db, "g");
     addSignal(db, "s1", "g", new Date().toISOString());
+    expect((await queue(app)).map((i) => i.signalId)).toContain("s1");
+
     await post(app, "/goals/g/done", {});
-    expect(signalGoal(db, "s1")).toBeNull();
-    expect((await queue(app)).find((i) => i.signalId === "s1")?.goalId).toBeNull();
+    const s1 = db.select().from(schema.signals).where(eq(schema.signals.id, "s1")).get();
+    expect(s1?.reviewedAt).not.toBeNull();
+    expect(signalGoal(db, "s1")).toBe("g");
+    expect((await queue(app)).map((i) => i.signalId)).not.toContain("s1");
+    const ev = db
+      .select()
+      .from(schema.events)
+      .all()
+      .find((e) => e.kind === "goal.done");
+    expect(JSON.parse(ev?.payload ?? "{}")).toMatchObject({ signalsHandled: 1 });
+  });
+
+  it("handles the waiting signals of sub-goals closed with it", async () => {
+    const { db, app } = setup();
+    addGoal(db, "top");
+    addGoal(db, "sub", { parentId: "top" });
+    addSignal(db, "s2", "sub", new Date().toISOString());
+    await post(app, "/goals/top/done", { subGoals: "done" });
+    expect(
+      db.select().from(schema.signals).where(eq(schema.signals.id, "s2")).get()?.reviewedAt,
+    ).not.toBeNull();
   });
 
   it("marks open sub-goals done too, or moves them up a level", async () => {
@@ -347,7 +356,7 @@ describe("POST /goals/:id/done", () => {
     addGoal(db, "g", { state: "closed" });
     expect((await post(app, "/goals/g/done", {})).status).toBe(404);
     addGoal(db, "h");
-    expect((await post(app, "/goals/h/done", { signals: "elsewhere" })).status).toBe(400);
+    expect((await post(app, "/goals/h/done", { subGoals: "elsewhere" })).status).toBe(400);
   });
 });
 

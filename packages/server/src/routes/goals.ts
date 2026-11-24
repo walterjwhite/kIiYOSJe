@@ -7,7 +7,8 @@
  * DELETE /goals/:id/focus    move a Goal to Later
  * POST   /goals/:id/prune    answer "still want this?": keep, later, or drop
  * POST   /goals/:id/done     the operator finished it: close it, and say where its
- *                            waiting signals and open sub-goals go
+ *                            waiting signals are marked handled, and where its open
+ *                            sub-goals go
  *
  * A Goal is a Thought in the `goal` state. The rules are pure and live in
  * `@mind/core` focus.ts; this file only reads and writes. Nothing here notifies.
@@ -18,6 +19,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { events, focusSettings, newId, signals, thoughts } from "@mind/core";
+import { acknowledgeSignal } from "@mind/pipeline";
 import { buildQueue } from "./queue.js";
 import {
   canFocus,
@@ -30,12 +32,6 @@ import {
 
 const PruneSchema = z.object({ choice: z.enum(["keep", "later", "drop"]) });
 const DoneSchema = z.object({
-  /**
-   * Signals still waiting: stay in the Queue unlinked, or move to the parent goal
-   * (unlinked when there is none). A signal linked to a closed goal leaves the
-   * Queue, so waiting ones are always moved off the goal.
-   */
-  signals: z.enum(["stay", "parent"]).default("stay"),
   /** Open sub-goals at every level below: done as well, or moved up one level. */
   subGoals: z.enum(["done", "parent"]).default("parent"),
 });
@@ -209,12 +205,12 @@ export function goalsRouter(db: Db) {
     const waiting = buildQueue(db)
       .filter((i) => i.goalId !== null && closing.includes(i.goalId))
       .map((i) => i.signalId);
-    const moveTo = choice.signals === "parent" ? goal.parentId : null;
+    // Each acknowledgement is its own transaction (it also dismisses proposed
+    // replies), so it runs before the close. The signals keep their link to the
+    // closed goal as its history.
+    for (const signalId of waiting) acknowledgeSignal(db, signalId, "user", { goalId: id });
 
     db.transaction((tx) => {
-      if (waiting.length > 0) {
-        tx.update(signals).set({ thoughtId: moveTo }).where(inArray(signals.id, waiting)).run();
-      }
       if (choice.subGoals === "parent") {
         tx.update(thoughts)
           .set({ parentId: goal.parentId, updatedAt: now })
@@ -228,11 +224,9 @@ export function goalsRouter(db: Db) {
     });
     record(db, "goal.done", {
       goalId: id,
-      signals: choice.signals,
       subGoals: choice.subGoals,
       closed: closing.length,
-      signalsMoved: waiting.length,
-      movedToParent: moveTo !== null,
+      signalsHandled: waiting.length,
     });
     return c.json({ ok: true, closed: closing.length });
   });
