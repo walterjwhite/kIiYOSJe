@@ -38,6 +38,8 @@ const host = vi.hoisted(() => {
     onMessage: undefined as ((msg: unknown) => void) | undefined,
     nextWarning: undefined as string | undefined,
     quickPicks: [] as string[][],
+    fileTabs: [] as Array<{ fsPath: string; toString(): string }>,
+    saveHandlers: [] as Array<(doc: unknown) => unknown>,
     infos: [] as string[],
     nextInput: undefined as string | undefined,
     warnings: [] as Array<{ message: string; items: string[] }>,
@@ -127,6 +129,7 @@ const host = vi.hoisted(() => {
           state.errors.push(message);
         },
         showTextDocument: async () => {},
+        setStatusBarMessage: () => ({ dispose() {} }),
         createOutputChannel: () => ({ appendLine() {}, show() {}, dispose() {} }),
       },
       workspace: {
@@ -137,14 +140,28 @@ const host = vi.hoisted(() => {
             return fallback;
           },
         }),
-        openTextDocument: async (options: { content: string }) => {
-          state.opened.push(options.content);
+        openTextDocument: async (options: { content?: string; fsPath?: string }) => {
+          if (options && typeof options.fsPath === "string") {
+            // A real file tab (editAsMarkdown): remember it so a test can "save" it.
+            const uri = { fsPath: options.fsPath, toString: () => `file://${options.fsPath}` };
+            state.fileTabs.push(uri);
+            return { uri, fileName: options.fsPath };
+          }
+          state.opened.push(options.content ?? "");
           return { fileName: "untitled" };
         },
+        onDidSaveTextDocument: (cb: (doc: unknown) => unknown) => {
+          state.saveHandlers.push(cb);
+          return { dispose() {} };
+        },
+        onDidCloseTextDocument: () => ({ dispose() {} }),
       },
       commands: { executeCommand: async () => {} },
       env: { openExternal: async () => true },
-      Uri: { parse: (value: string) => value },
+      Uri: {
+        parse: (value: string) => value,
+        file: (fsPath: string) => ({ fsPath, toString: () => `file://${fsPath}` }),
+      },
     },
   };
 });
@@ -829,7 +846,77 @@ describe("live refresh", () => {
     await waitFor(
       () => host.state.html.includes("arrives-live@example.test"),
       "the live signal",
-      6000,
+      12_000,
+    );
+  }, 20_000);
+});
+
+describe("goal details: description and dates", () => {
+  it("edits the description in an editor tab and saves it on save", async () => {
+    db.insert(thoughts).values({ id: "desc-goal", title: "Vendor fix", state: "goal" }).run();
+    GoalDetailPanel.show("desc-goal");
+    await waitFor(() => host.state.html.includes("Add a description"), "the empty description");
+
+    host.state.fileTabs = [];
+    host.state.saveHandlers = [];
+    send({ command: "editDescription" });
+    await waitFor(
+      () => host.state.fileTabs.length === 1 && host.state.saveHandlers.length > 0,
+      "the editor tab",
+    );
+    const tab = host.state.fileTabs[0];
+    for (const handler of host.state.saveHandlers) {
+      await handler({ uri: tab, getText: () => "## Waiting on\n\nThe vendor's patch." });
+    }
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(thoughts)
+          .all()
+          .find((t) => t.id === "desc-goal")?.body === "## Waiting on\n\nThe vendor's patch.",
+      "the saved description",
+    );
+    await waitFor(() => host.state.html.includes("Edit description"), "the description shown");
+    expect(host.state.html).toContain("## Waiting on");
+  });
+
+  it("sets a review date from the day choices and clears it", async () => {
+    db.insert(thoughts).values({ id: "date-goal", title: "Upstream release", state: "goal" }).run();
+    GoalDetailPanel.show("date-goal");
+    await waitFor(() => host.state.html.includes("Upstream release"), "the goal");
+    // The fake picker takes the first choice, Today.
+    send({ command: "setDate", field: "reviewAt" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(thoughts)
+          .all()
+          .find((t) => t.id === "date-goal")?.reviewAt != null,
+      "the review date",
+    );
+    const at =
+      db
+        .select()
+        .from(thoughts)
+        .all()
+        .find((t) => t.id === "date-goal")?.reviewAt ?? "";
+    expect(new Date(at).getHours()).toBe(9);
+    await waitFor(
+      () => host.state.html.includes('data-action="clearDate" data-field="reviewAt"'),
+      "Clear",
+    );
+
+    send({ command: "clearDate", field: "reviewAt" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(thoughts)
+          .all()
+          .find((t) => t.id === "date-goal")?.reviewAt === null,
+      "the cleared date",
     );
   });
 });

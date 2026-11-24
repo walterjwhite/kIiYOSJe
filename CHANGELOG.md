@@ -9,6 +9,14 @@ versions while the project is `0.x`).
 
 ### Added
 
+- A goal can have a description. On the goal's page, Add a description (or Edit description)
+  opens it in an editor tab with Markdown highlighting and the editor's preview; saving the tab
+  saves it. Plain text is fine. `PATCH /thoughts/:id` takes `body` (up to 20,000 characters);
+  its event records that the description changed and its length, not the text.
+- The goal's page sets Review at and Due by directly: Set… (Today, Tomorrow, Next Monday, In a
+  week, or a date) and Clear, the same choices as the Queue's Dates…. A passed review date
+  brings the goal back under "Needs a look".
+
 - Live refresh in the editor. One connection to `GET /stream/events?kindsOnly=1` (new: event
   kind, id, and time only, no payload) tells each open panel when something it shows has
   changed: Queue, Signals, Digest, Learnings, Model Trace, System Events, Journal,

@@ -21,6 +21,8 @@ import {
   interruptionsToShow,
   isBreak,
 } from "./interruptions.js";
+import { pickDay } from "./date-choices.js";
+import { goalDateIso } from "./goal-dates.js";
 import { type QueueItem, runItemAction } from "./queue-actions.js";
 import { itemSearchText } from "./queue-search.js";
 import {
@@ -29,8 +31,6 @@ import {
   groupByDate,
   inView,
   localDate,
-  nextMonday,
-  parsePlanDate,
   planLabel,
   planState,
   type QueueView,
@@ -736,32 +736,13 @@ export class QueuePanel extends SectionPanel {
   }
 
   /** undefined = cancelled, null = backlog, otherwise a date. */
-  private async pickDate(
+  private pickDate(
     today: string,
     placeHolder = "Plan this for…",
     noneLabel = "Backlog",
     noneDescription = "no plan",
   ): Promise<string | null | undefined> {
-    const fmt = (d: string) => planLabel(d, today);
-    const choices: Array<{ label: string; description?: string; date: string | null | "custom" }> =
-      [
-        { label: "Today", description: today, date: today },
-        { label: "Tomorrow", description: addDays(today, 1), date: addDays(today, 1) },
-        { label: "Next Monday", description: fmt(nextMonday(today)), date: nextMonday(today) },
-        { label: "In a week", description: fmt(addDays(today, 7)), date: addDays(today, 7) },
-        { label: "Pick a date…", date: "custom" },
-        { label: noneLabel, description: noneDescription, date: null },
-      ];
-    const picked = await vscode.window.showQuickPick(choices, { placeHolder });
-    if (!picked) return undefined;
-    if (picked.date !== "custom") return picked.date;
-    const typed = await vscode.window.showInputBox({
-      prompt: "Date to deal with this (YYYY-MM-DD)",
-      value: addDays(today, 2),
-      validateInput: (v) =>
-        parsePlanDate(v, today) ? undefined : "Enter a real date, today or later: YYYY-MM-DD",
-    });
-    return typed === undefined ? undefined : parsePlanDate(typed, today);
+    return pickDay(today, placeHolder, noneLabel, noneDescription);
   }
 
   private async savePlan(ids: string[], date: string | null): Promise<void> {
@@ -915,15 +896,7 @@ export class QueuePanel extends SectionPanel {
       "remove the date",
     );
     if (date === undefined) return;
-    // A review date is the start of that day; a deadline is the end of it.
-    const [y, m, d] = (date ?? "").split("-").map(Number);
-    const when =
-      date === null
-        ? null
-        : what.field === "reviewAt"
-          ? new Date(y as number, (m as number) - 1, d as number, 9, 0, 0).toISOString()
-          : new Date(y as number, (m as number) - 1, d as number, 17, 0, 0).toISOString();
-    await this.patchGoal(goalId, { [what.field]: when }, "save the date");
+    await this.patchGoal(goalId, { [what.field]: goalDateIso(what.field, date) }, "save the date");
   }
 
   private post(message: unknown): void {

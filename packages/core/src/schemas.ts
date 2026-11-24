@@ -242,6 +242,8 @@ export const UpdateThoughtRequestSchema = z.object({
   escalateBy: z.string().datetime().nullable().optional(),
   /** Renames the thought. */
   title: z.string().trim().min(1).optional(),
+  /** A goal's description, written by the operator; Markdown by convention. Empty clears it. */
+  body: z.string().max(20_000).optional(),
   /** Moves a goal under another goal, or to top level with null. */
   parentId: z.string().nullable().optional(),
 });

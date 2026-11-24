@@ -350,3 +350,44 @@ describe("POST /goals/:id/done", () => {
     expect((await post(app, "/goals/h/done", { signals: "elsewhere" })).status).toBe(400);
   });
 });
+
+describe("PATCH /thoughts/:id description", () => {
+  it("saves a goal's description and records that it changed without copying the text", async () => {
+    const { db, app } = setup();
+    addGoal(db, "g");
+    const res = await app.request("/thoughts/g", {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({ body: "## Why\n\nWaiting on the vendor's fix." }),
+    });
+    expect(res.status).toBe(200);
+    const row = db.select().from(schema.thoughts).where(eq(schema.thoughts.id, "g")).get();
+    expect(row?.body).toBe("## Why\n\nWaiting on the vendor's fix.");
+    const ev = db
+      .select()
+      .from(schema.events)
+      .all()
+      .find((e) => e.kind === "thought.updated");
+    expect(ev?.payload).not.toContain("vendor");
+    expect(JSON.parse(ev?.payload ?? "{}")).toMatchObject({
+      thoughtId: "g",
+      changes: { body: { changed: true, chars: 36 } },
+    });
+  });
+
+  it("refuses a description over 20,000 characters, and an empty one clears it", async () => {
+    const { db, app } = setup();
+    addGoal(db, "g", { body: "old" });
+    const patch = (body: unknown) =>
+      app.request("/thoughts/g", {
+        method: "PATCH",
+        headers: headers(),
+        body: JSON.stringify(body),
+      });
+    expect((await patch({ body: "x".repeat(20_001) })).status).toBe(400);
+    expect((await patch({ body: "" })).status).toBe(200);
+    expect(db.select().from(schema.thoughts).where(eq(schema.thoughts.id, "g")).get()?.body).toBe(
+      "",
+    );
+  });
+});

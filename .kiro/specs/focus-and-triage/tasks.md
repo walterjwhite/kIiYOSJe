@@ -13,6 +13,7 @@
 - [x] 11. Evaluation fixtures: three filed, five that must not be filed, one mislabelled action
 - [x] 5a. Extension: Focus mode toggle on the Queue (Requirement 1.8, 1.9), `focusModeView` in `goals.ts`
 - [x] 5b. Done on every goal (`POST /goals/:id/done`), and Next focus set (Requirement 1.10 to 1.12)
+- [x] 5d. Goal page: description edited in an editor tab (Markdown), and Review at / Due by set and cleared in place
 - [x] 5c. Interruptions in Focus mode: held until a break, break-through window, setting (Requirement 1a, `interruptions.ts`)
 - [ ] 11a. Run `--live` to see whether the model gives the right category on the seven `liveCheck` fixtures. Filing depends on it.
 - [ ] 12. Meetings: event start time on the signal, "up next" in the Queue (not decided, see requirements)

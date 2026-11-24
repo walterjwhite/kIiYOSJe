@@ -17,7 +17,7 @@ export function thoughtsRouter(db: Db) {
   // GET /thoughts?state=
   app.get("/", (c) => {
     const state = c.req.query("state");
-    let rows;
+    let rows: (typeof thoughts.$inferSelect)[];
     if (state) {
       ThoughtStateSchema.parse(state);
       rows = db.select().from(thoughts).where(eq(thoughts.state, state)).all();
@@ -92,6 +92,7 @@ export function thoughtsRouter(db: Db) {
     db.update(thoughts)
       .set({
         ...(body.title !== undefined ? { title: body.title } : {}),
+        ...(body.body !== undefined ? { body: body.body } : {}),
         ...(body.parentId !== undefined ? { parentId: body.parentId } : {}),
         ...(body.state !== undefined ? { state: body.state } : {}),
         ...(body.nextAction !== undefined ? { nextAction: body.nextAction } : {}),
@@ -107,7 +108,15 @@ export function thoughtsRouter(db: Db) {
         id: newId(),
         actor: "user",
         kind: "thought.updated",
-        payload: JSON.stringify({ thoughtId: id, changes: body }),
+        // The description is the operator's own text: the audit row says it
+        // changed and how long it is, without copying it.
+        payload: JSON.stringify({
+          thoughtId: id,
+          changes:
+            body.body === undefined
+              ? body
+              : { ...body, body: { changed: true, chars: body.body.length } },
+        }),
       })
       .run();
 

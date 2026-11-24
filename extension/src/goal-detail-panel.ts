@@ -10,7 +10,11 @@ import {
   latestQuestion,
   questionsRemaining,
 } from "./charter-view.js";
-import { ago, channelLabel } from "./format.js";
+import { pickDay } from "./date-choices.js";
+import { goalDateIso } from "./goal-dates.js";
+import { ago, channelLabel, stamp } from "./format.js";
+import { editAsMarkdown } from "./markdown-editor.js";
+import { localDate } from "./queue-view.js";
 import type { Goal } from "./goals.js";
 import { QueuePanel } from "./queue-panel.js";
 import { editableField, esc, SectionPanel } from "./webview-base.js";
@@ -108,6 +112,7 @@ export class GoalDetailPanel extends SectionPanel {
       text?: string;
       id?: string;
       tab?: string;
+      field?: string;
     };
     if (m.command === "refresh") void this.load();
     else if (
@@ -117,6 +122,13 @@ export class GoalDetailPanel extends SectionPanel {
       this.tab = m.tab;
     } else if (m.command === "renameGoal" && typeof m.value === "string") {
       void this.rename(m.value);
+    } else if (m.command === "editDescription") {
+      void this.editDescription();
+    } else if (
+      (m.command === "setDate" || m.command === "clearDate") &&
+      (m.field === "reviewAt" || m.field === "escalateBy")
+    ) {
+      void this.setDate(m.field, m.command === "clearDate");
     } else if (m.command === "open" && m.id) {
       void vscode.commands.executeCommand("mind.signal.open", m.id);
     } else if (m.command === "newCharter") void this.newCharter();
@@ -164,6 +176,50 @@ export class GoalDetailPanel extends SectionPanel {
     }
     QueuePanel.refreshIfOpen();
     await this.load();
+  }
+
+  private async patch(changes: Record<string, unknown>, what: string): Promise<void> {
+    try {
+      await apiFetch(`/thoughts/${encodeURIComponent(this.goalId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(changes),
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not ${what}. ${String(err)}`);
+    }
+    QueuePanel.refreshIfOpen();
+    await this.load();
+  }
+
+  /**
+   * Opens the description in an editor tab with Markdown highlighting and the
+   * editor's own preview. Saving the tab saves the description.
+   */
+  private async editDescription(): Promise<void> {
+    const goal = this.goal;
+    if (!goal) return;
+    await editAsMarkdown(
+      `${goal.title.slice(0, 60)} description`,
+      goal.body ?? "",
+      async (text) => {
+        await this.patch({ body: text }, "save the description");
+      },
+    );
+  }
+
+  /** Sets or clears the review date or the deadline, with the same day choices as the Queue. */
+  private async setDate(field: "reviewAt" | "escalateBy", clear: boolean): Promise<void> {
+    let day: string | null | undefined = null;
+    if (!clear) {
+      day = await pickDay(
+        localDate(new Date()),
+        field === "reviewAt" ? "Look at this goal again on…" : "This goal is due by…",
+        "Clear",
+        "remove the date",
+      );
+      if (day === undefined) return;
+    }
+    await this.patch({ [field]: goalDateIso(field, day) }, "save the date");
   }
 
   /** Posts to the newest charter, keeping any explanatory message for the pane. */
@@ -342,16 +398,28 @@ export class GoalDetailPanel extends SectionPanel {
     const parent = this.goals.find((g) => g.id === goal.parentId);
     const subGoals = this.goals.filter((g) => g.parentId === goal.id);
     const row = (label: string, value: string) => `<tr><th>${label}</th><td>${value}</td></tr>`;
+    // A date with Set… and, when there is one, Clear. A passed review date brings
+    // the goal back to the Queue under "Needs a look" (focus-and-triage spec).
+    const dateCell = (field: "reviewAt" | "escalateBy", iso: string | null, title: string) =>
+      `${esc(iso ? stamp(iso) : "—")}
+       <button data-action="setDate" data-field="${field}" title="${esc(title)}">Set…</button>
+       ${iso ? `<button data-action="clearDate" data-field="${field}">Clear</button>` : ""}`;
 
     const details = `
       <table>
         ${row("Next action", esc(goal.nextAction ?? "—"))}
-        ${row("Review at", esc(goal.reviewAt ?? "—"))}
-        ${row("Escalate by", esc(goal.escalateBy ?? "—"))}
+        ${row("Review at", dateCell("reviewAt", goal.reviewAt, "Set the day to look at this goal again"))}
+        ${row("Due by", dateCell("escalateBy", goal.escalateBy, "Set the deadline"))}
         ${row("Sub-goal of", esc(parent?.title ?? "— (top level)"))}
         ${row("Sub-goals", subGoals.length ? subGoals.map((g) => esc(g.title)).join(", ") : "—")}
       </table>
-      ${goal.body ? `<h2>Notes</h2><p class="card" style="white-space: pre-wrap;">${esc(goal.body)}</p>` : ""}`;
+      <h2>Description</h2>
+      ${
+        goal.body
+          ? `<div class="card" style="white-space: pre-wrap;">${esc(goal.body)}</div>`
+          : '<p class="empty">No description yet. What this goal is for, what it waits on, what done looks like.</p>'
+      }
+      <div class="toolbar"><button data-action="editDescription" title="Opens it in an editor tab; Markdown works, plain text is fine. Save the tab to save it.">${goal.body ? "Edit description" : "Add a description"}</button></div>`;
 
     const rows = this.signals
       .map(
