@@ -20,7 +20,11 @@ mind pause                       # optional hard stop for all sends
 ```
 
 - A send needs **all** of: the adapter can send, the Direction says
-  `autonomy: send`, `MIND_SEND_ENABLED=true`, no guard fired, and no pause flag.
+  `autonomy: send`, automatic sends allowed (Settings → Sending, or
+  `MIND_SEND_ENABLED=true`, which wins when set), no guard fired, and no pause flag.
+- Moving mail to Trash (a Direction's `resolve` rule) needs Settings → Sending →
+  "Allow moving mail to Trash" (or `MIND_MAILBOX_WRITE_ENABLED=true`), and stops
+  while paused. Leave it off for the first week; at `observe` the rule only records.
 - Approving a draft in the Queue is the only human send path. `mind pause`
   blocks it too (HTTP 423).
 - Keep every Direction at `autonomy: observe` or `draft` for the first week.
@@ -180,6 +184,8 @@ they can be replied to.
 ## 4. GitHub pull requests
 
 A fine-grained PAT with **Metadata: read** and **Pull requests: read** is enough.
+Add **Issues: read** if a Direction uses `when: issue_closed`: it is how mind reads
+whether an issue is closed. Nothing is written to GitHub either way.
 `canSend` is false for this adapter: no comment, no review, no merge is ever
 written. The three searches it runs are:
 

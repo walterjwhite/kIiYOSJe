@@ -47,7 +47,7 @@ days, and mind can restore what it moved.
 
 1. A Direction MAY have `resolve`, a list of rules. Each rule has `when`
    (`pr_closed`: closed or merged; `pr_merged`: merged only; `issue_closed`: an issue
-   closed for any reason) and `then` (`acknowledge` or `trash`). `trash` implies
+   closed for any reason) and `do` (`acknowledge` or `trash`). `trash` implies
    acknowledge.
 2. A Direction without `resolve` SHALL behave exactly as before.
 3. The rule SHALL apply to signals that matched that Direction, were received in
@@ -72,7 +72,8 @@ of the move:
    and off by default.
 4. Sends are not paused (the existing pause flag stops this too).
 5. The signal is not held: no sensitive topic, no injection tripwire, and no reply
-   draft still waiting.
+   draft still waiting. A held signal gets nothing automatic at all, not even the
+   acknowledge, so a hold is never cleared without the operator.
 
 Any one failed gate SHALL stop the move and SHALL be recorded with the gate's name.
 The intent SHALL be recorded before the provider call, and the call SHALL be safe

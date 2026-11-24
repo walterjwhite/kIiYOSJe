@@ -20,7 +20,7 @@ import {
   credentialString,
 } from "@mind/core";
 import { logger } from "@mind/core";
-import type { Adapter, NewSignal } from "@mind/core";
+import type { Adapter, GitHubItemState, NewSignal } from "@mind/core";
 import { isNotConfigured } from "../errors.js";
 import { GitHubClient } from "./client.js";
 import type { PullRequestReason } from "./mapper.js";
@@ -56,15 +56,48 @@ export class GitHubAdapter implements Adapter {
   private readonly emitted = new Set<string>();
   private login: string | null = null;
 
+  private readonly baseUrl: string | undefined;
+
   constructor(
     token: string | undefined = configuredToken(),
     pollMs = pollInterval(),
     account = "default",
+    baseUrl?: string,
   ) {
     this.account = account;
     this.id = adapterIdForAccount("github", account);
     this.token = token;
     this.pollMs = pollMs;
+    this.baseUrl = baseUrl;
+  }
+
+  /**
+   * States of pull requests and issues by key (`pr:owner/repo#1`,
+   * `issue:owner/repo#2`), for the pr-resolution rule. Reads only. A key that
+   * does not parse, or that this token cannot read, is `unknown`. After a rate
+   * limit the rest of the keys are `unknown` for this pass.
+   */
+  async githubStates(keys: readonly string[]): Promise<Map<string, GitHubItemState>> {
+    const out = new Map<string, GitHubItemState>(keys.map((k) => [k, "unknown"]));
+    if (!this.token) return out;
+    const client = new GitHubClient(this.token, this.baseUrl);
+    for (const key of keys) {
+      const m =
+        /^(pr|issue):([A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)#([1-9][0-9]*)$/.exec(
+          key,
+        );
+      if (!m?.[1] || !m[2] || !m[3]) continue;
+      try {
+        out.set(key, await client.itemState(m[1] as "pr" | "issue", m[2], Number(m[3])));
+      } catch (err) {
+        logger.warn(
+          { adapter: this.id, account: this.account, err: String(err) },
+          "github: state check stopped",
+        );
+        break;
+      }
+    }
+    return out;
   }
 
   /** One adapter per configured GitHub account; one idle adapter if none. */

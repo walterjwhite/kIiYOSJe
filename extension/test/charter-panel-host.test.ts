@@ -24,6 +24,7 @@ import { GoalDetailPanel } from "../src/goal-detail-panel.js";
 import { apiFetch } from "../src/api-client.js";
 import { QueuePanel } from "../src/queue-panel.js";
 import { LearningsPanel } from "../src/learnings-panel.js";
+import { SettingsPanel } from "../src/settings-panel.js";
 import { steerAction } from "../src/queue-actions.js";
 
 const modelMocks = vi.hoisted(() => ({
@@ -65,8 +66,12 @@ const host = vi.hoisted(() => {
           dispose() {},
         }),
         createWebviewPanel: (_type: string, title: string) => {
+          // Each panel keeps its own message handler; messages go to the panel
+          // that drew the page last, as clicks go to the panel you can see.
+          let own: ((msg: unknown) => void) | undefined;
           const webview: Record<string, unknown> = {
             onDidReceiveMessage: (cb: (msg: unknown) => void) => {
+              own = cb;
               state.onMessage = cb;
             },
           };
@@ -74,6 +79,7 @@ const host = vi.hoisted(() => {
             get: () => state.html,
             set: (value: string) => {
               state.html = value;
+              if (own) state.onMessage = own;
             },
           });
           return {
@@ -699,5 +705,87 @@ describe("Learnings: dates and the details of a suggestion", () => {
     expect(answered.status).toBe("accepted");
     expect(answered.resolvedAt).not.toBeNull();
     expect(host.state.errors).toEqual([]);
+  });
+});
+
+describe("Sending switches and the Trash box", () => {
+  it("turns mailbox writes on only after you confirm, and records it", async () => {
+    SettingsPanel.show();
+    await waitFor(
+      () => host.state.html.includes("Allow moving mail to Trash"),
+      "the Sending section",
+    );
+
+    host.state.nextWarning = undefined;
+    send({ command: "toggleSending", field: "mailboxWrite" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      (await apiFetch<{ mailboxWrite: { enabled: boolean } }>("/admin/sending")).mailboxWrite
+        .enabled,
+    ).toBe(false);
+
+    host.state.nextWarning = "Turn on";
+    send({ command: "toggleSending", field: "mailboxWrite" });
+    await waitFor(
+      () => host.state.html.includes("Allow moving mail to Trash: on."),
+      "the switch on",
+    );
+    const state = await apiFetch<{
+      send: { enabled: boolean };
+      mailboxWrite: { enabled: boolean };
+    }>("/admin/sending");
+    expect(state).toMatchObject({ send: { enabled: false }, mailboxWrite: { enabled: true } });
+
+    // Off again needs no confirmation.
+    send({ command: "toggleSending", field: "mailboxWrite" });
+    await waitFor(
+      () => host.state.html.includes("Allow moving mail to Trash: off."),
+      "the switch off",
+    );
+  });
+
+  it("shows a pending move in the Queue and keeps the email when asked", async () => {
+    db.insert(signals)
+      .values({
+        id: "tr-sig",
+        adapter: "gmail",
+        externalId: "gm-tr",
+        sender: "notifications@github.test",
+        recipients: "[]",
+        kind: "email",
+        subject: "Re: [octo/app] Tidy up (PR #5)",
+        body: "Body",
+        receivedAt: new Date().toISOString(),
+        disposition: "promoted",
+        dedupeKey: "message-id:octo/app/pull/5@github.com",
+      })
+      .run();
+    db.insert(actions)
+      .values({
+        id: "tr-act",
+        signalId: "tr-sig",
+        kind: "trash",
+        payload: JSON.stringify({ key: "pr:octo/app#5", state: "merged", rule: "pr_closed" }),
+        status: "trash_pending",
+        adapter: "gmail",
+      })
+      .run();
+    QueuePanel.show();
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Ready to move to Trash"), "the Trash box");
+    expect(host.state.html).toContain("Pull request merged");
+    expect(host.state.html).toContain("Re: [octo/app] Tidy up (PR #5)");
+
+    send({ command: "resolutionKeep", id: "tr-act" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(actions)
+          .all()
+          .find((a) => a.id === "tr-act")?.status === "kept",
+      "kept",
+    );
+    await waitFor(() => !host.state.html.includes("Ready to move to Trash"), "the box gone");
   });
 });

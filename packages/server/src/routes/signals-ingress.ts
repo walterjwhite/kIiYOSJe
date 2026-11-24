@@ -18,7 +18,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { and, eq, desc, sql } from "drizzle-orm";
-import { ingest } from "@mind/pipeline";
+import { acknowledgeSignal, ingest } from "@mind/pipeline";
 import type { AdapterRegistry } from "@mind/pipeline";
 import {
   signals,
@@ -419,51 +419,9 @@ export function signalsRouter(db: Db, adapters: AdapterRegistry) {
    */
   app.post("/:id/acknowledge", (c) => {
     const { id } = c.req.param();
-    const signal = db.select().from(signals).where(eq(signals.id, id)).get();
-    if (!signal) return c.json({ error: "Not found" }, 404);
-
-    const at = new Date().toISOString();
-    const dismissed = db
-      .select({ id: actions.id })
-      .from(actions)
-      .where(and(eq(actions.signalId, id), eq(actions.status, "proposed")))
-      .all()
-      .map((a) => a.id);
-
-    let closedThoughtId: string | null = null;
-    db.transaction((tx) => {
-      tx.update(signals).set({ reviewedAt: at }).where(eq(signals.id, id)).run();
-
-      if (signal.thoughtId) {
-        const thought = tx.select().from(thoughts).where(eq(thoughts.id, signal.thoughtId)).get();
-        if (thought && thought.state !== "closed") {
-          tx.update(thoughts)
-            .set({ state: "closed", updatedAt: at })
-            .where(eq(thoughts.id, thought.id))
-            .run();
-          closedThoughtId = thought.id;
-        }
-      }
-
-      for (const actionId of dismissed) {
-        tx.update(actions).set({ status: "dismissed" }).where(eq(actions.id, actionId)).run();
-      }
-
-      tx.insert(events)
-        .values({
-          id: newId(),
-          actor: "user",
-          kind: "signal.acknowledged",
-          payload: JSON.stringify({
-            signalId: id,
-            closedThoughtId,
-            dismissedActionIds: dismissed,
-          }),
-        })
-        .run();
-    });
-
-    return c.json({ ok: true, reviewedAt: at, closedThoughtId, dismissedActionIds: dismissed });
+    const done = acknowledgeSignal(db, id, "user");
+    if (!done) return c.json({ error: "Not found" }, 404);
+    return c.json({ ok: true, ...done });
   });
 
   app.delete("/:id/reviewed", (c) => {

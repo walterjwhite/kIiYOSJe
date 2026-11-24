@@ -1,3 +1,4 @@
+import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { esc, SectionPanel, toggleSwitch } from "./webview-base.js";
 
@@ -46,6 +47,35 @@ interface ResilienceSettings {
 interface DecisionSettings {
   confidenceMargin: number;
 }
+
+interface SendingSwitch {
+  enabled: boolean;
+  locked: boolean;
+}
+interface SendingState {
+  send: SendingSwitch;
+  mailboxWrite: SendingSwitch;
+}
+
+/** Wording for the two Sending switches; the confirmation is asked in the editor, not the page. */
+const SENDING_SWITCHES = {
+  send: {
+    field: "sendEnabled",
+    label: "Let Directions send replies on their own",
+    help: "Only Directions set to autonomy: send, and only when every other gate passes. A reply you approve in the Queue does not need this.",
+    confirm:
+      "Let mind send replies without asking you, for Directions set to autonomy: send? Pause still stops every send.",
+    env: "MIND_SEND_ENABLED",
+  },
+  mailboxWrite: {
+    field: "mailboxWriteEnabled",
+    label: "Allow moving mail to Trash",
+    help: "Only for Directions whose resolve rule says trash, when the pull request or issue is closed. Gmail keeps Trash for 30 days, and Restore brings a message back.",
+    confirm:
+      "Let mind move mail to Trash when a Direction's resolve rule says so? Pause still stops it, and Restore brings a message back.",
+    env: "MIND_MAILBOX_WRITE_ENABLED",
+  },
+} as const;
 
 interface SensitiveTopic {
   name: string;
@@ -177,6 +207,7 @@ export class SettingsPanel extends SectionPanel {
   private sensitive: SensitiveSettings | undefined;
   private resilience: ResilienceSettings | undefined;
   private decision: DecisionSettings | undefined;
+  private sending: SendingState | undefined;
   private focus: FocusSettings | undefined;
   private triage: TriageSettings | undefined;
   private digest: DigestPreferences | undefined;
@@ -237,7 +268,9 @@ export class SettingsPanel extends SectionPanel {
     };
     if (m.command === "refresh") this.load();
     else if (m.command === "toggleField" && m.field) this.toggleField(m.field);
-    else if (m.command === "toggleAutoDownload" && this.audio) {
+    else if (m.command === "toggleSending" && (m.field === "send" || m.field === "mailboxWrite")) {
+      void this.toggleSending(m.field);
+    } else if (m.command === "toggleAutoDownload" && this.audio) {
       void this.saveAudio({ ...this.audio, autoDownload: !this.audio.autoDownload });
     } else if (m.command === "saveAudio" && this.audio) {
       void this.saveAudio({
@@ -359,6 +392,7 @@ export class SettingsPanel extends SectionPanel {
         this.sensitive,
         this.resilience,
         this.decision,
+        this.sending,
         this.focus,
         this.triage,
         this.digest,
@@ -370,6 +404,7 @@ export class SettingsPanel extends SectionPanel {
         apiFetch<SensitiveSettings>("/admin/sensitive"),
         apiFetch<ResilienceSettings>("/admin/resilience"),
         apiFetch<DecisionSettings>("/admin/decision"),
+        apiFetch<SendingState>("/admin/sending"),
         apiFetch<FocusSettings>("/admin/focus"),
         apiFetch<TriageSettings>("/admin/triage"),
         apiFetch<DigestPreferences>("/admin/digest"),
@@ -393,6 +428,32 @@ export class SettingsPanel extends SectionPanel {
       return;
     }
     this.settings = updated;
+    this.render();
+  }
+
+  /**
+   * Turns a Sending switch on or off. Turning one on asks first, in a modal the
+   * page cannot answer for you. A switch the environment sets is not changed.
+   */
+  private async toggleSending(which: "send" | "mailboxWrite"): Promise<void> {
+    const current = this.sending?.[which];
+    if (!current || current.locked) return;
+    const spec = SENDING_SWITCHES[which];
+    const next = !current.enabled;
+    if (next) {
+      const yes = "Turn on";
+      const pick = await vscode.window.showWarningMessage(spec.confirm, { modal: true }, yes);
+      if (pick !== yes) return;
+    }
+    try {
+      this.sending = await apiFetch<SendingState>("/admin/sending", {
+        method: "PUT",
+        body: JSON.stringify({ [spec.field]: next }),
+      });
+      this.notice = `${spec.label}: ${next ? "on" : "off"}.`;
+    } catch (err) {
+      this.notice = `Not saved: ${String(err).slice(0, 300)}`;
+    }
     this.render();
   }
 
@@ -439,10 +500,11 @@ export class SettingsPanel extends SectionPanel {
     const sens = this.sensitive;
     const r = this.resilience;
     const dc = this.decision;
+    const sd = this.sending;
     const f = this.focus;
     const tr = this.triage;
     const dg = this.digest;
-    if (!s || !a || !l || !w || !sens || !r || !dc || !f || !tr || !dg) return;
+    if (!s || !a || !l || !w || !sens || !r || !dc || !sd || !f || !tr || !dg) return;
 
     const topicRow = (t: SensitiveTopic | undefined, i: number) => `
         <tr class="st-row">
@@ -557,6 +619,27 @@ export class SettingsPanel extends SectionPanel {
         <span></span>
         <div><button id="save-resilience">Save model call settings</button></div>
       </div>
+
+      <h2>Sending</h2>
+      <p class="sub">Two switches for things mind may do without asking you each time. Both are off until you turn them on. Pause (mind: Pause) stops both whatever they say. A switch set by an environment variable on the server is shown locked.</p>
+      <table>
+        ${(["send", "mailboxWrite"] as const)
+          .map((k) => {
+            const spec = SENDING_SWITCHES[k];
+            const st = sd[k];
+            return `<tr>
+              <td>${
+                st.locked
+                  ? `<span class="badge">${st.enabled ? "on" : "off"}, locked</span>`
+                  : toggleSwitch(st.enabled, "toggleSending", { field: k })
+              }</td>
+              <td><strong>${esc(spec.label)}</strong><div class="sub">${esc(spec.help)}${
+                st.locked ? ` Set by ${esc(spec.env)} on the server.` : ""
+              }</div></td>
+            </tr>`;
+          })
+          .join("")}
+      </table>
 
       <h2>Confidence margin</h2>
       <p class="sub">Each Direction acts on its own only when the model is at least as sure as its threshold. This margin is added on top: a signal that only just clears the threshold becomes a Thought for you instead. The model's confidence moves by a few points from one run to the next, and between providers serving the same model. 0 turns the margin off. Applies to the next message.</p>

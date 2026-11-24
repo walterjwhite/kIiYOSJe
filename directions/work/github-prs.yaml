@@ -21,6 +21,10 @@ matchPrompt: |
 responsePrompt: |
   There is nothing to send here. Summarise the ask in one line and point at the
   file or decision that needs a human.
+# When the pull request closes or merges, the review request is finished.
+resolve:
+  - when: pr_closed
+    do: acknowledge
 guards:
   escalateOn:
     - migration

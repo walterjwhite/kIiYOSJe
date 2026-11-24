@@ -72,6 +72,13 @@ describe("device scopes", () => {
 });
 
 describe("deviceAccess", () => {
+  it("never lets a device turn sending or mailbox writes on or off, nor move mail to Trash", () => {
+    expect(deviceAccess("PUT", "/admin/sending")).toMatchObject({ kind: "deny" });
+    expect(deviceAccess("GET", "/admin/sending")).toEqual({ kind: "scope", scope: "read" });
+    expect(deviceAccess("POST", "/resolutions/act-1/trash")).toMatchObject({ kind: "deny" });
+    expect(deviceAccess("POST", "/resolutions/act-1/restore")).toMatchObject({ kind: "deny" });
+  });
+
   it("lets a device read the operator's data but never manage devices", () => {
     expect(deviceAccess("GET", "/queue")).toEqual({ kind: "scope", scope: "read" });
     expect(deviceAccess("GET", "/signals?range=today")).toEqual({ kind: "scope", scope: "read" });

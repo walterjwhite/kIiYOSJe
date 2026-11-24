@@ -40,6 +40,19 @@ The patch does not yet cover the focus set and the digest. When you apply it, al
   change needs the `--live` evaluation, and a rise in `signal.unfiled` events means wrong filings.
 - `structure.md`: `GET /goals`, `/digest`, and the settings routes `/admin/focus`, `/admin/triage`, `/admin/digest`.
 
+From `.kiro/specs/pr-resolution` (moving mail to Trash, and the Sending switches):
+
+- `security.md`, assets table: a row "Mailbox write (Trash) | pipeline gates | adapter `canTrash`, the Direction's
+  `resolve` rule and autonomy, the 'Allow moving mail to Trash' switch, no pause flag, not held; re-checked before the
+  call". Rule 3: automatic sends are allowed by the Sending switch or `MIND_SEND_ENABLED` (which wins when set), and
+  only the operator's own token may change either switch. Threat table: "A forged notification email links to a real
+  PR | links come from the email's own Message-ID, so only that email can be trashed; Trash is restorable for 30 days |
+  pr-resolution tests", and "A paired device turns sending on | `/admin/sending` and `/resolutions` writes are denied to
+  every device scope | devices tests".
+- `product.md`, safety posture: sending needs the Sending switch (or `MIND_SEND_ENABLED`); moving mail to Trash has its
+  own switch and gates, and is bounded by the Direction's autonomy.
+- `privacy-data.md` already has the `sending.json` row.
+
 ## Decisions in the patch you may want to change
 
 - `ai-quality.md` now says prompt versions live on the event. The original wording says the

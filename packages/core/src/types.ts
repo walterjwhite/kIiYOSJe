@@ -148,7 +148,12 @@ export interface AdapterCapabilities {
   canStream: boolean;
   canReadCalendar?: boolean | undefined;
   canWriteCalendar?: boolean | undefined;
+  /** Can move a message to the provider's Trash, and back (pr-resolution spec). */
+  canTrash?: boolean | undefined;
 }
+
+/** A GitHub pull request or issue's state, by key (`pr:owner/repo#1`). Unknown when it cannot be read. */
+export type GitHubItemState = "open" | "closed" | "merged" | "unknown";
 
 export interface Adapter {
   /** Unique per configured account: `gmail`, `gmail:work`, … */
@@ -161,6 +166,12 @@ export interface Adapter {
   send?(draft: OutboundDraft): Promise<SendResult>;
   listEvents?(range: TimeRange): Promise<CalendarEvent[]>;
   createEvent?(event: OutboundEvent): Promise<SendResult>;
+  /** Move a message (by its provider id) to Trash. Only with `canTrash`. */
+  trash?(externalId: string): Promise<void>;
+  /** Take a message back out of Trash. */
+  untrash?(externalId: string): Promise<void>;
+  /** States of GitHub pull requests and issues by key. Reads only. */
+  githubStates?(keys: readonly string[]): Promise<Map<string, GitHubItemState>>;
 }
 
 // ── Direction config (loaded from YAML) ─────────────────────────────────────

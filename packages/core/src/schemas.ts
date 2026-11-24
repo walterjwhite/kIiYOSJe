@@ -62,6 +62,16 @@ export const SignalActionSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/**
+ * What happens to a Direction's signals when the GitHub pull request or issue
+ * they belong to closes (pr-resolution spec). `trash` also acknowledges.
+ */
+export const ResolveRuleSchema = z.object({
+  when: z.enum(["pr_closed", "pr_merged", "issue_closed"]),
+  do: z.enum(["acknowledge", "trash"]),
+});
+export type ResolveRule = z.infer<typeof ResolveRuleSchema>;
+
 export const DirectionConfigSchema = z.preprocess(
   (raw) => {
     // "standard" is the field's internal/DB name, kept for backward
@@ -100,6 +110,8 @@ export const DirectionConfigSchema = z.preprocess(
       .array(SignalActionSchema)
       .refine((a) => new Set(a.map((x) => x.id)).size === a.length, "action ids must be unique")
       .optional(),
+    // Read from the file when a pull request or issue closes; see ResolveRuleSchema.
+    resolve: z.array(ResolveRuleSchema).max(10).optional(),
   }),
 );
 

@@ -20,6 +20,7 @@ import {
 } from "@mind/pipeline";
 import { buildApp } from "./app.js";
 import { ensureDirectionsRoot } from "./directions-dir.js";
+import { startPrResolution } from "./pr-resolution-job.js";
 
 /**
  * Live sources must never poll real accounts into the demo database. The demo
@@ -66,6 +67,7 @@ export async function startServer(): Promise<void> {
   startStatusWriter(db, adapters);
   startLearningLoop(db);
   startDeferredRetry(db, adapters);
+  startPrResolution(db, adapters);
 
   const app = buildApp(db, adapters);
   const host = serverBindHost();

@@ -39,6 +39,21 @@ import {
 } from "./queue-view.js";
 import { esc, SectionPanel, toggleSwitch } from "./webview-base.js";
 
+/** One row of GET /resolutions. */
+interface Resolution {
+  id: string;
+  signalId: string;
+  status: "trash_pending" | "trashed";
+  key: string | null;
+  state: string | null;
+  sender: string;
+  subject: string | null;
+  movedAt: string | null;
+}
+
+/** Moved mail is offered back for a day; after that it is still in Gmail's Trash for 30. */
+const RESTORE_OFFER_MS = 24 * 3_600_000;
+
 const QUEUE_STYLE = `
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
   .tab.active { background: var(--mind-accent); color: var(--mind-accent-fg); border-color: transparent; }
@@ -74,6 +89,8 @@ const QUEUE_STYLE = `
   .queue-cols.focus-mode { grid-template-columns: minmax(300px, 1fr); }
   .interruptions { margin: 0 0 12px; }
   .interruption { border-left: 3px solid var(--mind-red); }
+  .resolutions { margin: 0 0 12px; }
+  .resolution { border-left: 3px solid var(--mind-yellow); }
   .goal-card { border-left: 3px solid var(--mind-purple); }
   .goal-card.drop-over { outline: 2px dashed var(--mind-accent); outline-offset: 2px; background: color-mix(in srgb, var(--mind-accent) 10%, transparent); }
   .goal-card .queue-item { margin-left: 10px; }
@@ -506,6 +523,8 @@ export class QueuePanel extends SectionPanel {
   private static focusItemIds: string[] = [];
   /** The next load is a break (a goal done, the next focus set, Focus mode off). */
   private static pendingBreak = false;
+  /** Emails the pull request and issue rule wants to move to Trash, and recent moves. */
+  private resolutions: Resolution[] = [];
   private interruptionMode: InterruptionMode = "breaks";
   private breakThroughMinutes = 30;
   /** Scroll offset of each column, kept so a re-render does not send them back to the top. */
@@ -592,6 +611,13 @@ export class QueuePanel extends SectionPanel {
       void this.nextFocusSet();
     } else if (m.command === "addToFocus" && m.item) {
       void this.addToFocus(m.item);
+    } else if (
+      (m.command === "resolutionTrash" ||
+        m.command === "resolutionKeep" ||
+        m.command === "resolutionRestore") &&
+      typeof m.id === "string"
+    ) {
+      void this.resolve(m.command, m.id);
     } else if (m.command === "setAside" && m.item) {
       QueuePanel.dismissed.add(m.item);
       this.render();
@@ -662,6 +688,7 @@ export class QueuePanel extends SectionPanel {
       ]);
       this.items = items;
       this.goals = goals;
+      this.resolutions = await apiFetch<Resolution[]>("/resolutions").catch(() => []);
       this.focusLimit = focus.limit;
       this.interruptionMode = focus.interruptions ?? "breaks";
       this.breakThroughMinutes = focus.breakThroughMinutes ?? 30;
@@ -1066,6 +1093,7 @@ export class QueuePanel extends SectionPanel {
       <div id="transcript-box" hidden><pre id="transcript"></pre></div>
       <div id="audio-box"></div>
       ${this.interruptionBox(focusModeView(this.goals, this.items).goals)}
+      ${this.resolutionBox()}
       <div class="queue-cols">
         ${goalsColumn(true)}
         ${
@@ -1178,6 +1206,69 @@ export class QueuePanel extends SectionPanel {
       )
       .join("");
     return `<div class="interruptions"><h4 class="col-sub">Arrived while you were focused</h4>${rows}</div>`;
+  }
+
+  /**
+   * Notification emails whose pull request or issue closed, waiting for you to
+   * approve the move to Trash (a Direction at `draft`), and ones moved in the
+   * last day, with Restore. Nothing here shows a count.
+   */
+  private resolutionBox(): string {
+    const now = Date.now();
+    const pending = this.resolutions.filter((r) => r.status === "trash_pending");
+    const moved = this.resolutions.filter(
+      (r) => r.status === "trashed" && r.movedAt && now - Date.parse(r.movedAt) < RESTORE_OFFER_MS,
+    );
+    if (pending.length === 0 && moved.length === 0) return "";
+    const what = (r: Resolution) =>
+      `${r.key?.startsWith("issue:") ? "Issue" : "Pull request"} ${r.state === "merged" ? "merged" : "closed"}`;
+    const row = (r: Resolution, buttons: string) => `<div class="card resolution">
+        <div class="item-line"><span class="who">${esc(r.sender)}</span><span class="meta">${esc(what(r))}</span></div>
+        <div class="summary-line">${esc(r.subject ?? "(no subject)")}</div>
+        <div class="goal-actions">${buttons}</div>
+      </div>`;
+    return `<div class="resolutions">
+      ${
+        pending.length
+          ? `<h4 class="col-sub">Ready to move to Trash</h4>${pending
+              .map((r) =>
+                row(
+                  r,
+                  `<button data-action="resolutionTrash" data-id="${esc(r.id)}">Move to Trash</button>
+                   <button data-action="resolutionKeep" data-id="${esc(r.id)}">Keep</button>`,
+                ),
+              )
+              .join("")}`
+          : ""
+      }
+      ${
+        moved.length
+          ? `<h4 class="col-sub">Moved to Trash today</h4>${moved
+              .map((r) =>
+                row(
+                  r,
+                  `<button data-action="resolutionRestore" data-id="${esc(r.id)}">Restore</button>`,
+                ),
+              )
+              .join("")}`
+          : ""
+      }
+    </div>`;
+  }
+
+  private async resolve(
+    command: "resolutionTrash" | "resolutionKeep" | "resolutionRestore",
+    id: string,
+  ): Promise<void> {
+    if (!this.resolutions.some((r) => r.id === id)) return;
+    const verb =
+      command === "resolutionTrash" ? "trash" : command === "resolutionKeep" ? "keep" : "restore";
+    try {
+      await apiFetch(`/resolutions/${encodeURIComponent(id)}/${verb}`, { method: "POST" });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: ${String(err).slice(0, 300)}`);
+    }
+    await this.load();
   }
 
   /** A break lets every held urgent message through. */

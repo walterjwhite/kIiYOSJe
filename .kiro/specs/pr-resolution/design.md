@@ -23,7 +23,7 @@ The pipeline decides; the adapters only read state and perform a requested write
 | Piece                       | Where                                                  | Notes                                                                                                                                                              |
 | --------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `githubKey(signal)`         | `packages/pipeline/src/github-key.ts`                  | pure; `pr:` from `threadId` for `github*` adapters; `pr:` or `issue:` from the `Message-ID` in the dedupe key for mail; null otherwise                             |
-| `resolve` in Direction YAML | `@mind/core` schemas + `directions-loader.ts`          | zod: `[{ when: "pr_closed" \| "pr_merged" \| "issue_closed", then: "acknowledge" \| "trash" }]`                                                                    |
+| `resolve` in Direction YAML | `@mind/core` schemas + `directions-loader.ts`          | zod: `[{ when: "pr_closed" \| "pr_merged" \| "issue_closed", do: "acknowledge" \| "trash" }]`                                                                      |
 | `githubStates(keys)`        | `packages/adapters/src/github/client.ts`, `adapter.ts` | PR: `GET /repos/{owner}/{repo}/pulls/{n}`, `merged_at` → merged, `state: closed` → closed. Issue: `GET /repos/{owner}/{repo}/issues/{n}`, `state: closed` → closed |
 | `trash(id)`, `untrash(id)`  | `packages/adapters/src/gmail/client.ts`                | `POST users/me/messages/{id}/trash` and `/untrash`; `canTrash: true`                                                                                               |
 | `decideResolution(...)`     | `packages/pipeline/src/resolve.ts`                     | pure; returns `observe` / `acknowledge` / `propose-trash` / `trash` / `blocked(gate)`                                                                              |
@@ -46,7 +46,7 @@ re-checked immediately before the provider call.
 ```yaml
 resolve:
   - when: pr_closed
-    then: acknowledge
+    do: acknowledge
 ```
 
 A new sample `directions/work/github-notifications.yaml` (notification email):
@@ -58,9 +58,9 @@ posture: surface
 autonomy: observe # raise to send once the observe week shows it is right
 resolve:
   - when: pr_closed
-    then: trash
+    do: trash
   - when: issue_closed
-    then: trash
+    do: trash
 ```
 
 ## Privacy and records

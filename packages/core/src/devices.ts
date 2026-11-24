@@ -147,6 +147,15 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     return { kind: "scope", scope: "send" };
   }
 
+  // Turning automatic sends or mailbox writes on, and moving mail to Trash, are
+  // the operator's alone: no device scope grants them.
+  if (m !== "GET" && (path === "/admin/sending" || path.startsWith("/resolutions"))) {
+    return {
+      kind: "deny",
+      reason: "only the operator's own token may change sending or move mail to Trash",
+    };
+  }
+
   // Policy and shared state.
   if (
     (m === "PUT" || m === "PATCH" || m === "DELETE") &&

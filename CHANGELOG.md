@@ -9,6 +9,23 @@ versions while the project is `0.x`).
 
 ### Added
 
+- A Direction can resolve its signals when the GitHub pull request or issue they belong
+  to closes: `resolve: [{ when: pr_closed | pr_merged | issue_closed, do: acknowledge |
+  trash }]`. Signals link by the GitHub adapter's thread id or a notification email's
+  `Message-ID`, never by the model. The Direction's autonomy bounds it: `observe` records
+  what it would do, `draft` asks in the Queue ("Ready to move to Trash", with Move to Trash
+  and Keep), `send` acts. A signal that is held (sensitive topic, injection, a reply draft
+  waiting) is left alone. Moved mail can be restored from the Queue for a day, and from
+  Gmail's Trash for 30. The pass runs every 5 minutes and asks GitHub about at most 50 pull
+  requests and issues; `/health` shows the last pass. New sample
+  `directions/work/github-notifications.yaml`; `work/github-prs.yaml` acknowledges when
+  the PR closes. A fine-grained GitHub token needs Issues: read for `issue_closed`.
+- Settings → Sending: "Let Directions send replies on their own" and "Allow moving mail to
+  Trash", both off by default, each asking before it turns on and recorded as an event
+  (`GET/PUT /admin/sending`, `sending.json`). `MIND_SEND_ENABLED` and the new
+  `MIND_MAILBOX_WRITE_ENABLED` still win when set, and Settings shows the switch locked.
+  Only your own token can change them; a paired device cannot. Pause stops both.
+
 - Learnings view: each suggested change shows when it was suggested and, once answered,
   when; each learning file shows when it was last saved; AI explanations show a local date
   and time. Click a suggestion (or Details) to open its details: what would change, why,

@@ -29,7 +29,7 @@ function selfAddressFor(account: string): string {
 export class GmailAdapter implements Adapter {
   readonly id: string;
   readonly account: string;
-  readonly capabilities = { canSend: true, canStream: false };
+  readonly capabilities = { canSend: true, canStream: false, canTrash: true };
   private readonly client: GmailClient;
   private readonly pollMs: number;
   private readonly selfAddress: string;
@@ -47,6 +47,15 @@ export class GmailAdapter implements Adapter {
     this.selfAddress = selfAddress;
     this.client =
       client ?? new GmailClient(() => googleAccessTokenFor(account), undefined, selfAddress);
+  }
+
+  /** Moves the message to Trash. The pipeline decides when (pr-resolution.ts); this only performs it. */
+  trash(externalId: string): Promise<void> {
+    return this.client.trash(externalId);
+  }
+
+  untrash(externalId: string): Promise<void> {
+    return this.client.untrash(externalId);
   }
 
   /** One adapter per configured Google account; one idle adapter if none. */

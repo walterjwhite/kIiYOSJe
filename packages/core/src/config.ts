@@ -87,9 +87,47 @@ export function isPaused(): boolean {
   return existsSync(pausedFlagPath());
 }
 
-/** Global send kill switch. Default false — must be explicitly enabled. */
+export function sendingSettingsPath(): string {
+  return join(configDir(), "sending.json");
+}
+
+/** An environment switch: true or false when set to "true" or "false", else null (not set). */
+export function envSwitch(name: string): boolean | null {
+  const v = process.env[name];
+  return v === "true" ? true : v === "false" ? false : null;
+}
+
+/**
+ * One switch from `sending.json` (sending-settings.ts). Read directly here so
+ * the gates do not import the settings module. Missing, unreadable, or not a
+ * boolean is off.
+ */
+function storedSwitch(field: "sendEnabled" | "mailboxWriteEnabled"): boolean {
+  try {
+    const raw = JSON.parse(readFileSync(sendingSettingsPath(), "utf8")) as Record<string, unknown>;
+    return raw[field] === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Global send switch for automatic sends (`autonomy: send`). Default off.
+ * `MIND_SEND_ENABLED` decides when it is "true" or "false"; otherwise the
+ * Settings switch does. The pause flag always stops it.
+ */
 export function globalSendEnabled(): boolean {
-  return process.env["MIND_SEND_ENABLED"] === "true" && !isPaused();
+  if (isPaused()) return false;
+  return envSwitch("MIND_SEND_ENABLED") ?? storedSwitch("sendEnabled");
+}
+
+/**
+ * Whether mind may move mail to Trash. Default off. `MIND_MAILBOX_WRITE_ENABLED`
+ * decides when set; otherwise the Settings switch. The pause flag always stops it.
+ */
+export function mailboxWriteEnabled(): boolean {
+  if (isPaused()) return false;
+  return envSwitch("MIND_MAILBOX_WRITE_ENABLED") ?? storedSwitch("mailboxWriteEnabled");
 }
 
 /** Create the paused flag file. Sends are blocked while this file exists. */

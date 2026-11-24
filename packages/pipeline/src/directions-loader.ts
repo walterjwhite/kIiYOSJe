@@ -21,7 +21,7 @@ import { parse as parseYaml, parseDocument, stringify as stringifyYaml } from "y
 import { eq } from "drizzle-orm";
 import type { Db } from "@mind/core";
 import { directions, DirectionConfigSchema, logger } from "@mind/core";
-import type { DirectionConfig } from "@mind/core";
+import type { DirectionConfig, ResolveRule } from "@mind/core";
 
 export function loadDirections(db: Db, dirRoot: string): void {
   const files = collectYaml(dirRoot);
@@ -111,6 +111,35 @@ function upsertDirection(db: Db, id: string, cfg: DirectionConfig): void {
       .where(eq(directions.id, id))
       .run();
   }
+}
+
+/**
+ * The `resolve` rules of every Direction file that has them, keyed by Direction
+ * id. Read from the files at the time of use, because the files are the source
+ * of truth; a file that does not parse is skipped, as loadDirections does.
+ */
+export function loadResolveRules(dirRoot: string): Map<string, ResolveRule[]> {
+  const out = new Map<string, ResolveRule[]>();
+  let files: string[];
+  try {
+    files = collectYaml(dirRoot);
+  } catch {
+    return out;
+  }
+  for (const file of files) {
+    const id = relative(dirRoot, file)
+      .replace(/\.ya?ml$/, "")
+      .replace(/\\/g, "/");
+    try {
+      const parsed = DirectionConfigSchema.safeParse(parseYaml(readFileSync(file, "utf8")));
+      if (parsed.success && parsed.data.resolve && parsed.data.resolve.length > 0) {
+        out.set(id, parsed.data.resolve);
+      }
+    } catch {
+      /* unreadable file: loadDirections already logs it */
+    }
+  }
+  return out;
 }
 
 function collectYaml(dir: string): string[] {

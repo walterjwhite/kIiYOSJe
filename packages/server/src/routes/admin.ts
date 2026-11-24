@@ -14,6 +14,7 @@
  * PUT  /admin/display     → writes ~/.config/kIiYOSJe/mind/display.json
  */
 
+import type { Db } from "@mind/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
@@ -52,6 +53,11 @@ import {
   decisionSettings,
   writeDecisionSettings,
   DecisionSettingsSchema,
+  sendingSettings,
+  sendingState,
+  writeSendingSettings,
+  events,
+  newId,
   writeSensitiveSettings,
   SensitiveSettingsSchema,
   writeAutolinkSettings,
@@ -85,7 +91,14 @@ const AiConfigRequestSchema = z.object({
   contextTokens: z.number().int().min(1024).max(2_000_000).optional(),
 });
 
-export function adminRouter() {
+const SendingChangeSchema = z
+  .object({
+    sendEnabled: z.boolean().optional(),
+    mailboxWriteEnabled: z.boolean().optional(),
+  })
+  .strict();
+
+export function adminRouter(db: Db) {
   const app = new Hono();
 
   app.post("/pause", (c) => {
@@ -207,6 +220,41 @@ export function adminRouter() {
   app.put("/resilience", zValidator("json", ResilienceSettingsSchema), (c) => {
     writeResilienceSettings(c.req.valid("json"));
     return c.json({ ok: true });
+  });
+
+  // GET/PUT /admin/sending — the two switches for writes that happen without
+  // approval: automatic sends (`autonomy: send`) and moving mail to Trash. Off by
+  // default. A switch set by its environment variable is locked (409). Paired
+  // devices cannot PUT here (devices.ts). Every change writes an event.
+  app.get("/sending", (c) => c.json(sendingState()));
+  app.put("/sending", zValidator("json", SendingChangeSchema), (c) => {
+    const change = c.req.valid("json");
+    const state = sendingState();
+    if (
+      (change.sendEnabled !== undefined && state.send.locked) ||
+      (change.mailboxWriteEnabled !== undefined && state.mailboxWrite.locked)
+    ) {
+      return c.json({ error: "This switch is set by an environment variable on the server" }, 409);
+    }
+    const current = sendingSettings();
+    writeSendingSettings({
+      sendEnabled: change.sendEnabled ?? current.sendEnabled,
+      mailboxWriteEnabled: change.mailboxWriteEnabled ?? current.mailboxWriteEnabled,
+    });
+    for (const field of ["sendEnabled", "mailboxWriteEnabled"] as const) {
+      const value = change[field];
+      if (value !== undefined && value !== current[field]) {
+        db.insert(events)
+          .values({
+            id: newId(),
+            actor: "user",
+            kind: "sending.changed",
+            payload: JSON.stringify({ field, enabled: value }),
+          })
+          .run();
+      }
+    }
+    return c.json({ ok: true, ...sendingState() });
   });
 
   // GET/PUT /admin/decision — the confidence margin added to every Direction's

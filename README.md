@@ -66,6 +66,21 @@ cp directions/work/github-prs.yaml ~/.config/kIiYOSJe/mind/directions/work/
 Send the server `SIGHUP` (or restart it) to load a new file. The demo
 (`npm run demo:serve`) points `MIND_DIRECTIONS_DIR` at the samples itself.
 
+A Direction may say what happens to its signals when the GitHub pull request or
+issue they belong to closes:
+
+```yaml
+resolve:
+  - when: pr_closed # closed or merged; pr_merged for merged only; issue_closed
+    do: trash # or acknowledge
+```
+
+Signals are linked to a PR or issue by the GitHub adapter's thread id or a
+notification email's `Message-ID`, never by the model. The Direction's autonomy
+bounds the rule: `observe` records, `draft` asks in the Queue, `send` acts. Moving
+mail to Trash also needs Settings → Sending → "Allow moving mail to Trash", and
+stops while paused. See `directions/work/github-notifications.yaml`.
+
 By default nothing is sent anywhere: drafts wait in the review queue until
 you approve them. Autonomous sending is off until you explicitly opt in
 (see PLAN.md §7).
@@ -211,6 +226,8 @@ names `demo.db`.
 - `config/autolink.json` — automatic goal linking: `enabled`, `threshold`
 - `config/learning.json` — the nightly window for the learning loop: `windowStart`, `windowEnd` (24-hour `HH:MM`, local time; default `00:00` to `04:00`). Also in Settings
 - `config/audio.json` — voice, speed, tone, speaker, Piper command, voice download
+- `config/sending.json` — the Sending switches in Settings: `sendEnabled` (Directions at `autonomy: send` may send on their own) and `mailboxWriteEnabled` (mind may move mail to Trash). Both off by default; `MIND_SEND_ENABLED` and `MIND_MAILBOX_WRITE_ENABLED`, when set to `true` or `false`, win and lock the switch
+- `config/directions/` — your Directions (see above)
 - `config/token` — API bearer token
 - `config/paused` — send kill-switch flag
 - `data/mind.db` — database; `data/demo.db` — demo database
@@ -220,7 +237,7 @@ names `demo.db`.
 
 Environment overrides: `MIND_AI_PROVIDER`, `MIND_AI_API_KEY`, `MIND_AI_BASE_URL`,
 `MIND_CLASSIFY_MODEL`, `MIND_DRAFT_MODEL`, `MIND_CONTEXT_TOKENS`, `MIND_RETENTION_DAYS`,
-`MIND_SEND_ENABLED`, `MIND_LOG_LEVEL`, `MIND_DIRECTIONS_DIR`, `MIND_DB_PATH`,
+`MIND_SEND_ENABLED`, `MIND_MAILBOX_WRITE_ENABLED`, `MIND_LOG_LEVEL`, `MIND_DIRECTIONS_DIR`, `MIND_DB_PATH`,
 `MIND_ADAPTERS` (set it to `none` to start no live source), `MIND_LEARNINGS_DIR`,
 `MIND_CONFIG_DIR`, `MIND_DATA_DIR`, `MIND_TEST_TOKEN`.
 

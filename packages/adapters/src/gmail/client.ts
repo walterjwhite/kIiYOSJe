@@ -51,6 +51,26 @@ export class GmailClient {
     return { externalId: response.id };
   }
 
+  /**
+   * Moves a message to Trash (users.messages.trash). Gmail deletes Trash after
+   * 30 days, so this can be undone until then with `untrash`. Allowed by the
+   * `gmail.modify` scope; permanent delete is not used.
+   */
+  async trash(id: string): Promise<void> {
+    await requestJson(`${this.baseUrl}/users/me/messages/${encodeURIComponent(id)}/trash`, {
+      method: "POST",
+      headers: await this.authHeaders(),
+    });
+  }
+
+  /** Takes a message back out of Trash (users.messages.untrash). */
+  async untrash(id: string): Promise<void> {
+    await requestJson(`${this.baseUrl}/users/me/messages/${encodeURIComponent(id)}/untrash`, {
+      method: "POST",
+      headers: await this.authHeaders(),
+    });
+  }
+
   private async authHeaders(): Promise<Record<string, string>> {
     return { Authorization: `Bearer ${await this.token()}` };
   }

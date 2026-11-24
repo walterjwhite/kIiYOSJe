@@ -1,0 +1,28 @@
+# GitHub's notification emails (review requests, comments, "merged", issue updates).
+#
+# Sample: copy it to ~/.config/kIiYOSJe/mind/directions/work/ to use it.
+#
+# When the pull request or issue an email belongs to is closed, the resolve rules
+# below acknowledge it in mind and move the email to Gmail's Trash. The link
+# between an email and its PR or issue comes from the email's Message-ID, never
+# from the model. At `autonomy: observe` it only records what it would have done;
+# at `draft` it asks you in the Queue; at `send` it moves the email itself, and
+# only while Settings → Sending → "Allow moving mail to Trash" is on and mind is
+# not paused. Gmail keeps Trash for 30 days, and Restore brings an email back.
+name: github-notifications
+scope:
+  kind: person
+  value: notifications@github.com
+posture: surface
+autonomy: observe
+confidenceMin: 0.6
+standard: |
+  A GitHub notification is a pointer to work in GitHub, not a message to answer.
+  Say which pull request or issue it is about and whether it needs me.
+responsePrompt: |
+  There is nothing to send. Summarise the notification in one line.
+resolve:
+  - when: pr_closed # closed or merged
+    do: trash
+  - when: issue_closed
+    do: trash
