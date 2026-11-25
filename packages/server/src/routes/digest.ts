@@ -14,30 +14,13 @@
  */
 
 import { zValidator } from "@hono/zod-validator";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import {
-  aiConfigured,
-  digestPreferences,
-  events,
-  goalConversations,
-  meetingSettings,
-  newId,
-  signals,
-  thoughts,
-} from "@mind/core";
+import { aiConfigured, digestPreferences, events, newId, signals, thoughts } from "@mind/core";
 import type { Db } from "@mind/core";
-import {
-  buildDigest,
-  dueThoughtItems,
-  expiredConversationItems,
-  meetingItems,
-  sortTimeSensitive,
-  summarizeForDigest,
-  THOUGHT_NOW_WINDOW_MS,
-} from "@mind/pipeline";
-import type { TimeSensitiveItem } from "@mind/pipeline";
+import { buildDigest, summarizeForDigest } from "@mind/pipeline";
+import { timeSensitiveItems } from "../time-sensitive-query.js";
 
 /** Most items one request lists or summarizes. */
 const LIST_LIMIT = 300;
@@ -49,14 +32,6 @@ export interface DigestDeps {
   readonly now?: () => Date;
 }
 
-const DAY_MS = 86_400_000;
-/** Calendar signals are looked at for this long after they arrive. */
-const MEETING_LOOKBACK_DAYS = 45;
-/** An expired conversation is offered for this long. */
-const CONVERSATION_DAYS = 14;
-/** A Thought that missed its deadline is offered for this long. */
-const OVERDUE_DAYS = 7;
-const DISMISS_DAYS = 60;
 const DISMISS_LIMIT = 50;
 
 const IdsSchema = z.object({ ids: z.array(z.string()).max(LIST_LIMIT).optional() });
@@ -84,86 +59,6 @@ const toDigestSignal = (r: typeof signals.$inferSelect) => ({
   summary: r.transformedSummary,
 });
 
-/** Ids of time-sensitive items the operator has dismissed. */
-function dismissed(db: Db, now: Date): Set<string> {
-  const since = new Date(now.getTime() - DISMISS_DAYS * DAY_MS).toISOString();
-  const ids = new Set<string>();
-  for (const row of db
-    .select({ payload: events.payload })
-    .from(events)
-    .where(and(eq(events.kind, "digest.dismissed"), gte(events.at, since)))
-    .all()) {
-    try {
-      const id = (JSON.parse(row.payload) as { itemId?: unknown }).itemId;
-      if (typeof id === "string") ids.add(id);
-    } catch {
-      /* an unreadable row dismisses nothing */
-    }
-  }
-  return ids;
-}
-
-/** Meetings to prepare for, conversations nobody answered, and Thoughts near a deadline. */
-function timeSensitive(db: Db, now: Date): TimeSensitiveItem[] {
-  const skip = dismissed(db, now);
-  const iso = (offsetMs: number) => new Date(now.getTime() + offsetMs).toISOString();
-
-  const calendar = db
-    .select({ id: signals.id, subject: signals.subject, body: signals.body })
-    .from(signals)
-    .where(
-      and(eq(signals.kind, "event"), gte(signals.receivedAt, iso(-MEETING_LOOKBACK_DAYS * DAY_MS))),
-    )
-    .orderBy(desc(signals.receivedAt))
-    .limit(LIST_LIMIT)
-    .all();
-
-  const expired = db
-    .select({
-      id: goalConversations.id,
-      thoughtId: goalConversations.thoughtId,
-      goalTitle: thoughts.title,
-      counterpart: goalConversations.counterpart,
-      lastMessageAt: goalConversations.lastMessageAt,
-      expiredAt: goalConversations.updatedAt,
-    })
-    .from(goalConversations)
-    .innerJoin(thoughts, eq(thoughts.id, goalConversations.thoughtId))
-    .where(
-      and(
-        eq(goalConversations.state, "expired"),
-        gte(goalConversations.updatedAt, iso(-CONVERSATION_DAYS * DAY_MS)),
-      ),
-    )
-    .limit(LIST_LIMIT)
-    .all();
-
-  const due = db
-    .select({ id: thoughts.id, title: thoughts.title, escalateBy: thoughts.escalateBy })
-    .from(thoughts)
-    .where(
-      and(
-        inArray(thoughts.state, ["seedling", "active", "disputed"]),
-        isNotNull(thoughts.escalateBy),
-        gte(thoughts.escalateBy, iso(-OVERDUE_DAYS * DAY_MS)),
-        lte(thoughts.escalateBy, iso(THOUGHT_NOW_WINDOW_MS)),
-      ),
-    )
-    .limit(LIST_LIMIT)
-    .all();
-
-  return sortTimeSensitive([
-    ...meetingItems(calendar, now, meetingSettings()),
-    ...expiredConversationItems(expired, now),
-    ...dueThoughtItems(
-      due.flatMap((t) =>
-        t.escalateBy ? [{ id: t.id, title: t.title, escalateBy: t.escalateBy }] : [],
-      ),
-      now,
-    ),
-  ]).filter((item) => !skip.has(item.id));
-}
-
 function record(db: Db, kind: string, payload: Record<string, unknown>): void {
   db.insert(events)
     .values({ id: newId(), actor: "user", kind, payload: JSON.stringify(payload) })
@@ -177,7 +72,7 @@ export function digestRouter(db: Db, deps: DigestDeps = { summarize: summarizeFo
   app.get("/", (c) => {
     return c.json({
       ...buildDigest(unread(db).map(toDigestSignal), digestPreferences()),
-      timeSensitive: timeSensitive(db, clock()),
+      timeSensitive: timeSensitiveItems(db, clock()),
     });
   });
 

@@ -22,6 +22,22 @@ export interface SummaryItem {
   readonly bucket: "now" | "today" | "this-week" | "can-wait";
 }
 
+export interface SummaryTimeSensitive {
+  readonly title: string;
+  readonly kind: "meeting" | "conversation" | "thought";
+  /** One sentence saying when or why. */
+  readonly spoken: string;
+}
+
+const KIND_WORD: Record<SummaryTimeSensitive["kind"], string> = {
+  meeting: "Meeting",
+  conversation: "No reply",
+  thought: "Deadline",
+};
+
+/** Items read aloud; the rest are counted and left to the Digest. */
+const SPOKEN_TIME_SENSITIVE = 3;
+
 export interface SummaryInput {
   /** YYYY-MM-DD, the operator's local day. */
   readonly date: string;
@@ -35,6 +51,8 @@ export interface SummaryInput {
   };
   /** The most pressing items, already ordered. */
   readonly top: readonly SummaryItem[];
+  /** Meetings to prepare for, unanswered conversations, near deadlines: most pressing first. */
+  readonly timeSensitive?: readonly SummaryTimeSensitive[];
   readonly absorbedToday: number;
 }
 
@@ -79,6 +97,17 @@ export function buildSummary(input: SummaryInput, tone: SummaryTone): string {
       lines.push(
         `${oneSentence(g.title, 80)}: ${items}${flags.length ? `, and ${flags.join(" and ")}` : ""}.`,
       );
+    }
+  }
+
+  const urgent = input.timeSensitive ?? [];
+  if (urgent.length > 0) {
+    lines.push(`Time-sensitive: ${plural(urgent.length, "item")}.`);
+    for (const t of urgent.slice(0, SPOKEN_TIME_SENSITIVE)) {
+      lines.push(`${KIND_WORD[t.kind]}: ${oneSentence(t.title, 80)}. ${t.spoken}`);
+    }
+    if (urgent.length > SPOKEN_TIME_SENSITIVE) {
+      lines.push(`And ${urgent.length - SPOKEN_TIME_SENSITIVE} more in the Digest.`);
     }
   }
 

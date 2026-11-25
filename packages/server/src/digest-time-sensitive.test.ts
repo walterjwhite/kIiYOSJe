@@ -9,6 +9,8 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
 import { digestRouter } from "./routes/digest.js";
+import { buildSummaryInput } from "./routes/summary.js";
+import { buildSummary } from "./summary-text.js";
 
 const MIGRATIONS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -158,5 +160,23 @@ describe("/digest time-sensitive items", () => {
       });
     expect((await post([])).status).toBe(400);
     expect((await post(Array.from({ length: 51 }, (_, i) => `x${i}`))).status).toBe(400);
+  });
+});
+
+describe("the spoken summary says the same thing", () => {
+  it("reads out tomorrow's early meeting, and leaves it out once dismissed", async () => {
+    const { db, app } = setup();
+    meeting(db, "m8", at(25, 8), "Standup");
+
+    const spoken = buildSummary(buildSummaryInput(db, now), "neutral");
+    expect(spoken).toContain("Time-sensitive: 1 item.");
+    expect(spoken).toContain("Meeting: Standup.");
+
+    await app.request("/digest/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: ["meeting:m8"] }),
+    });
+    expect(buildSummary(buildSummaryInput(db, now), "neutral")).not.toContain("Time-sensitive");
   });
 });

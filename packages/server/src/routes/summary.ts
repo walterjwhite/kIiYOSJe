@@ -23,6 +23,7 @@ import type { PiperIo } from "../piper.js";
 import { nodePiperIo } from "../piper-io.js";
 import { buildQueue } from "./queue.js";
 import { buildSummary } from "../summary-text.js";
+import { timeSensitiveItems } from "../time-sensitive-query.js";
 import type { SummaryInput } from "../summary-text.js";
 
 const localDate = (d: Date) =>
@@ -75,6 +76,11 @@ export function buildSummaryInput(db: Db, now: Date): SummaryInput {
       .slice(0, 3)
       .map((i) => ({ sender: i.sender, summary: i.summary, bucket: i.timing.bucket })),
     absorbedToday: absorbed,
+    timeSensitive: timeSensitiveItems(db, now).map((i) => ({
+      title: i.title,
+      kind: i.kind,
+      spoken: i.detail,
+    })),
   };
 }
 

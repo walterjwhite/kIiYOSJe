@@ -24,6 +24,37 @@ describe("buildSummary", () => {
     expect(buildSummary(base, "upbeat").split("\n")[0]).toContain("!");
   });
 
+  it("says nothing about time-sensitive items when there are none", () => {
+    expect(buildSummary({ ...base, timeSensitive: [] }, "neutral")).not.toContain("Time-sensitive");
+    expect(buildSummary(base, "neutral")).not.toContain("Time-sensitive");
+  });
+
+  it("reads out the most pressing time-sensitive items, at most three, with their kind", () => {
+    const item = (title: string, kind: "meeting" | "conversation" | "thought", spoken: string) => ({
+      title,
+      kind,
+      spoken,
+    });
+    const text = buildSummary(
+      {
+        ...base,
+        timeSensitive: [
+          item("Standup", "meeting", "Starts in 2 h."),
+          item("Pat", "conversation", "Did not reply."),
+          item("Send the form", "thought", "Deadline passed 1 h ago."),
+          item("Fourth", "meeting", "Should not be read."),
+        ],
+      },
+      "neutral",
+    );
+    expect(text).toContain("Time-sensitive: 4 items.");
+    expect(text).toContain("Meeting: Standup. Starts in 2 h.");
+    expect(text).toContain("No reply: Pat. Did not reply.");
+    expect(text).toContain("Deadline: Send the form. Deadline passed 1 h ago.");
+    expect(text).not.toContain("Fourth");
+    expect(text).toContain("And 1 more in the Digest.");
+  });
+
   it("reports goals with their linked items and flags", () => {
     const text = buildSummary(
       {

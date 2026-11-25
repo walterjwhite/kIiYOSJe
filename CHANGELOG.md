@@ -14,6 +14,9 @@ versions while the project is `0.x`).
 
 ### Added
 
+- The daily summary (text and audio) now includes the time-sensitive items from the Digest: it says how many there are and
+  reads out the three most pressing, each as a meeting, a conversation nobody answered, or a deadline. A dismissed item
+  is not read. Nothing is said when there are none.
 - Evaluation fixtures from your own misclassifications. When you pull a signal out of the Digest, the nightly or idle
   learning run writes a candidate fixture for it to `eval-candidates.json` in the data directory. The configured model
   rewrites the message as an invented one and the sender is replaced, so nothing identifying is kept. Copy the ones you

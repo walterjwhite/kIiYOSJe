@@ -154,6 +154,14 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
 7. Meetings SHALL be switchable off (`enabled`), and all four settings SHALL be edited in
    Settings, Triage, Meetings, and through `GET` and `PUT /admin/meetings`.
 
+## Requirement 7a — The spoken summary
+
+1. The spoken and written daily summary SHALL say how many time-sensitive items there are and read
+   out the three most pressing, each with its kind (Meeting, No reply, Deadline) and when or why,
+   and SHALL say how many more are in the Digest. It SHALL use the same items as the Digest, so a
+   dismissed item is not read.
+2. With none, the summary SHALL not mention them.
+
 ## Requirement 6 — Records and privacy
 
 1. A setting file for each of focus, triage, and the digest preferences SHALL live in the
