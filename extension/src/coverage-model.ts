@@ -30,8 +30,6 @@ export const COVERAGE_LAYOUT = {
   labelY: LABEL_Y,
 } as const;
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export interface CoverageBucket {
   /** ISO date (UTC) of the Monday that starts the week. */
   weekStart: string;
@@ -100,12 +98,11 @@ const rateY = (rate: number): number => RATE_BOTTOM - clampRate(rate) * (RATE_BO
 
 const pct = (rate: number): string => `${Math.round(rate * 100)}%`;
 
-/** "2026-11-02" → "2 Nov". UTC on purpose: week starts are UTC Mondays. */
+/** "2026-11-02" → "2026/11/02". The date as written, not shifted: week starts are UTC Mondays. */
 export function shortWeek(iso: string): string {
   const day = iso.slice(0, 10);
-  const date = new Date(`${day}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return day;
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()] ?? ""}`.trim();
+  if (Number.isNaN(new Date(`${day}T00:00:00Z`).getTime())) return day;
+  return day.replace(/-/g, "/");
 }
 
 function headlineFor(rated: readonly CoveragePoint[], target: number): string {

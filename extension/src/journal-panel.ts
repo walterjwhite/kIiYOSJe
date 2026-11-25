@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { SectionPanel, esc } from "./webview-base.js";
+import { formatTimestamp } from "./format.js";
+import { esc, SectionPanel } from "./webview-base.js";
 
 interface JournalEvent {
   id: string;
@@ -85,7 +86,7 @@ export class JournalPanel extends SectionPanel {
     const noteCards = this.notes
       .map(
         (n) => `<div class="card note-card">
-          <div class="meta">${esc(n.at)}</div>
+          <div class="meta">${esc(formatTimestamp(n.at))}</div>
           <div>${esc(parseNoteText(n.payload))}</div>
         </div>`,
       )

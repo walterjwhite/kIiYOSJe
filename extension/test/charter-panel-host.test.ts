@@ -8,7 +8,7 @@
  * the flow is panel → apiFetch → route → SQLite, with only the model mocked.
  */
 
-import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, writeFileSync as writeFile, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,16 +29,16 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../packages/server/src/app.js";
-import { DigestPanel } from "../src/digest-panel.js";
-import { GoalDetailPanel } from "../src/goal-detail-panel.js";
-import { apiFetch } from "../src/api-client.js";
-import { QueuePanel } from "../src/queue-panel.js";
-import { directorFile, startDirector, stopDirector } from "../src/demo-director.js";
-import { writeFileSync as writeFile } from "node:fs";
-import { LearningsPanel } from "../src/learnings-panel.js";
 import { installAdapterFromFolder } from "../src/adapters-install.js";
-import { SettingsPanel } from "../src/settings-panel.js";
+import { apiFetch } from "../src/api-client.js";
+import { directorFile, startDirector, stopDirector } from "../src/demo-director.js";
+import { DigestPanel } from "../src/digest-panel.js";
+import { formatTimestamp } from "../src/format.js";
+import { GoalDetailPanel } from "../src/goal-detail-panel.js";
+import { LearningsPanel } from "../src/learnings-panel.js";
 import { steerAction } from "../src/queue-actions.js";
+import { QueuePanel } from "../src/queue-panel.js";
+import { SettingsPanel } from "../src/settings-panel.js";
 
 const modelMocks = vi.hoisted(() => ({
   askCharter: vi.fn(),
@@ -801,7 +801,7 @@ describe("Learnings: dates and the details of a suggestion", () => {
 
     LearningsPanel.show();
     await waitFor(() => host.state.html.includes("vendor@example.test"), "the Learnings list");
-    expect(host.state.html).toContain(`Suggested ${new Date(iso(100)).toLocaleString()} (3 h ago)`);
+    expect(host.state.html).toContain(`Suggested ${formatTimestamp(iso(100))} (3 h ago)`);
     expect(host.state.html).toContain('data-action="openProposal" data-id="lp-proposal"');
 
     send({ command: "openProposal", id: "lp-proposal" });

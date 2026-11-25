@@ -1,5 +1,5 @@
 import { apiFetch, pairingServerUrl } from "./api-client.js";
-import { ago } from "./format.js";
+import { ago, formatTimestamp } from "./format.js";
 import { qrSvg } from "./qr.js";
 import { esc, SectionPanel } from "./webview-base.js";
 
@@ -539,8 +539,8 @@ export class DevicesPanel extends SectionPanel {
           <tr>
             <td>${name}</td>
             <td>${esc(device.kind)}</td>
-            <td title="${esc(device.pairedAt)}">${esc(ago(device.pairedAt))}</td>
-            <td${device.lastSeenAt ? ` title="${esc(device.lastSeenAt)}"` : ""}>${revoked ? "revoked" : esc(lastSeen)}</td>
+            <td title="${esc(formatTimestamp(device.pairedAt))}">${esc(ago(device.pairedAt))}</td>
+            <td${device.lastSeenAt ? ` title="${esc(formatTimestamp(device.lastSeenAt))}"` : ""}>${revoked ? "revoked" : esc(lastSeen)}</td>
             ${scopes}
             <td>
               ${

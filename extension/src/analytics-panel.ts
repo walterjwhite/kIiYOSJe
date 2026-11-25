@@ -9,6 +9,7 @@ import {
 } from "./coverage-model.js";
 import { buildFlow, type FlowGraph, type FlowRow } from "./flow-model.js";
 import { FLOW_SCRIPT, FLOW_STYLE } from "./flow-script.js";
+import { formatDate } from "./format.js";
 import { esc, SectionPanel } from "./webview-base.js";
 
 interface DirectionMetric {
@@ -198,7 +199,7 @@ export class AnalyticsPanel extends SectionPanel {
     }
     if (msg.day) {
       params.set("day", msg.day);
-      parts.push(msg.day);
+      parts.push(formatDate(msg.day));
     }
     if (msg.week) {
       params.set("week", msg.week);
@@ -331,7 +332,7 @@ export class AnalyticsPanel extends SectionPanel {
     const dayBars = m.dailyVolume
       .map(
         (d) => `<div class="bar-row clickable" data-action="drilldown" data-day="${esc(d.day)}">
-          <span class="bar-label">${esc(d.day)}</span>
+          <span class="bar-label">${esc(formatDate(d.day))}</span>
           <div class="bar-track"><div class="bar-fill" style="width:${(d.count / maxDay) * 100}%"></div></div>
           <span class="bar-value">${d.count}</span>
         </div>`,

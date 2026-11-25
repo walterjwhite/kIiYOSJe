@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { channelLabel } from "./format.js";
+import { channelLabel, formatTimestamp } from "./format.js";
 import { htmlBodyFrame } from "./html-frame.js";
 import { jsonToHtml } from "./json-html.js";
 import { extractLink } from "./link-extract.js";
@@ -406,7 +406,7 @@ export class SignalDetailPanel extends SectionPanel {
       (direction?.signalActions ?? []).some((a) => a.kind === "acknowledge")
     ) {
       signalActionButtons.unshift(
-        `<span class="badge">acknowledged ${esc(signal.reviewedAt)}</span>`,
+        `<span class="badge">acknowledged ${esc(formatTimestamp(signal.reviewedAt))}</span>`,
       );
     }
     const showingHtml = ds.preferHtmlBody && hasHtml && !this.showRawBody;
@@ -448,7 +448,7 @@ export class SignalDetailPanel extends SectionPanel {
         return `<div class="card event-card">
           <div class="toolbar" style="margin-bottom: 4px;">
             <span class="badge">${esc(e.kind)}</span>
-            <span class="meta">${esc(e.at)} · ${esc(e.actor)}</span>
+            <span class="meta">${esc(formatTimestamp(e.at))} · ${esc(e.actor)}</span>
           </div>
           ${renderEventDetail(e.kind, payload)}
           ${e.kind === "signal.processed" ? renderModelCalls(payload) : ""}
@@ -477,10 +477,10 @@ export class SignalDetailPanel extends SectionPanel {
         ${ds.showCc && cc.length > 0 ? `<tr><th>Cc</th><td>${esc(cc.join(", "))}</td></tr>` : ""}
         ${ds.showBcc && bcc.length > 0 ? `<tr><th>Bcc</th><td>${esc(bcc.join(", "))}</td></tr>` : ""}
         <tr><th>Channel</th><td>${esc(channelLabel(signal.adapter, signal.account))}</td></tr>
-        <tr><th>First received</th><td>${esc(signal.receivedAt)}</td></tr>
+        <tr><th>First received</th><td>${esc(formatTimestamp(signal.receivedAt))}</td></tr>
         <tr><th>Status</th><td><span class="badge">${esc(signal.disposition)}</span></td></tr>
         <tr><th>Kind</th><td>${esc(signal.signalKind ?? "—")}</td></tr>
-        <tr><th>Escalate by</th><td>${esc(signal.escalateBy ?? "—")}</td></tr>
+        <tr><th>Escalate by</th><td>${esc(formatTimestamp(signal.escalateBy))}</td></tr>
       </table>
 
       <h2>Body</h2>
@@ -544,7 +544,7 @@ export class SignalDetailPanel extends SectionPanel {
               <div class="toolbar" style="margin-top: 8px; margin-bottom: 0;">
                 ${
                   signal.reviewedAt
-                    ? `<span class="badge">reviewed ${esc(signal.reviewedAt)}</span>
+                    ? `<span class="badge">reviewed ${esc(formatTimestamp(signal.reviewedAt))}</span>
                        <button data-action="clearReviewed">Clear reviewed</button>`
                     : `<button data-action="markReviewed">✓ Mark reviewed</button>`
                 }
@@ -562,7 +562,7 @@ export class SignalDetailPanel extends SectionPanel {
 
   /** The tab title carries enough to tell signals apart without opening them: subject (if any), sender, channel, and roughly when. */
   private tabTitle(signal: Signal): string {
-    const when = signal.receivedAt.slice(0, 16).replace("T", " ");
+    const when = formatTimestamp(signal.receivedAt);
     const channel = channelLabel(signal.adapter, signal.account);
     const subjectPart = signal.subject ? `${signal.subject} — ` : "";
     return `${subjectPart}${signal.sender} — ${channel} — ${when}`;

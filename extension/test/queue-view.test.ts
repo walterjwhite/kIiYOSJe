@@ -68,8 +68,8 @@ describe("planLabel", () => {
     expect(planLabel(null, TODAY)).toBe("Backlog");
     expect(planLabel(TODAY, TODAY)).toBe("Today");
     expect(planLabel("2026-11-20", TODAY)).toBe("Tomorrow");
-    expect(planLabel("2026-11-18", TODAY)).toMatch(/^Carried over from /);
-    expect(planLabel("2026-11-25", TODAY)).toMatch(/25/);
+    expect(planLabel("2026-11-18", TODAY)).toBe("Carried over from 2026/11/18");
+    expect(planLabel("2026-11-25", TODAY)).toBe("2026/11/25");
   });
 });
 
@@ -77,6 +77,7 @@ describe("parsePlanDate", () => {
   it("accepts today and later real dates", () => {
     expect(parsePlanDate(" 2026-11-19 ", TODAY)).toBe("2026-11-19");
     expect(parsePlanDate("2027-01-05", TODAY)).toBe("2027-01-05");
+    expect(parsePlanDate("2027/01/05", TODAY)).toBe("2027-01-05");
   });
   it.each(["2026-11-18", "2026-02-30", "2026-13-01", "next week", "2026-1-5", ""])(
     "rejects %j",

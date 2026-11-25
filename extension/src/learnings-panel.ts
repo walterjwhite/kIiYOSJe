@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { ago, stamp } from "./format.js";
+import { ago, formatTimestamp, stamp } from "./format.js";
 import { LearningDetailPanel, openDraftedDirection } from "./learning-detail-panel.js";
 import type { ProposalView, ScheduleView } from "./learnings-model.js";
 import { describeProposal, describeSchedule } from "./learnings-model.js";
@@ -267,7 +267,7 @@ export class LearningsPanel extends SectionPanel {
           /* show what we can */
         }
         return `<tr>
-          <td>${esc(e.at)}</td>
+          <td>${esc(formatTimestamp(e.at))}</td>
           <td>${esc(detail.signalId ?? "—")}</td>
           <td>${esc(detail.fromDirectionId ?? "—")} → ${esc(detail.toDirectionId ?? "—")}</td>
           <td class="meta">${esc(detail.reason ?? "—")}</td>
@@ -294,7 +294,7 @@ export class LearningsPanel extends SectionPanel {
       ${learningRows || '<p class="empty">No learnings yet. Add a file such as learnings/tone.md. See learnings/README.md.</p>'}
       ${problemRows}
       <h2>Suggested changes</h2>
-      <p class="sub">${esc(this.schedule ? describeSchedule(this.schedule, (iso) => `${new Date(iso).toLocaleString()} (${ago(iso)})`) : "")}</p>
+      <p class="sub">${esc(this.schedule ? describeSchedule(this.schedule, (iso) => `${formatTimestamp(iso)} (${ago(iso)})`) : "")}</p>
       <p class="sub">Each suggestion comes from counting what you approved and discarded in the last 7 days. Nothing changes until you accept it.</p>
       ${proposalRows || '<p class="empty">Nothing to suggest right now.</p>'}
       ${resolvedRows ? `<h2>Already answered (${resolved.length})</h2>${resolvedRows}` : ""}

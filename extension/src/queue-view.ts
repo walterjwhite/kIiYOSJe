@@ -11,6 +11,8 @@
  *   all       everything
  */
 
+import { formatDate } from "./format.js";
+
 export type QueueView = "today" | "upcoming" | "backlog" | "all";
 export type PlanState = "backlog" | "overdue" | "today" | "upcoming";
 
@@ -90,12 +92,7 @@ export function dueUnplanned<T extends Plannable>(items: T[], today: string): T[
   });
 }
 
-const dateFmt = (date: string, opts: Intl.DateTimeFormatOptions) => {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return new Date(y, m - 1, d, 12).toLocaleDateString(undefined, opts);
-};
-
-/** "Today", "Tomorrow", "Fri, Nov 21", "Carried over from Nov 18", or "Backlog". */
+/** "Today", "Tomorrow", "2026/11/21", "Carried over from 2026/11/18", or "Backlog". */
 export function planLabel(plannedFor: string | null, today: string): string {
   switch (planState(plannedFor, today)) {
     case "backlog":
@@ -103,17 +100,18 @@ export function planLabel(plannedFor: string | null, today: string): string {
     case "today":
       return "Today";
     case "overdue":
-      return `Carried over from ${dateFmt(plannedFor!, { month: "short", day: "numeric" })}`;
+      return `Carried over from ${formatDate(plannedFor)}`;
     case "upcoming":
-      return plannedFor === addDays(today, 1)
-        ? "Tomorrow"
-        : dateFmt(plannedFor!, { weekday: "short", month: "short", day: "numeric" });
+      return plannedFor === addDays(today, 1) ? "Tomorrow" : formatDate(plannedFor);
   }
 }
 
-/** A typed date: a real YYYY-MM-DD that is not in the past, else undefined. */
+/**
+ * A typed date: a real yyyy-mm-dd or yyyy/mm/dd (the form dates are shown in)
+ * that is not in the past, else undefined. The result is always yyyy-mm-dd.
+ */
 export function parsePlanDate(input: string, today: string): string | undefined {
-  const text = input.trim();
+  const text = input.trim().replace(/\//g, "-");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return undefined;
   const [y, m, d] = text.split("-").map(Number) as [number, number, number];
   const real = new Date(y, m - 1, d, 12);

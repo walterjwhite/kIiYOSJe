@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, channelLabel, duration, stamp, timingLabel } from "../src/format.js";
+import { ago, channelLabel, duration, formatTimestamp, stamp, timingLabel } from "../src/format.js";
 
 describe("channelLabel", () => {
   it("does not repeat the account when the adapter id already has it", () => {
@@ -32,7 +32,9 @@ describe("timingLabel", () => {
     expect(timingLabel("can-wait", null)).toBe("Can wait");
   });
   it("adds the deadline when there is one", () => {
-    expect(timingLabel("now", "2026-11-14T15:00:00Z")).toMatch(/^Now · by /);
+    expect(timingLabel("now", "2026-11-14T15:00:00Z")).toBe(
+      `Now · by ${formatTimestamp("2026-11-14T15:00:00Z")}`,
+    );
   });
 });
 
@@ -53,11 +55,11 @@ describe("duration", () => {
 });
 
 describe("stamp", () => {
-  it("is a local date and time with how long ago", () => {
+  it("is the standard timestamp with how long ago", () => {
     const now = Date.parse("2026-11-23T12:00:00.000Z");
     const text = stamp("2026-11-23T09:00:00.000Z", now);
-    expect(text).toContain(new Date("2026-11-23T09:00:00.000Z").toLocaleString());
-    expect(text).toContain("(3 h ago)");
+    expect(text).toContain(formatTimestamp("2026-11-23T09:00:00.000Z"));
+    expect(text).toMatch(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2} (AM|PM) \S+ \(3 h ago\)$/);
   });
 
   it("is a dash for a missing or unreadable time", () => {

@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
-import { channelLabel } from "./format.js";
 import { apiFetch } from "./api-client.js";
-import { SectionPanel, esc } from "./webview-base.js";
+import { channelLabel, formatTimestamp } from "./format.js";
+import { esc, SectionPanel } from "./webview-base.js";
 
 export type SignalRange = "1h" | "4h" | "12h" | "today" | "7d" | "30d" | "all";
 
@@ -156,7 +156,7 @@ export class SignalsPanel extends SectionPanel {
           <td>${s.transformedSummary ? esc(s.transformedSummary) + ' <span class="badge">rewritten</span>' : esc(s.body.slice(0, 100))}</td>
           <td>${esc(s.disposition)}</td>
           <td>${esc(s.directionId ?? "—")}</td>
-          <td>${esc(s.receivedAt)}</td>
+          <td>${esc(formatTimestamp(s.receivedAt))}</td>
           <td><button data-action="reclassify" data-id="${esc(s.id)}">Reclassify</button></td>
         </tr>`,
       )

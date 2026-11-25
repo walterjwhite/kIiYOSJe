@@ -288,6 +288,14 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Every date and time the extension shows is now written the same way: `yyyy/mm/dd
+  HH:MM:SS AM|PM zone`, for example `2026/11/24 04:31:03 PM EST`, in this computer's time
+  zone. This covers the Signal and Queue detail screens, the Signals list, Journal,
+  Learnings, System Events, Devices, Model Trace, the timing label ("Now · by …"), and
+  tab titles. A date with no time (a due date, a planned day, a chart day) is `yyyy/mm/dd`.
+  The plan-date prompt accepts `yyyy/mm/dd` as well as `yyyy-mm-dd`. Relative text such as
+  "3 h ago" is unchanged. The zone name is the short name your system gives (`EST`, `PST`,
+  `UTC`, or `GMT+1` where there is no abbreviation).
 - The goal page's Charter tab is now called **Guidance**, and its texts say guidance. The
   feature is unchanged; the one editable Guidance Prompt that will replace its interview is
   specified in `.kiro/specs/guidance-prompt` and not yet built.

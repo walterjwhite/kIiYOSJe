@@ -31,12 +31,68 @@ export function ago(iso: string, now: number = Date.now()): string {
   return `${Math.round(h / 24)} d ago`;
 }
 
-/** A date and time in this computer's locale and time zone, with how long ago: "23/11/2026, 09:00:00 (3 h ago)". A dash when missing. */
+/** A date and time in this computer's time zone, with how long ago: "2026/11/23 09:00:00 AM EST (3 h ago)". A dash when missing. */
 export function stamp(iso: string, now: number = Date.now()): string {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "—";
+  if (Number.isNaN(Date.parse(iso))) return "—";
   const since = ago(iso, now);
-  return since ? `${new Date(t).toLocaleString()} (${since})` : new Date(t).toLocaleString();
+  return since ? `${formatTimestamp(iso)} (${since})` : formatTimestamp(iso);
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(timeZone: string | undefined): Intl.DateTimeFormat {
+  const key = timeZone ?? "";
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+      timeZoneName: "short",
+      ...(timeZone ? { timeZone } : {}),
+    });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+/**
+ * The one way the UI writes a moment: `yyyy/mm/dd HH:MM:SS AM|PM zone`, for
+ * example `2026/11/24 04:31:03 PM EST`, in this computer's time zone unless one
+ * is given (tests do). The same text is used everywhere a timestamp is shown.
+ *
+ * A date with no time ("2026-11-24", such as a due date) is written `2026/11/24`,
+ * because there is no time to invent and no zone to shift it through. Nothing
+ * gives a dash; text that is not a date is returned as it came, so a value is
+ * never hidden. Keep in step with timestamp-script.ts (a test compares them).
+ */
+export function formatTimestamp(
+  value: string | number | Date | null | undefined,
+  timeZone?: string,
+): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "string" && DATE_ONLY.test(value)) return value.replace(/-/g, "/");
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return typeof value === "string" ? value : "—";
+  const parts = formatterFor(timeZone).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}/${part("month")}/${part("day")} ${part("hour")}:${part("minute")}:${part("second")} ${part("dayPeriod")} ${part("timeZoneName")}`;
+}
+
+/** Only the date of a moment, `yyyy/mm/dd`, in this computer's time zone unless one is given. */
+export function formatDate(
+  value: string | number | Date | null | undefined,
+  timeZone?: string,
+): string {
+  const text = formatTimestamp(value, timeZone);
+  const match = /^(\d{4}\/\d{2}\/\d{2})/.exec(text);
+  return match?.[1] ?? text;
 }
 
 /** A runtime for people: "850 ms", "4.2 s", "2 min 5 s", "1 h 2 min". Empty for bad input. */
@@ -52,17 +108,9 @@ export function duration(ms: number): string {
   return sec > 0 ? `${min} min ${sec} s` : `${min} min`;
 }
 
-/** "Now · by Fri, Nov 14, 3:00 PM" or just "Can wait". */
+/** "Now · by 2026/11/14 03:00:00 PM EST" or just "Can wait". */
 export function timingLabel(bucket: TimingBucket, actBy: string | null): string {
   const base = BUCKET_LABEL[bucket];
-  if (!actBy) return base;
-  const when = new Date(actBy);
-  if (Number.isNaN(when.getTime())) return base;
-  return `${base} · by ${when.toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  })}`;
+  if (!actBy || Number.isNaN(Date.parse(actBy))) return base;
+  return `${base} · by ${formatTimestamp(actBy)}`;
 }

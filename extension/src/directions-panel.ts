@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
+import { formatDate } from "./format.js";
 import { editAsMarkdown } from "./markdown-editor.js";
 import { buildPreview, type PreviewResult } from "./preview-model.js";
 import {
@@ -306,7 +307,7 @@ export class DirectionsPanel extends SectionPanel {
     const rows = view.rows
       .map(
         (r) => `<tr>
-          <td>${esc(r.day)}</td>
+          <td>${esc(formatDate(r.day))}</td>
           <td>${esc(r.sender)}</td>
           <td>${esc(r.adapter)}</td>
           <td>${esc(r.disposition)}</td>

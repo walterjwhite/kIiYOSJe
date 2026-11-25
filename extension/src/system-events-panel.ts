@@ -1,6 +1,7 @@
 import { apiFetch } from "./api-client.js";
+import { formatTimestamp } from "./format.js";
 import { jsonTextToHtml } from "./json-html.js";
-import { SectionPanel, esc } from "./webview-base.js";
+import { esc, SectionPanel } from "./webview-base.js";
 
 export type EventRange = "1h" | "4h" | "12h" | "today" | "7d" | "30d" | "all";
 
@@ -119,7 +120,7 @@ export class SystemEventsPanel extends SectionPanel {
         const compact = jsonTextToHtml(e.payload);
         const pretty = jsonTextToHtml(e.payload, 2);
         return `<tr>
-          <td data-sort-value="${esc(e.at)}">${esc(e.at)}</td>
+          <td data-sort-value="${esc(e.at)}">${esc(formatTimestamp(e.at))}</td>
           <td>${esc(e.actor)}</td>
           <td>${esc(e.kind)}</td>
           <td class="meta"><details><summary class="json">${compact}</summary><pre class="json">${pretty}</pre></details></td>

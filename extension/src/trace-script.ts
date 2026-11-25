@@ -7,6 +7,8 @@
  * Messages out: {command:'ready'}, {command:'open', id}
  */
 
+import { TIMESTAMP_SCRIPT } from "./timestamp-script.js";
+
 export const TRACE_STYLE = `
   .stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
   .stat { padding: 8px 14px; border-radius: 6px; background: var(--mind-row-alt); border-left: 3px solid var(--mind-accent); min-width: 90px; }
@@ -46,7 +48,7 @@ export const TRACE_STYLE = `
   .live-on { background: var(--mind-green-fill) !important; color: #fff !important; }
 `;
 
-export const TRACE_SCRIPT = `
+export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
   var data = null;
@@ -388,7 +390,7 @@ export const TRACE_SCRIPT = `
     calls.slice(0, 300).forEach(function (c) {
       var tr = document.createElement('tr');
       openOnClick(tr, c.signalId);
-      cell(tr, new Date(c.at).toLocaleString(), '', c.at);
+      cell(tr, mindTimestamp(c.at), '', c.at);
       cell(tr, who(c.signalId));
       cell(tr, c.operation);
       cell(tr, c.provider + ' \u00b7 ' + c.model);
@@ -411,7 +413,7 @@ export const TRACE_SCRIPT = `
     recs.slice(0, 300).forEach(function (r) {
       var tr = document.createElement('tr');
       openOnClick(tr, r.signalId);
-      cell(tr, new Date(r.at).toLocaleString(), '', r.at);
+      cell(tr, mindTimestamp(r.at), '', r.at);
       cell(tr, who(r.signalId));
       cell(tr, r.directionId || '\u2014');
       cell(tr, r.matchedBy || '\u2014');

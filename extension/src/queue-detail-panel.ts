@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { ago, channelLabel, timingLabel } from "./format.js";
+import { ago, channelLabel, formatTimestamp, timingLabel } from "./format.js";
 import { type QueueItem, runItemAction, steerAction } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { renderEventDetail } from "./signal-detail-panel.js";
@@ -187,7 +187,7 @@ export class QueueDetailPanel extends SectionPanel {
           <div class="toolbar" style="margin-bottom: 4px;">
             <span class="badge">${esc(channelLabel(s.adapter, s.account))}</span>
             <strong>${esc(s.sender)}</strong>
-            <span class="meta">${esc(s.receivedAt)} · ${esc(ago(s.receivedAt))} · ${esc(s.disposition)}${s.current ? " · this item" : ""}</span>
+            <span class="meta">${esc(formatTimestamp(s.receivedAt))} · ${esc(ago(s.receivedAt))} · ${esc(s.disposition)}${s.current ? " · this item" : ""}</span>
           </div>
           ${s.subject ? `<div><strong>${esc(s.subject)}</strong></div>` : ""}
           <div class="sub" style="white-space: pre-wrap;">${esc(s.body.slice(0, 600))}${s.body.length > 600 ? "…" : ""}</div>
@@ -202,9 +202,9 @@ export class QueueDetailPanel extends SectionPanel {
           <tr><th>Title</th><td>${esc(t.title)}</td></tr>
           <tr><th>State</th><td><span class="badge">${esc(t.state)}</span></td></tr>
           <tr><th>Next action</th><td>${esc(t.nextAction ?? "—")}</td></tr>
-          <tr><th>Review at</th><td>${esc(t.reviewAt ?? "—")}</td></tr>
+          <tr><th>Review at</th><td>${esc(formatTimestamp(t.reviewAt))}</td></tr>
           ${t.disputedReason ? `<tr><th>Blocked by</th><td>${esc(t.disputedReason)}</td></tr>` : ""}
-          ${t.commitment?.text ? `<tr><th>Commitment</th><td>${esc(t.commitment.text)}${t.commitment.dueDate ? ` (due ${esc(t.commitment.dueDate)})` : ""}${t.commitment.status ? ` · ${esc(t.commitment.status)}` : ""}</td></tr>` : ""}
+          ${t.commitment?.text ? `<tr><th>Commitment</th><td>${esc(t.commitment.text)}${t.commitment.dueDate ? ` (due ${esc(formatTimestamp(t.commitment.dueDate))})` : ""}${t.commitment.status ? ` · ${esc(t.commitment.status)}` : ""}</td></tr>` : ""}
         </table>`
       : '<p class="empty">Not linked to a thought.</p>';
 
@@ -222,7 +222,7 @@ export class QueueDetailPanel extends SectionPanel {
       ? `<table>${d.actions
           .map(
             (x) =>
-              `<tr><td>${esc(x.kind)}</td><td><span class="badge">${esc(x.status)}</span></td><td class="meta">created ${esc(x.createdAt)}${x.sentAt ? ` · sent ${esc(x.sentAt)}` : ""}</td></tr>`,
+              `<tr><td>${esc(x.kind)}</td><td><span class="badge">${esc(x.status)}</span></td><td class="meta">created ${esc(formatTimestamp(x.createdAt))}${x.sentAt ? ` · sent ${esc(formatTimestamp(x.sentAt))}` : ""}</td></tr>`,
           )
           .join("")}</table>`
       : '<p class="empty">No actions were proposed for this signal.</p>';
@@ -238,7 +238,7 @@ export class QueueDetailPanel extends SectionPanel {
         return `<div class="card event-card">
           <div class="toolbar" style="margin-bottom: 4px;">
             <span class="badge">${esc(e.kind)}</span>
-            <span class="meta">${esc(e.at)} · ${esc(e.actor)}</span>
+            <span class="meta">${esc(formatTimestamp(e.at))} · ${esc(e.actor)}</span>
           </div>
           ${renderEventDetail(e.kind, payload)}
         </div>`;
@@ -254,14 +254,14 @@ export class QueueDetailPanel extends SectionPanel {
 
       <div class="card">
         <div><strong>${esc(item.summary)}</strong></div>
-        <div class="meta">${esc(channelLabel(item.adapter, item.account))} · from ${esc(signal.sender)} · received ${esc(signal.receivedAt)} (${esc(ago(signal.receivedAt))})</div>
+        <div class="meta">${esc(channelLabel(item.adapter, item.account))} · from ${esc(signal.sender)} · received ${esc(formatTimestamp(signal.receivedAt))} (${esc(ago(signal.receivedAt))})</div>
       </div>
 
       <h2>When it needs you</h2>
       <table>
         <tr><th>Timing</th><td>${esc(timingLabel(item.timing.bucket, item.timing.actBy))}</td></tr>
         <tr><th>Why</th><td>${esc(item.timing.reason)}</td></tr>
-        <tr><th>In queue since</th><td>${esc(item.queuedAt)} (${esc(ago(item.queuedAt))})</td></tr>
+        <tr><th>In queue since</th><td>${esc(formatTimestamp(item.queuedAt))} (${esc(ago(item.queuedAt))})</td></tr>
       </table>
 
       ${

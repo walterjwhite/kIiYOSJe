@@ -109,8 +109,8 @@ describe("buildCoverage", () => {
   });
 
   it("names weeks briefly and without locale drift", () => {
-    expect(shortWeek("2026-11-02")).toBe("2 Nov");
-    expect(shortWeek("2026-01-05T00:00:00.000Z")).toBe("5 Jan");
+    expect(shortWeek("2026-11-02")).toBe("2026/11/02");
+    expect(shortWeek("2026-01-05T00:00:00.000Z")).toBe("2026/01/05");
     expect(shortWeek("nonsense")).toBe("nonsense");
   });
 });

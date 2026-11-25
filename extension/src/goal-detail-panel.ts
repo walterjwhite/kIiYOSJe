@@ -11,19 +11,19 @@ import {
   questionsRemaining,
 } from "./charter-view.js";
 import { pickDay } from "./date-choices.js";
+import { ago, channelLabel, formatTimestamp, stamp } from "./format.js";
 import { goalDateIso } from "./goal-dates.js";
-import { ago, channelLabel, stamp } from "./format.js";
+import { confirmAndDeleteGoal } from "./goal-delete.js";
+import type { Goal } from "./goals.js";
 import {
   MARKDOWN_FIELD_SCRIPT,
   MARKDOWN_FIELD_STYLE,
   markdownField,
   monacoBundle,
 } from "./monaco-field.js";
-import { localDate } from "./queue-view.js";
-import type { Goal } from "./goals.js";
-import { QueuePanel } from "./queue-panel.js";
 import { acknowledgeSignal } from "./queue-actions.js";
-import { confirmAndDeleteGoal } from "./goal-delete.js";
+import { QueuePanel } from "./queue-panel.js";
+import { localDate } from "./queue-view.js";
 import { editableField, esc, SectionPanel } from "./webview-base.js";
 
 interface LinkedSignal {
@@ -717,7 +717,7 @@ export class GoalDetailPanel extends SectionPanel {
           <td ${open}>${esc(s.sender)}</td>
           <td ${open}>${esc(s.subject ?? s.transformedSummary ?? s.body.slice(0, 100))}</td>
           <td ${open}>${esc(s.disposition)}${s.reviewedAt ? " · handled" : ""}</td>
-          <td ${open} title="${esc(s.receivedAt)}">${esc(ago(s.receivedAt))}</td>
+          <td ${open} title="${esc(formatTimestamp(s.receivedAt))}">${esc(ago(s.receivedAt))}</td>
         </tr>`;
       })
       .join("");
