@@ -116,7 +116,26 @@ interface ClarifySettings {
 const SETTINGS_STYLE = `
   .form { display: grid; grid-template-columns: 160px minmax(0, 420px); gap: 8px 12px; align-items: center; margin: 8px 0 12px; }
   .form .hint { grid-column: 2; margin-top: -4px; }
+  .setabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 1.1em; padding-bottom: 0.6em; border-bottom: 1px solid var(--mind-border); }
+  .setab { padding: 5px 12px; min-height: 0; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: transparent; color: inherit; opacity: 0.65; font-weight: 500; }
+  .setab:hover:not(:disabled) { background: var(--mind-surface); opacity: 1; box-shadow: none; }
+  .setab.on { background: var(--mind-surface); border-color: var(--mind-border); opacity: 1; font-weight: 600; }
+  .setsec h2:first-child { margin-top: 0.6em; }
 `;
+
+/**
+ * Settings sections shown one at a time. The ids match the `data-sec`
+ * wrappers in render(); the page switches between them without telling the
+ * extension, so unsaved form edits are never wiped by a re-render.
+ */
+const SETTINGS_TABS = [
+  { id: "goals", label: "Goals & learning" },
+  { id: "channels", label: "Channels" },
+  { id: "triage", label: "Triage" },
+  { id: "model", label: "Model" },
+  { id: "safety", label: "Safety" },
+  { id: "display", label: "Display & sound" },
+] as const;
 
 const SETTINGS_SCRIPT = `
 (function () {
@@ -211,6 +230,33 @@ const SETTINGS_SCRIPT = `
   if (link) link.addEventListener('click', function () {
     post({ command: 'saveThreshold', threshold: Number(val('l-threshold')) });
   });
+})();
+
+// Section tabs: show one group at a time without a round trip, so form edits
+// in other groups survive. The choice is kept in the webview's own state, so
+// it survives the re-render that follows a save.
+(function () {
+  var bar = document.querySelector('.setabs');
+  if (!bar) return;
+  var state = vscode.getState() || {};
+  function show(id) {
+    document.querySelectorAll('.setsec').forEach(function (s) {
+      s.hidden = s.getAttribute('data-sec') !== id;
+    });
+    bar.querySelectorAll('.setab').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-sec') === id);
+    });
+    state.section = id;
+    vscode.setState(state);
+  }
+  bar.addEventListener('click', function (e) {
+    var b = e.target.closest('.setab');
+    if (!b) return;
+    e.stopPropagation();
+    show(b.getAttribute('data-sec'));
+  });
+  var first = document.querySelector('.setsec');
+  show(state.section || (first && first.getAttribute('data-sec')) || '');
 })();
 `;
 
@@ -650,16 +696,14 @@ export class SettingsPanel extends SectionPanel {
               </tr>
     `;
 
+    const tabs = SETTINGS_TABS.map(
+      (t) => `<button type="button" class="setab" data-sec="${t.id}">${t.label}</button>`,
+    ).join("");
+
     const body = `
-      <table>
-        <thead><tr><th></th><th>Field</th></tr></thead>
-        <tbody>
-          ${row("showSubject", "Subject")}
-          ${row("showCc", "Cc")}
-          ${row("showBcc", "Bcc")}
-          ${row("preferHtmlBody", "Prefer HTML body")}
-        </tbody>
-      </table>
+      <nav class="setabs" aria-label="Settings sections">${tabs}</nav>
+
+      <div class="setsec" data-sec="goals">
       <h2>Auto-link to goals</h2>
       <div class="form">
         <label>Automatic linking</label>
@@ -709,7 +753,9 @@ export class SettingsPanel extends SectionPanel {
         <span></span>
         <div><button id="save-clarify">Save question settings</button></div>
       </div>
+      </div>
 
+      <div class="setsec" data-sec="channels">
       <h2>Adapters</h2>
       <p class="sub">Built-in sources read your accounts with your own credentials. An adapter pack adds another source without changing mind: it is a folder with an <code>adapter.json</code>, installed off, run as its own program only after you enable it, and it starts with sending off. mind has not reviewed any pack and cannot see where it sends what it reads, so install only code you trust. Works on Linux, macOS, and Windows (this computer: ${esc(ad.platform)}). Settings for a pack are read from <code>adapters.json</code> in your mind folder.</p>
       <table>
@@ -749,7 +795,9 @@ export class SettingsPanel extends SectionPanel {
       </table>`
       }
       <div class="toolbar"><button data-action="installPack">Install adapter from folder…</button></div>
+      </div>
 
+      <div class="setsec" data-sec="triage">
       <h2>Focus</h2>
       <p class="sub">The Queue lists only the goals you put in focus. The others are Later: they come back by themselves when a signal arrives, a deadline nears, or a review date passes. A goal nobody has touched for a long time is offered back once, with Keep, Later, and Drop. In Focus mode, an urgent signal outside the focus set waits for a break: when you finish a signal, mark a goal done, start the next focus set, or turn Focus mode off. One due very soon is shown straight away.</p>
       <div class="form">
@@ -785,7 +833,9 @@ export class SettingsPanel extends SectionPanel {
         <span></span>
         <div><button id="save-triage">Save</button></div>
       </div>
+      </div>
 
+      <div class="setsec" data-sec="model">
       <h2>Model calls</h2>
       <p class="sub">How mind protects itself from a slow or failing model. Each call has a time limit and retries a temporary failure (timeout, rate limit, server error) with a growing wait. After several failures in a row it stops calling the model for a while, and messages wait for you instead of being answered. Calls wait in one line: at most this many run at once, and no more than the per-minute number start in any minute (0 for no limit). Anything you are waiting on in the editor goes ahead of messages arriving in the background. When a provider says to slow down, mind waits as long as it asks. Changes apply to the next call.</p>
       <div class="form">
@@ -807,6 +857,17 @@ export class SettingsPanel extends SectionPanel {
         <div><button id="save-resilience">Save model call settings</button></div>
       </div>
 
+      <h2>Confidence margin</h2>
+      <p class="sub">Each Direction acts on its own only when the model is at least as sure as its threshold. This margin is added on top: a signal that only just clears the threshold becomes a Thought for you instead. The model's confidence moves by a few points from one run to the next, and between providers serving the same model. 0 turns the margin off. Applies to the next message.</p>
+      <div class="form">
+        <label for="dc-margin">Margin (0 to 0.2)</label>
+        <input id="dc-margin" type="number" min="0" max="0.2" step="0.01" value="${dc.confidenceMargin}" />
+        <span></span>
+        <div><button id="save-decision">Save margin</button></div>
+      </div>
+      </div>
+
+      <div class="setsec" data-sec="safety">
       <h2>Sending</h2>
       <p class="sub">Two switches for things mind may do without asking you each time. Both are off until you turn them on. Pause (mind: Pause) stops both whatever they say. A switch set by an environment variable on the server is shown locked.</p>
       <table>
@@ -828,15 +889,6 @@ export class SettingsPanel extends SectionPanel {
           .join("")}
       </table>
 
-      <h2>Confidence margin</h2>
-      <p class="sub">Each Direction acts on its own only when the model is at least as sure as its threshold. This margin is added on top: a signal that only just clears the threshold becomes a Thought for you instead. The model's confidence moves by a few points from one run to the next, and between providers serving the same model. 0 turns the margin off. Applies to the next message.</p>
-      <div class="form">
-        <label for="dc-margin">Margin (0 to 0.2)</label>
-        <input id="dc-margin" type="number" min="0" max="0.2" step="0.01" value="${dc.confidenceMargin}" />
-        <span></span>
-        <div><button id="save-decision">Save margin</button></div>
-      </div>
-
       <h2>Sensitive topics</h2>
       <p class="sub">A message that mentions one of these is never absorbed, drafted, or sent. It becomes a Thought for you. Put one word or phrase per line. Matching is on whole words, and different forms of a word match ("surgeries" matches "surgery"), but "taxi" does not match "tax". The model can also flag a topic by name. Every hold is one more Thought, so keep the lists short. To remove a topic, clear its name and save. The defaults are English and a starting point.</p>
       <table>
@@ -844,6 +896,19 @@ export class SettingsPanel extends SectionPanel {
         <tbody>${topicRows}</tbody>
       </table>
       <div><button id="save-sensitive">Save sensitive topics</button></div>
+      </div>
+
+      <div class="setsec" data-sec="display">
+      <h2>Signal fields</h2>
+      <table>
+        <thead><tr><th></th><th>Field</th></tr></thead>
+        <tbody>
+          ${row("showSubject", "Subject")}
+          ${row("showCc", "Cc")}
+          ${row("showBcc", "Bcc")}
+          ${row("preferHtmlBody", "Prefer HTML body")}
+        </tbody>
+      </table>
 
       <h2>Audio summary</h2>
       <div class="form">
@@ -863,6 +928,7 @@ export class SettingsPanel extends SectionPanel {
         <div>${toggleSwitch(a.autoDownload, "toggleAutoDownload", {})}</div>
         <span></span>
         <div><button id="save-audio">Save audio settings</button></div>
+      </div>
       </div>
       ${this.notice ? `<p class="${this.notice.startsWith("Not saved") ? "danger" : "meta"}">${esc(this.notice)}</p>` : ""}
       <div class="toolbar">
