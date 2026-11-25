@@ -3,7 +3,7 @@
 Status: built and unit-tested with fake adapters and a stubbed model. Not run against a real
 mailbox or model.
 
-- [x] 1. Migration `0018`, drizzle tables, `ConversationState`, `clarify.json` settings and `/admin/clarify`.
+- [x] 1. Migration `0018`, drizzle tables, `ConversationState`, `clarify.yml` settings and `/admin/clarify`.
 - [x] 2. `conversation.ts`: start, find, classify, answer, closing, hand back, limits, expiry.
 - [x] 3. Seam in `ingest` (after dedupe, before match).
 - [x] 4. Hooks on send and discard; pending answers confirmed on send.

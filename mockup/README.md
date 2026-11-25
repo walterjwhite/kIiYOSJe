@@ -206,7 +206,7 @@ every other control in this file:
 Saving in the mockup just updates `state.aiBudgets` and shows a toast — no
 server call, same as the AI provider picker. Once this shape is confirmed,
 the real version would declare these under `contributes.configuration` in
-`extension/package.json` and push them to `~/.config/mind/ai.json` via the
+`extension/package.json` and push them to `~/.config/mind/ai.yml` via the
 existing `/admin/ai-config` endpoint, the same mechanism already used for
 switching AI providers — but that wiring is intentionally not done yet.
 

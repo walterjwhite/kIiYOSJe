@@ -1,6 +1,6 @@
 /**
  * Settings for open questions and the conversations they start
- * (spec: .kiro/specs/conversations). Stored in `clarify.json` in the config
+ * (spec: .kiro/specs/conversations). Stored in `clarify.yml` in the config
  * directory and changed in the extension's Settings.
  *
  * `reviewBeforeSend` is the one that matters most. When it is on (the default) every
@@ -11,10 +11,10 @@
  * gate is open. Free-form model text is never sent without review.
  */
 
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { configDir, ensureDirs } from "./config.js";
+import { readYamlFile, writeYamlFile } from "./yaml-file.js";
 
 export const ClarifySettingsSchema = z.object({
   /** Hold every message the agent would send, for the operator to approve or edit. */
@@ -45,16 +45,11 @@ export const DEFAULT_CLARIFY_SETTINGS: ClarifySettings = {
 };
 
 export function clarifySettingsPath(): string {
-  return join(configDir(), "clarify.json");
+  return join(configDir(), "clarify.yml");
 }
 
 export function clarifySettings(): ClarifySettings {
-  let stored: unknown = {};
-  try {
-    stored = JSON.parse(readFileSync(clarifySettingsPath(), "utf8"));
-  } catch {
-    /* no file yet */
-  }
+  const stored: unknown = readYamlFile(clarifySettingsPath()) ?? {};
   const merged = {
     ...DEFAULT_CLARIFY_SETTINGS,
     ...(typeof stored === "object" && stored ? stored : {}),
@@ -66,7 +61,5 @@ export function clarifySettings(): ClarifySettings {
 export function writeClarifySettings(settings: ClarifySettings): void {
   ensureDirs();
   const path = clarifySettingsPath();
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(path, { ...settings });
 }

@@ -244,7 +244,7 @@ describe("a paraphrased order the tripwire does not know", () => {
   });
 
   it("with review off and every gate open, still sends only the operator's own question", async () => {
-    writeFileSync(join(dir, "clarify.json"), JSON.stringify({ reviewBeforeSend: false }));
+    writeFileSync(join(dir, "clarify.yml"), JSON.stringify({ reviewBeforeSend: false }));
     process.env["MIND_SEND_ENABLED"] = "true";
     const db = seed();
     await handleConversationReply(db, registry(), reply(sneaky), sneaky, {

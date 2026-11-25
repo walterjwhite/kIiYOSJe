@@ -304,7 +304,7 @@ a count.
 
 ### Notification quiet period
 
-A setting, not a send gate: `~/.config/kIiYOSJe/mind/notifications.json` holds a
+A setting, not a send gate: `~/.config/kIiYOSJe/mind/notifications.yml` holds a
 day-of-week + time-of-day window (default Mon–Fri 08:00–15:00, local time)
 outside of which mind does not proactively notify me — e.g. a future
 "your brief is ready" ping. `isWithinNotificationWindow()` in `@mind/core`
@@ -321,7 +321,7 @@ behaviour:
   initiated, not the system interrupting me.
 
 `GET`/`PUT /admin/notifications` exposes it over HTTP, read fresh on every
-call like `ai.json` — no restart needed. The extension's **mind: Configure
+call like `ai.yml` — no restart needed. The extension's **mind: Configure
 Notification Quiet Period** command drives it from the editor.
 
 ## 11. Stack

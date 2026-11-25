@@ -352,6 +352,10 @@ export interface RunningCall {
   model: string;
   priority: string;
   runningMs: number;
+  /** When the started event was recorded, so the page can tick elapsed time. */
+  startedAt: string;
+  /** The signal being processed, when the call came from one. */
+  signalId: string | null;
 }
 
 /**
@@ -389,6 +393,8 @@ export function runningCalls(
       model: String(p["model"] ?? ""),
       priority: String(p["priority"] ?? "background"),
       runningMs,
+      startedAt: s.at,
+      signalId: typeof p["signalId"] === "string" ? p["signalId"] : null,
     });
   }
   return out.sort((a, b) => a.runningMs - b.runningMs);

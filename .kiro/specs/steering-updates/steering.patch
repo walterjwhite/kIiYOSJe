@@ -81,7 +81,7 @@ index 7022f8a..db1891f 100644
 +- Concurrency cap (default 2), per-call timeout (default 120 s), bounded retry with
 +  exponential backoff and jitter (default 2), and a circuit breaker (5 failures in a
 +  row, 60 s). Implemented in `resilience.ts` with `cockatiel`; the operator changes
-+  them in Settings (`resilience.json`). Defer, never drop, a signal when the provider
++  them in Settings (`resilience.yml`). Defer, never drop, a signal when the provider
 +  is unavailable (`deferral.ts`).
  - Dedupe and match before inference; never call the model for a duplicate or for
    a signal a Direction absorbs without needing classification.
@@ -93,9 +93,9 @@ index 1f37caf..cab5a56 100644
 @@ -17,6 +17,9 @@ egress needs, and let the operator delete or export everything.
  | Directions                           | YAML under `directions/`     | operator-owned                       | No                                                                                            |
  | Learnings                            | Markdown under `learnings/`  | operator-owned                       | Yes: the text of each applicable learning is added to classifier and drafting prompts         |
- | Learning window                      | `learning.json` in config    | operator-owned                       | No                                                                                            |
-+| Sensitive topics                     | `sensitive.json` in config   | operator-owned                       | Topic names go into the classifier prompt (names only, never the keywords)                    |
-+| Model call settings                  | `resilience.json` in config  | operator-owned                       | No                                                                                            |
+ | Learning window                      | `learning.yml` in config    | operator-owned                       | No                                                                                            |
++| Sensitive topics                     | `sensitive.yml` in config   | operator-owned                       | Topic names go into the classifier prompt (names only, never the keywords)                    |
++| Model call settings                  | `resilience.yml` in config  | operator-owned                       | No                                                                                            |
 +| Signals held for the model           | SQLite                       | until processed, then as signals     | Sent to the model provider when retried, like any signal                                      |
  | Credentials, token                   | `~/.config/kIiYOSJe/mind/`   | until revoked                        | Credentials go only to their own provider                                                     |
  | Logs                                 | stdout / operator's log sink | operator-owned                       | No, and contain no content                                                                    |

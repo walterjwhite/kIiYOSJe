@@ -3,7 +3,7 @@
  *
  * Lets the operator switch between ollama (local, free) and the cloud
  * providers without restarting the server — PUT /admin/ai-config writes
- * ~/.config/mind/ai.json, which classify()/draft() read fresh on every call.
+ * ~/.config/mind/ai.yml, which classify()/draft() read fresh on every call.
  */
 
 import * as vscode from "vscode";

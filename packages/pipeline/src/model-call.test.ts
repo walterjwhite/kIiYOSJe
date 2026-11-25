@@ -159,7 +159,7 @@ describe("model call path", () => {
     expect(calls.some((call) => call.reasoningEffort !== undefined)).toBe(false);
   });
 
-  it("sends the temperature and reasoning effort set in ai.json", async () => {
+  it("sends the temperature and reasoning effort set in ai.yml", async () => {
     const port = (server.address() as AddressInfo).port;
     writeAiConfig({
       provider: "openai",
@@ -199,5 +199,20 @@ describe("model call events", () => {
     expect(started[0]).toMatchObject({ operation: "classify", transport: "http" });
     expect(finished.every((e) => e.ok === true && typeof e.durationMs === "number")).toBe(true);
     expect(JSON.stringify(seen)).not.toContain("rollout");
+  });
+
+  it("attributes every call to the signal being processed", async () => {
+    const seen: ModelCallEvent[] = [];
+    const stop = onModelCall((e) => seen.push(e));
+    try {
+      const db = openDb(":memory:");
+      ensureFallbackDirection(db);
+      const result = await ingest(db, signal("sig-attr"), new AdapterRegistry());
+      expect(result.signalId).toBeTruthy();
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.every((e) => e.signalId === result.signalId)).toBe(true);
+    } finally {
+      stop();
+    }
   });
 });

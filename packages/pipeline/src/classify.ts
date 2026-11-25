@@ -3,7 +3,7 @@
  * Calls the configured model for structured classification output through the
  * model transport (AI SDK for HTTP providers, ACP for Kiro/Copilot CLI).
  *
- * Uses the cheap/fast model (MIND_CLASSIFY_MODEL / ai.json classifyModel).
+ * Uses the cheap/fast model (MIND_CLASSIFY_MODEL / ai.yml classifyModel).
  * Falls back to a zero-confidence stub only when no provider is configured
  * at all (no key and not ollama). Ollama requires no key and is the default
  * provider, so classify() calls a real model out of the box at zero cost.

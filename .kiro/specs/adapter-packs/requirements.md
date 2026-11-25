@@ -31,7 +31,7 @@ and an adapter with no credentials stays idle: no polling, no model calls.
    manifest names. mind SHALL NOT run package-manager install steps, lifecycle scripts, or
    any build for a pack.
 3. Installing SHALL copy the folder; it SHALL NOT enable it. Removing a pack SHALL delete
-   the folder and its entry in `adapters.json`, and SHALL NOT touch the operator's
+   the folder and its entry in `adapters.yml`, and SHALL NOT touch the operator's
    credentials.
 4. The repository's `package.json`, lockfile, and `allowScripts` SHALL NOT change when a
    pack is installed. Packs are not dependencies of mind.
@@ -59,12 +59,12 @@ and an adapter with no credentials stays idle: no polling, no model calls.
 
 ## Requirement 3 — Off until enabled, and observe first
 
-1. The enabled packs are listed in `<config dir>/adapters.json`. The default is an empty
+1. The enabled packs are listed in `<config dir>/adapters.yml`. The default is an empty
    list. A pack not listed SHALL NOT be started or read beyond its manifest.
 2. A newly enabled pack SHALL start in `observe` with sends off, whatever its manifest
    says. It SHALL be able to send only when all hold: the manifest says `canSend`, the
    operator has turned on that pack's send switch (a separate switch per pack, default off,
-   stored in `adapters.json`, so the global sending switches and their gates are unchanged), the matched Direction is at `autonomy: send`,
+   stored in `adapters.yml`, so the global sending switches and their gates are unchanged), the matched Direction is at `autonomy: send`,
    `MIND_SEND_ENABLED=true`, the pause flag is off, and the draft is not empty. A human
    approval in the Queue remains the other way to authorize a send.
 3. Enabling and disabling SHALL take effect without a restart of the whole server, and
@@ -159,7 +159,7 @@ counted, and a pack that sends too many is stopped.
 3. `privacy-data.md` SHALL list packs: where they are stored, that they are
    operator-installed code, and that content leaves the machine only if the pack sends it
    somewhere, which mind cannot see.
-4. Purge SHALL remove pack folders and `adapters.json` along with the other local data.
+4. Purge SHALL remove pack folders and `adapters.yml` along with the other local data.
 
 ## Requirement 9 — Tests
 

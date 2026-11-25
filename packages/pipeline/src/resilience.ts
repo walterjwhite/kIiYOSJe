@@ -5,7 +5,7 @@
  * circuit breaker, the shared call queue (call-queue.ts: calls at once, calls
  * per minute, operator work first), and a timeout that aborts the request. The
  * timeout starts when the call leaves the queue, so waiting does not count. The
- * numbers come from `resilience.json` (`@mind/core` resilience-settings.ts). One
+ * numbers come from `resilience.yml` (`@mind/core` resilience-settings.ts). One
  * policy instance and one queue are shared by every model call in the process,
  * so the breaker and the limits see all of them. Changing the settings builds a
  * fresh policy on the next call; calls already waiting keep their place.

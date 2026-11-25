@@ -2,7 +2,7 @@
 
 - [x] 1. Injection scan: `@stackone/defender` Tier 1 (`injection-detection`)
 - [x] 2. Word matching: `stemmer` and `Intl.Segmenter` (`text-match.ts`, `match.ts`, `sensitive.ts`)
-- [x] 3. Model calls: timeout, retry with backoff, circuit breaker, concurrency cap with `cockatiel`; settings in `resilience.json`
+- [x] 3. Model calls: timeout, retry with backoff, circuit breaker, concurrency cap with `cockatiel`; settings in `resilience.yml`
 - [x] 3a. Hold a signal and retry it later when the provider is down (`deferral.ts`, `deferred-retry.ts`): stored as `new`, retried after 1 min doubling to 1 h, 8 tries, then escalated with the reason
 - [x] 3b. `/health` reports the circuit state, calls running and queued, and signals held
 - [x] 4. Quote and signature stripping: `email-reply-parser` chosen on 15 synthetic cases (13 against 6 and 9)

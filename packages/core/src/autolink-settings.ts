@@ -8,9 +8,9 @@
  */
 
 import { join } from "node:path";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { configDir, ensureDirs } from "./config.js";
+import { readYamlFile, writeYamlFile } from "./yaml-file.js";
 
 export const AutolinkSettingsSchema = z.object({
   enabled: z.boolean(),
@@ -22,16 +22,11 @@ export type AutolinkSettings = z.infer<typeof AutolinkSettingsSchema>;
 export const DEFAULT_AUTOLINK_SETTINGS: AutolinkSettings = { enabled: true, threshold: 0.8 };
 
 export function autolinkSettingsPath(): string {
-  return join(configDir(), "autolink.json");
+  return join(configDir(), "autolink.yml");
 }
 
 export function autolinkSettings(): AutolinkSettings {
-  let stored: unknown = {};
-  try {
-    stored = JSON.parse(readFileSync(autolinkSettingsPath(), "utf8"));
-  } catch {
-    /* no file yet */
-  }
+  const stored: unknown = readYamlFile(autolinkSettingsPath()) ?? {};
   const merged = {
     ...DEFAULT_AUTOLINK_SETTINGS,
     ...(typeof stored === "object" && stored ? stored : {}),
@@ -43,7 +38,5 @@ export function autolinkSettings(): AutolinkSettings {
 export function writeAutolinkSettings(settings: AutolinkSettings): void {
   ensureDirs();
   const path = autolinkSettingsPath();
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(path, { ...settings });
 }

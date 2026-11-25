@@ -36,7 +36,7 @@ switch (command) {
           "  so no further config is needed once it's running.",
           "",
           "  Cloud: use the 'mind: Configure AI Provider' command in VS Code, or",
-          "  write ~/.config/kIiYOSJe/mind/ai.json directly.",
+          "  write ~/.config/kIiYOSJe/mind/ai.yml directly.",
         ].join("\n"),
       );
       process.exit(1);

@@ -6,13 +6,13 @@
  * breaker), and waits in one queue shared with the other calls: a concurrency
  * cap, a per-minute cap, and operator work first (`performance.md`).
  * The defaults suit a local Ollama model and a free cloud tier. Change them in
- * the extension's Settings, or in `resilience.json` in the config directory.
+ * the extension's Settings, or in `resilience.yml` in the config directory.
  */
 
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { configDir, ensureDirs } from "./config.js";
+import { readYamlFile, writeYamlFile } from "./yaml-file.js";
 
 export const ResilienceSettingsSchema = z.object({
   /** Longest one attempt may take, in seconds. A small local model on CPU can be slow. */
@@ -44,17 +44,12 @@ export type ResilienceSettingsInput = z.input<typeof ResilienceSettingsSchema>;
 export const DEFAULT_RESILIENCE_SETTINGS: ResilienceSettings = ResilienceSettingsSchema.parse({});
 
 export function resilienceSettingsPath(): string {
-  return join(configDir(), "resilience.json");
+  return join(configDir(), "resilience.yml");
 }
 
 /** The stored settings, with defaults for anything missing or invalid. */
 export function resilienceSettings(): ResilienceSettings {
-  let stored: unknown = {};
-  try {
-    stored = JSON.parse(readFileSync(resilienceSettingsPath(), "utf8"));
-  } catch {
-    /* no file yet */
-  }
+  const stored: unknown = readYamlFile(resilienceSettingsPath()) ?? {};
   const parsed = ResilienceSettingsSchema.safeParse(
     typeof stored === "object" && stored ? stored : {},
   );
@@ -64,7 +59,5 @@ export function resilienceSettings(): ResilienceSettings {
 export function writeResilienceSettings(settings: ResilienceSettings): void {
   ensureDirs();
   const path = resilienceSettingsPath();
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(path, { ...settings });
 }

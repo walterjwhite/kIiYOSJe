@@ -63,7 +63,10 @@ export const PackManifestSchema = z.object({
       /** The one `credentials.yml` section the pack may read. */
       section: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/),
       /** The keys it needs. They reach the pack as `MIND_PACK_<KEY>`. */
-      keys: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/)).max(10).default([]),
+      keys: z
+        .array(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,39}$/))
+        .max(10)
+        .default([]),
     })
     .optional(),
   /** What it reads and from where, in a sentence the operator sees before installing. */
@@ -83,7 +86,7 @@ export function packEntry(manifest: PackManifest, platform: NodeJS.Platform): st
   return e[platform] ?? null;
 }
 
-const FILE = "adapters.json";
+const FILE = "adapters.yml";
 
 export const AdaptersFileSchema = z.object({
   /** Packs the operator has enabled. Empty by default: nothing runs. */

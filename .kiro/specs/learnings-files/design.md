@@ -40,7 +40,7 @@ learnings are operator-authored and treated the same way (delimited, labelled).
 
 ## Nightly schedule
 
-- `learningSettings()` in `@mind/core` reads `learning.json` (default
+- `learningSettings()` in `@mind/core` reads `learning.yml` (default
   `{ "windowStart": "00:00", "windowEnd": "04:00" }`), merged over defaults and
   validated with zod. `isWithinLearningWindow()` is a pure function of a `Date`
   and the settings.

@@ -5,7 +5,6 @@
  * ~/.data/kIiYOSJe/mind/snapshots.
  */
 
-import Database from "better-sqlite3";
 import {
   copyFileSync,
   existsSync,
@@ -16,7 +15,8 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
-import { SERVER_HOST, SERVER_PORT, dbPath, snapshotDir } from "./config.js";
+import Database from "better-sqlite3";
+import { dbPath, SERVER_HOST, SERVER_PORT, snapshotDir } from "./config.js";
 
 export type Snapshot = {
   label: string;

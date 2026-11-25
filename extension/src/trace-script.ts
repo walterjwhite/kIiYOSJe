@@ -46,6 +46,11 @@ export const TRACE_STYLE = `
   .ok { color: var(--mind-green); }
   .bad-text { color: var(--mind-red); }
   .live-on { background: var(--mind-green-fill) !important; color: #fff !important; }
+  .run-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; }
+  .run-row.clickable { cursor: pointer; }
+  .run-row.clickable:hover { background: var(--mind-row-hover); }
+  .run-main { flex: 1; min-width: 0; }
+  .run-open { flex: none; }
 `;
 
 export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
@@ -72,6 +77,15 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
   var MODEL_CENTER = 500;
   var CHAR_PX = 7.4; // width of one bold 13px character, for sizing boxes to their text
   var graph = document.getElementById('graph');
+
+  // Elapsed seconds on "Running now" rows tick between data reloads.
+  setInterval(function () {
+    var els = document.querySelectorAll('.run-elapsed');
+    for (var i = 0; i < els.length; i++) {
+      var t = Date.parse(els[i].getAttribute('data-start') || '');
+      if (!isNaN(t)) els[i].textContent = Math.max(0, Math.round((Date.now() - t) / 1000)) + ' s';
+    }
+  }, 1000);
 
   function mk(name, attrs, parent) {
     var e = document.createElementNS(NS, name);
@@ -254,6 +268,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
   function visibleCalls() {
     return data.summary.calls.filter(function (c) {
       if (!filter || filter.type === 'dest' || filter.type === 'node') return true;
+      if (filter.type === 'signal') return c.signalId === filter.value;
       if (filter.type === 'op') return c.operation === filter.value;
       return (c.provider + '|' + c.model + '|' + (c.endpoint || '')) === filter.value;
     });
@@ -269,7 +284,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
   }
 
   function who(signalId) {
-    var s = signalId && data.signals ? data.signals[signalId] : null;
+    var s = signalId && data && data.signals ? data.signals[signalId] : null;
     if (!s) return signalId ? '(signal no longer stored)' : '';
     return s.sender + (s.subject ? ' \u2014 ' + s.subject : '');
   }
@@ -282,6 +297,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       var found = data.summary.destinations.filter(function (d) { return d.key === filter.value; })[0];
       return 'Signals that went to ' + (found ? found.label : 'other goals');
     }
+    if (filter.type === 'signal') return 'Calls for ' + who(filter.value);
     return { signal: 'Signals processed', match: 'Signals matched to a direction' }[filter.value];
   }
 
@@ -455,7 +471,8 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     calls.forEach(function (c, i) { pulse(c, i * 350); });
   }
 
-  // Calls asked for and not finished yet: one line each, built with textContent.
+  // Calls asked for and not finished yet: one row each. Clicking a row filters
+  // the table below to that signal's calls; the open link jumps to the signal.
   function drawRunning(list) {
     var box = document.getElementById('running');
     if (!box) return;
@@ -465,10 +482,39 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     h.textContent = 'Running now';
     box.appendChild(h);
     list.forEach(function (r) {
-      var d = document.createElement('div');
-      d.className = 'meta';
-      d.textContent = r.operation + ' · ' + r.model + ' · ' + Math.round(r.runningMs / 1000) + ' s' + (r.priority === 'interactive' ? ' · for you' : '');
-      box.appendChild(d);
+      var row = document.createElement('div');
+      row.className = 'run-row meta';
+      var main = document.createElement('span');
+      main.className = 'run-main';
+      var el = document.createElement('span');
+      el.className = 'run-elapsed';
+      el.setAttribute('data-start', r.startedAt || '');
+      el.textContent = Math.max(0, Math.round((r.runningMs || 0) / 1000)) + ' s';
+      var w = r.signalId ? who(r.signalId) : '';
+      if (w === '(signal no longer stored)') w = 'being processed';
+      var tail = (r.priority === 'interactive' ? 'for you' : 'background') + (w ? ' \u00b7 ' + w : '');
+      main.textContent = r.operation + ' \u00b7 ' + r.model + ' \u00b7 ';
+      main.appendChild(el);
+      main.appendChild(document.createTextNode(' \u00b7 ' + tail));
+      row.appendChild(main);
+      if (r.signalId) {
+        row.classList.add('clickable');
+        row.title = 'Show this signal\u2019s calls below';
+        row.addEventListener('click', function (ev) {
+          if (ev.target.closest('.run-open')) return;
+          setFilter({ type: 'signal', value: r.signalId });
+        });
+        var open = document.createElement('span');
+        open.className = 'run-open chip';
+        open.textContent = 'open \u2197';
+        open.title = 'Open the signal';
+        open.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          post({ command: 'open', id: r.signalId });
+        });
+        row.appendChild(open);
+      }
+      box.appendChild(row);
     });
   }
 

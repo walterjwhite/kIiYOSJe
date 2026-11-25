@@ -1,6 +1,6 @@
 # Tasks — learnings files and the nightly learning loop
 
-- [x] 1. Nightly window setting, default 00:00 to 04:00, in Settings and `learning.json` (`learning-settings.ts`, `/admin/learning`)
+- [x] 1. Nightly window setting, default 00:00 to 04:00, in Settings and `learning.yml` (`learning-settings.ts`, `/admin/learning`)
 - [x] 2. Scheduler runs once per night inside the window; manual runs share the same function (`learning-cycle.ts`)
 - [x] 3. De-duplicate pending and recently resolved suggestions (`learning-loop.ts`)
 - [x] 4. `learnings/*.md` loader with front matter, limits, mtime cache (`learnings.ts`)

@@ -757,7 +757,7 @@ export class SettingsPanel extends SectionPanel {
 
       <div class="setsec" data-sec="channels">
       <h2>Adapters</h2>
-      <p class="sub">Built-in sources read your accounts with your own credentials. An adapter pack adds another source without changing mind: it is a folder with an <code>adapter.json</code>, installed off, run as its own program only after you enable it, and it starts with sending off. mind has not reviewed any pack and cannot see where it sends what it reads, so install only code you trust. Works on Linux, macOS, and Windows (this computer: ${esc(ad.platform)}). Settings for a pack are read from <code>adapters.json</code> in your mind folder.</p>
+      <p class="sub">Built-in sources read your accounts with your own credentials. An adapter pack adds another source without changing mind: it is a folder with an <code>adapter.json</code>, installed off, run as its own program only after you enable it, and it starts with sending off. mind has not reviewed any pack and cannot see where it sends what it reads, so install only code you trust. Works on Linux, macOS, and Windows (this computer: ${esc(ad.platform)}). Settings for a pack are read from <code>adapters.yml</code> in your mind folder.</p>
       <table>
         <thead><tr><th>Built in</th><th>State</th><th>Can send</th></tr></thead>
         <tbody>${

@@ -9,6 +9,13 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Model Trace shows what the model is doing right now. While a call is in flight, the
+  "Running now" list names the signal it is working on and ticks its elapsed time live,
+  and the panel refreshes itself every few seconds until the call finishes. Clicking a
+  running call filters the calls table to that signal and offers a link to open it;
+  clicking any finished call opens its signal. Operator actions (for example steering a
+  draft) are tagged the same way. The signal id travels inside the `ai.call.*` events only —
+  no message content is added to them.
 - A Direction can move the email it absorbs to Trash: `resolve: [{ when: on_absorb, do:
   trash }]` (or `acknowledge`). Use it for mail you always delete, such as an advert from
   one sender. A Direction with this rule absorbs the email without drafting or sending a
@@ -137,7 +144,7 @@ versions while the project is `0.x`).
   the PR closes. A fine-grained GitHub token needs Issues: read for `issue_closed`.
 - Settings → Sending: "Let Directions send replies on their own" and "Allow moving mail to
   Trash", both off by default, each asking before it turns on and recorded as an event
-  (`GET/PUT /admin/sending`, `sending.json`). `MIND_SEND_ENABLED` and the new
+  (`GET/PUT /admin/sending`, `sending.yml`). `MIND_SEND_ENABLED` and the new
   `MIND_MAILBOX_WRITE_ENABLED` still win when set, and Settings shows the switch locked.
   Only your own token can change them; a paired device cannot. Pause stops both.
 
@@ -164,27 +171,27 @@ versions while the project is `0.x`).
   off), then shows in "Arrived while you were focused" with Add to focus set, Open, and
   Later. One due within 30 minutes shows at once. Settings → Focus: "Urgent signals in
   Focus mode" (at the next break, hold until Focus mode is off, or straight away) and the
-  minutes (`interruptions` and `breakThroughMinutes` in `focus.json`).
-- A confidence margin (Settings → Confidence margin, `decision.json`, `GET/PUT
+  minutes (`interruptions` and `breakThroughMinutes` in `focus.yml`).
+- A confidence margin (Settings → Confidence margin, `decision.yml`, `GET/PUT
   /admin/decision`, default 0.05, 0 to 0.2). It is added to every Direction's
   threshold: a message whose confidence only just clears the threshold becomes a
   Thought instead of being absorbed. The reason says so, for example "confidence 0.72
   is within 0.05 of the 0.7 threshold". The send gates are unchanged.
-- Model calls pin their sampling settings. Temperature is 0 unless `ai.json` sets
+- Model calls pin their sampling settings. Temperature is 0 unless `ai.yml` sets
   `temperature`. Reasoning effort is "low" for gpt-oss models and not sent to others,
-  unless `ai.json` sets `reasoningEffort` (`none`, `low`, `medium`, `high`). Both are
+  unless `ai.yml` sets `reasoningEffort` (`none`, `low`, `medium`, `high`). Both are
   recorded on each model trace and kept when the provider is changed from the editor.
   Answers from a run before this change are not directly comparable with answers after it.
   The evaluation report now prints them, with the confidence margin, under "Settings".
 
-- Groq and Cerebras as model providers (`"provider": "groq"` or `"cerebras"` in `ai.json`,
+- Groq and Cerebras as model providers (`"provider": "groq"` or `"cerebras"` in `ai.yml`,
   or the extension's provider picker). Both are OpenAI-compatible endpoints; keys come from
-  `ai.json`, then `GROQ_API_KEY` or `CEREBRAS_API_KEY`. Defaults: Groq classifies with
+  `ai.yml`, then `GROQ_API_KEY` or `CEREBRAS_API_KEY`. Defaults: Groq classifies with
   `openai/gpt-oss-20b` and drafts with `openai/gpt-oss-120b`; Cerebras uses `qwen-3.8-27b`
   for both. Message text goes to the provider you pick. Implemented, not yet run against a
   live account.
 - Model calls wait in one line shared by every provider. A new setting, calls per minute
-  (`maxPerMinute` in `resilience.json`, default 20, 0 for no limit), caps how many start in
+  (`maxPerMinute` in `resilience.yml`, default 20, 0 for no limit), caps how many start in
   any 60 seconds. Work you are waiting on in the editor or the CLI goes ahead of messages
   arriving in the background; a running call is never interrupted. A 429 pauses every new
   call for the provider's `retry-after`. A pause longer than a minute defers the message
@@ -261,7 +268,7 @@ versions while the project is `0.x`).
   with backoff for a temporary failure (timeout, 429, 5xx, dropped connection), a
   pause after several failures in a row, and a cap on calls at once. Defaults: 120 s,
   2 retries, pause 60 s after 5 failures, 2 at once. Change them in Settings, under
-  Model calls (`resilience.json`, `GET/PUT /admin/resilience`); they apply to the next
+  Model calls (`resilience.yml`, `GET/PUT /admin/resilience`); they apply to the next
   call. While paused, a message is held for you, never answered.
 - Deadlines are read from the message ("by Friday", "no later than March 5", "within 24
   hours"), resolved against when it arrived, and win over the model's date. A model
@@ -270,7 +277,7 @@ versions while the project is `0.x`).
   plus your own) holds a message that mentions one: it is never absorbed, drafted,
   or sent, and becomes a Thought with the reason "sensitive topic: <name>". Matching
   is on whole words and word forms; the classifier can also tag a topic by name.
-  Stored in `sensitive.json`; `GET/PUT /admin/sensitive`. More topics mean more
+  Stored in `sensitive.yml`; `GET/PUT /admin/sensitive`. More topics mean more
   Thoughts, so keep the lists short.
 - Injection tripwire. Inbound text is scanned for known prompt-injection phrasing
   (`@stackone/defender`, pattern layer, Apache-2.0, in process, no network). A hit
@@ -288,11 +295,20 @@ versions while the project is `0.x`).
   minutes, at least 5 new decisions (approved or discarded replies, moved
   signals) since the last run, and at least 60 minutes since any run. All four
   values, and an on/off switch, are in Settings under Learning loop and in
-  `learning.json`. Runs started this way show "when idle" in the Learnings view.
-  Existing `learning.json` files keep working and get the defaults.
+  `learning.yml`. Runs started this way show "when idle" in the Learnings view.
+  Existing `learning.yml` files keep working and get the defaults.
 
 ### Changed
 
+- **Breaking:** every settings file in the config directory is now YAML, so you can
+  comment it: `ai.yml`, `sending.yml`, `display.yml`, `notifications.yml`, `audio.yml`,
+  `autolink.yml`, `clarify.yml`, `decision.yml`, `focus.yml`, `triage.yml`, `digest.yml`,
+  `learning.yml`, `resilience.yml`, `sensitive.yml`, and `adapters.yml`. The `.json` files are
+  no longer read. To upgrade, rename each file to `.yml`; JSON is valid YAML, so the content
+  can stay as it is. A save from Settings keeps your comments and any keys it does not manage,
+  and changes only the values that changed. A file that is not valid YAML is kept as
+  `<name>.bak` before Settings replaces it. A missing or invalid file still reads as the
+  defaults, so sending and mailbox writes stay off.
 - "Moved to Trash today" is now in the Digest instead of the Queue. Mail mind already moved
   is news you can read when you like, so it no longer sits among the things that need a
   decision. The Digest lists what was moved in the last day, with Restore. A move waiting
@@ -383,7 +399,7 @@ versions while the project is `0.x`).
   only the first five sections and rendered nothing.
 
 - Model calls run one at a time by default (was 2). Raise "Calls at once" in Settings, or
-  `maxConcurrent` in `resilience.json`, for a fast local model or a paid tier.
+  `maxConcurrent` in `resilience.yml`, for a fast local model or a paid tier.
 - Message text in the classify, draft, transform, and link prompts is wrapped in
   `<message>` tags with a rule that it is data, and a message cannot close the tag. The
   classifier is given the names of your sensitive topics and asked to tag a message with
@@ -507,7 +523,7 @@ versions while the project is `0.x`).
   provider with the prompt. Implemented and unit-tested; not evaluated with a
   live model.
 - The learning loop runs once a night, 00:00 to 04:00 local time by default.
-  Change the window in Settings (Learning loop) or `learning.json`
+  Change the window in Settings (Learning loop) or `learning.yml`
   (`GET`/`PUT /admin/learning`). `GET /proposals/schedule` returns the window
   and the last run. A manual run does not use up the night's run.
 
@@ -554,7 +570,7 @@ versions while the project is `0.x`).
 
 ### Fixed
 
-- A message larger than the model's context window no longer fails with "exceeds the available context size". Message text is condensed and cut to fit before every model call, with one retry at half size. Set the window with `contextTokens` in `ai.json`.
+- A message larger than the model's context window no longer fails with "exceeds the available context size". Message text is condensed and cut to fit before every model call, with one retry at half size. Set the window with `contextTokens` in `ai.yml`.
 
 ### Changed
 

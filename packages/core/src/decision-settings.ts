@@ -6,7 +6,7 @@
  * is held as a Thought instead of being absorbed or surfaced as the Direction
  * would. Confidence moves by a few points between runs, and between providers
  * serving the same model, so an answer that only just clears the threshold is
- * not trusted to act alone. 0 turns the margin off. Stored in `decision.json`
+ * not trusted to act alone. 0 turns the margin off. Stored in `decision.yml`
  * in the config directory.
  */
 
@@ -15,7 +15,7 @@ import { z } from "zod";
 import { configDir } from "./config.js";
 import { readSettingsFile, writeSettingsFile } from "./settings-file.js";
 
-const FILE = "decision.json";
+const FILE = "decision.yml";
 
 export const DecisionSettingsSchema = z.object({
   /** Added to every Direction's confidence threshold, 0 to 0.2. */

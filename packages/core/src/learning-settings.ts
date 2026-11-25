@@ -6,14 +6,14 @@
  * the app or the extension. The default window is 00:00 to 04:00 in the
  * server's local time zone. It also runs when the system is idle and enough new
  * decisions have arrived (idleMinutes, minNewDecisions, minGapMinutes). Change
- * these in the extension's Settings, or by editing `learning.json` in the
+ * these in the extension's Settings, or by editing `learning.yml` in the
  * config directory.
  */
 
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { configDir, ensureDirs } from "./config.js";
+import { readYamlFile, writeYamlFile } from "./yaml-file.js";
 
 const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "use 24-hour HH:MM, e.g. 04:00");
 
@@ -44,16 +44,11 @@ export const DEFAULT_LEARNING_SETTINGS: LearningSettings = {
 };
 
 export function learningSettingsPath(): string {
-  return join(configDir(), "learning.json");
+  return join(configDir(), "learning.yml");
 }
 
 export function learningSettings(): LearningSettings {
-  let stored: unknown = {};
-  try {
-    stored = JSON.parse(readFileSync(learningSettingsPath(), "utf8"));
-  } catch {
-    /* no file yet */
-  }
+  const stored: unknown = readYamlFile(learningSettingsPath()) ?? {};
   const merged = {
     ...DEFAULT_LEARNING_SETTINGS,
     ...(typeof stored === "object" && stored ? stored : {}),
@@ -65,9 +60,7 @@ export function learningSettings(): LearningSettings {
 export function writeLearningSettings(settings: LearningSettings): void {
   ensureDirs();
   const path = learningSettingsPath();
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(path, { ...settings });
 }
 
 function minutes(hhmm: string): number {

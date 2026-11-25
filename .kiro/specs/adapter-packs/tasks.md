@@ -6,7 +6,7 @@ pack has run. Needs an issue with `human-approved-scope` before it merges.
 
 - [x] 1. Decide the open questions in `design.md`: Node example, folder-only install, per-pack
       settings by file, and Linux, macOS, and Windows.
-- [x] 2. `adapter-packs.ts` in core: manifest schema, id rules, `adapters.json`, paths; tests.
+- [x] 2. `adapter-packs.ts` in core: manifest schema, id rules, `adapters.yml`, paths; tests.
 - [x] 3. `packs/protocol.ts`: zod schemas for protocol 1; tests for malformed, oversized and CRLF lines.
 - [x] 4. `packs/process.ts`: spawn with a scrubbed environment, framing, timeouts, restart
       with backoff, rate limit; tests against a fake pack program.

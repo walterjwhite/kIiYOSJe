@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type GoalFacts, canFocus, isStale, lastActivityAt, resurfaceReasons } from "./focus.js";
+import { canFocus, type GoalFacts, isStale, lastActivityAt, resurfaceReasons } from "./focus.js";
 
 const NOW = new Date("2026-03-10T12:00:00.000Z");
 const days = (n: number) => new Date(NOW.getTime() + n * 86_400_000).toISOString();

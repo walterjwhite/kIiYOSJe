@@ -43,7 +43,7 @@ loop runs, how repeated suggestions are suppressed, and how suggestions are show
 1. The learning loop SHALL run on its own at most once per night, when the
    server's local time is inside the operator's window.
 2. The default window SHALL be 00:00 to 04:00 local time. The operator SHALL be
-   able to change it in the extension's Settings, or in `learning.json` in the
+   able to change it in the extension's Settings, or in `learning.yml` in the
    config directory. Times are 24-hour `HH:MM`. A window whose end is before its
    start crosses midnight.
 3. A scheduled run SHALL NOT start when a scheduled run finished in the last 20
@@ -60,7 +60,7 @@ loop runs, how repeated suggestions are suppressed, and how suggestions are show
    written since the last run.
 7. The defaults SHALL be on, 10 minutes idle, 5 new decisions and 60 minutes
    between runs. The operator SHALL be able to change them in Settings or in
-   `learning.json`. Ranges: idle 1 to 240, decisions 1 to 1000, gap 5 to 1440.
+   `learning.yml`. Ranges: idle 1 to 240, decisions 1 to 1000, gap 5 to 1440.
 8. Only one run SHALL be in progress at a time. A manual run during a run SHALL
    be refused with 409, and the scheduler SHALL skip its tick.
 

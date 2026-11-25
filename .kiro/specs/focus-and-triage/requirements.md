@@ -64,7 +64,7 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
    Focus mode was turned on SHALL be held, and shown at the next break in an "Arrived while
    you were focused" box. A break is: a signal in the focus set handled, a goal marked
    Done, Next focus set, or Focus mode turned off.
-3. The operator SHALL choose, in `focus.json` and Settings: shown at breaks (default),
+3. The operator SHALL choose, in `focus.yml` and Settings: shown at breaks (default),
    held until Focus mode is off, or shown straight away.
 4. An urgent signal due within `breakThroughMinutes` (default 30, 0 turns it off) SHALL be
    shown straight away whatever the choice.

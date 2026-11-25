@@ -826,7 +826,6 @@ export class GoalDetailPanel extends SectionPanel {
       </div>
       <div>
       <h2>Description</h2>
-      <p class="meta">What this goal is for, what it waits on, what done looks like. Markdown works; plain text is fine.</p>
       ${markdownField("description", this.descriptionDraft ?? goal.body ?? "", goal.body ?? "", bundle)}
       </div>
       </div>`;

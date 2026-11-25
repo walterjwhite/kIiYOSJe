@@ -45,7 +45,7 @@ content. The first poll looks back seven days.
 - Phase 1: `canSend: false`. Reads only. `observe`.
 - Phase 2: `send(draft)` posts a comment with `POST /rest/api/3/issue/{key}/comment`
   and an ADF body built from the plain text (verify). It needs `write:jira-work`, a
-  `sending.json` switch, and the standard send gates. The comment text is exactly the
+  `sending.yml` switch, and the standard send gates. The comment text is exactly the
   approved draft.
 
 ## Credentials

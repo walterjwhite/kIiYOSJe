@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   DigestPreferencesSchema,
-  FocusSettingsSchema,
-  TriageSettingsSchema,
   digestPreferences,
+  FocusSettingsSchema,
   focusSettings,
+  TriageSettingsSchema,
   triageSettings,
   writeDigestPreferences,
   writeFocusSettings,
@@ -57,14 +57,14 @@ describe("focus settings", () => {
       breakThroughMinutes: 30,
     });
     expect(focusSettings().limit).toBe(5);
-    writeFileSync(join(process.env["MIND_CONFIG_DIR"] ?? "", "focus.json"), '{"limit": 4}');
+    writeFileSync(join(process.env["MIND_CONFIG_DIR"] ?? "", "focus.yml"), '{"limit": 4}');
     expect(focusSettings()).toMatchObject({ limit: 4, staleDays: 30, deadlineDays: 3 });
   });
 
   it("fall back to the defaults for a broken file or out-of-range values", () => {
-    writeFileSync(join(process.env["MIND_CONFIG_DIR"] ?? "", "focus.json"), "{ nope");
+    writeFileSync(join(process.env["MIND_CONFIG_DIR"] ?? "", "focus.yml"), "{ nope");
     expect(focusSettings().limit).toBe(3);
-    writeFileSync(join(process.env["MIND_CONFIG_DIR"] ?? "", "focus.json"), '{"limit": 99}');
+    writeFileSync(join(process.env["MIND_CONFIG_DIR"] ?? "", "focus.yml"), '{"limit": 99}');
     expect(focusSettings().limit).toBe(3);
   });
 

@@ -24,7 +24,7 @@ import {
 import { generateObject, generateText, type LanguageModel } from "ai";
 import { z } from "zod";
 import { acpAgent, acpPrompt } from "./acp.js";
-import { type CallPriority, currentPriority } from "./call-queue.js";
+import { type CallPriority, currentPriority, currentSignalId } from "./call-queue.js";
 import { describeModelError, withResilience } from "./resilience.js";
 
 export interface ModelRequest {
@@ -70,6 +70,8 @@ export interface ModelTrace {
   omittedChars?: number;
   /** Whether the operator was waiting on this call or it came from a background signal. */
   priority?: CallPriority;
+  /** The signal being processed when the call was made, when there is one. An id, never content. */
+  signalId?: string;
   /** Sampling settings sent with an HTTP call, so runs can be compared. */
   temperature?: number;
   reasoningEffort?: string;
@@ -97,6 +99,8 @@ export interface ModelCallEvent {
   model: string;
   transport: "http" | "acp";
   priority: CallPriority;
+  /** The signal being processed, when the call came from one. An id, never content. */
+  signalId?: string;
   durationMs?: number;
   ok?: boolean;
   errorType?: string;
@@ -129,6 +133,7 @@ async function traced<T>(
 ): Promise<T> {
   const cli = isCliProvider();
   const started = performance.now();
+  const signalId = currentSignalId();
   const base = {
     operation: request.operation ?? ("other" as const),
     provider: aiProvider(),
@@ -137,6 +142,7 @@ async function traced<T>(
     endpoint: cli ? null : safeBaseUrl(),
     promptChars: request.system.length + request.prompt.length,
     priority: currentPriority(),
+    ...(signalId ? { signalId } : {}),
     ...(cli ? {} : sampling(model)),
     ...(request.omittedChars ? { omittedChars: request.omittedChars } : {}),
   };
@@ -148,6 +154,7 @@ async function traced<T>(
     model,
     transport: base.transport,
     priority: base.priority,
+    ...(base.signalId ? { signalId: base.signalId } : {}),
   };
   announce({ phase: "started", ...announced });
   try {

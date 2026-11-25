@@ -74,7 +74,7 @@ function registry() {
 }
 
 function writeSettings(dir: string, settings: Record<string, unknown>) {
-  writeFileSync(join(dir, "clarify.json"), JSON.stringify(settings));
+  writeFileSync(join(dir, "clarify.yml"), JSON.stringify(settings));
 }
 
 /** A goal with two asked questions and a conversation with OWNER on thread t1. */

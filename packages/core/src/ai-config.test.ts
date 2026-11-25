@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   aiBaseUrl,
-  modelReasoningEffort,
-  modelTemperature,
   aiConfigured,
   aiProvider,
   classifyModel,
@@ -13,10 +11,12 @@ import {
   draftModel,
   isCliProvider,
   loadApiKey,
+  modelReasoningEffort,
+  modelTemperature,
   writeAiConfig,
 } from "./config.js";
 
-// Keep ai.json out of the real home directory for this file's worker.
+// Keep ai.yml out of the real home directory for this file's worker.
 process.env["HOME"] = mkdtempSync(join(tmpdir(), "mind-ai-"));
 
 const KEY_VARS = [
@@ -105,7 +105,7 @@ describe("providers", () => {
     expect(loadApiKey()).toBe("csk-test");
   });
 
-  it("takes a Groq or Cerebras key from ai.json before the environment", () => {
+  it("takes a Groq or Cerebras key from ai.yml before the environment", () => {
     process.env["GROQ_API_KEY"] = "from-env";
     writeAiConfig({ provider: "groq", apiKey: "from-file" });
     expect(loadApiKey()).toBe("from-file");
@@ -113,7 +113,7 @@ describe("providers", () => {
 });
 
 describe("sampling", () => {
-  it("pins temperature to 0 unless ai.json sets it", () => {
+  it("pins temperature to 0 unless ai.yml sets it", () => {
     expect(modelTemperature()).toBe(0);
     writeAiConfig({ temperature: 0.3 });
     expect(modelTemperature()).toBe(0.3);
@@ -128,7 +128,7 @@ describe("sampling", () => {
     expect(modelReasoningEffort("deepseek/deepseek-v3.1")).toBeUndefined();
   });
 
-  it("uses the reasoning effort set in ai.json for every model", () => {
+  it("uses the reasoning effort set in ai.yml for every model", () => {
     writeAiConfig({ reasoningEffort: "medium" });
     expect(modelReasoningEffort("openai/gpt-oss-20b")).toBe("medium");
     expect(modelReasoningEffort("qwen-3.8-27b")).toBe("medium");

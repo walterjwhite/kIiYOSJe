@@ -1,13 +1,13 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { openMemoryDb } from "./client.js";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { join, dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { signals, thoughts, directions, actions, events } from "./schema.js";
 import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "./schema.js";
 import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { beforeEach, describe, expect, it } from "vitest";
+import { openMemoryDb } from "./client.js";
+import * as schema from "./schema.js";
+import { actions, directions, events, signals, thoughts } from "./schema.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(__dirname, "..", "..", "migrations");

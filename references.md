@@ -87,7 +87,7 @@ the data model rather than only the surface.
 
 | concept                                                       | nearest prior art                                             | in `mind`                                                | status              |
 | ------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------- | ------------------- |
-| Local model by default, hosted only if chosen                 | MailTriage (llama.cpp); Aziru (Ollama); `smartmail`           | `ai.json`, Ollama default, one documented egress path    | `independent`       |
+| Local model by default, hosted only if chosen                 | MailTriage (llama.cpp); Aziru (Ollama); `smartmail`           | `ai.yml`, Ollama default, one documented egress path    | `independent`       |
 | One process, one SQLite file, no server to run                | `smartmail` (single Go binary); Pipe (Node + SQLite)          | `better-sqlite3`, one Hono process on localhost          | `independent`       |
 | Content redacted after a retention window, metrics kept       | OpenLoomi forgetting engine / compaction                      | `retention.ts`, 30 days, `[redacted after Nd]`           | `independent`       |
 | Credentials and per-account scope held in one revocable layer | Gatelet (self-hosted MCP proxy, YAML policy, encrypted creds) | each adapter holds its own OAuth; no shared policy layer | `rejected` — see §5 |

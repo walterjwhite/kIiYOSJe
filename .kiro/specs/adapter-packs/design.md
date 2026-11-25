@@ -18,7 +18,7 @@ operating system allows. The docs and the install dialog say so.
 ## Pieces
 
 ```
-packages/core/src/adapter-packs.ts        manifest schema, adapters.json read/write, paths, id rules
+packages/core/src/adapter-packs.ts        manifest schema, adapters.yml read/write, paths, id rules
 packages/adapters/src/packs/protocol.ts   zod schemas for the messages (version 1)
 packages/adapters/src/packs/process.ts    spawn, line framing, timeouts, restart with backoff, rate limit
 packages/adapters/src/packs/adapter.ts    PackAdapter implements Adapter around one process
@@ -33,7 +33,7 @@ no special cases. It is registered only while the pack is enabled.
 ## Files
 
 ```
-<config dir>/adapters.json                    { "enabled": ["acme-tickets"] }, mode 600
+<config dir>/adapters.yml                    { "enabled": ["acme-tickets"] }, mode 600
 <config dir>/adapters/<id>/adapter.json       the manifest
 <config dir>/adapters/<id>/...                the pack's program and files
 <config dir>/credentials.yml                  the operator's own section for the pack
@@ -44,7 +44,7 @@ no special cases. It is registered only while the pack is enabled.
 
 1. **Install** copies a folder the operator picked into `adapters/<id>/` after showing the
    manifest. Nothing runs. Fails if the id exists or collides with a built-in.
-2. **Enable** adds the id to `adapters.json`, builds a `PackAdapter`, registers it, and
+2. **Enable** adds the id to `adapters.yml`, builds a `PackAdapter`, registers it, and
    starts it in observe mode.
 3. **Send switch** lets the pack's `send` be called, behind the same gates as any send.
 
@@ -170,7 +170,7 @@ That works, and moving it to `%APPDATA%` is not part of this spec.
 1. **Example language:** Node. The protocol stays language-neutral.
 2. **Folder install only for v1.** Installing from a git URL or npm name is a later
    enhancement, to be driven by what building the first pack teaches.
-3. **Per-pack settings:** read from `adapters.json` by hand in v1; the Settings section
+3. **Per-pack settings:** read from `adapters.yml` by hand in v1; the Settings section
    shows them but does not edit them. (Assumed from the operator's answer; change it if
    the intent was to edit them in Settings.)
 4. **Platform:** Linux, macOS, and Windows. Decided by the operator, because corporate

@@ -1,12 +1,12 @@
-import { afterEach, describe, it, expect } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import type { QuietPeriodConfig } from "./config.js";
 import {
   configDir,
+  DEFAULT_QUIET_PERIOD,
   dataDir,
   isWithinNotificationWindow,
-  DEFAULT_QUIET_PERIOD,
   serverPortFrom,
 } from "./config.js";
-import type { QuietPeriodConfig } from "./config.js";
 
 // Nov 2026, local time: the 9th is a Monday, the 14th is a Saturday.
 const MONDAY_DAY = 9;

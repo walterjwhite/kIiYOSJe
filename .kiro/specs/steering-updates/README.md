@@ -17,7 +17,7 @@ needs `human-approved-scope`.
 | File               | Change                                                                                                                                                                                                                                                                       |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `security.md`      | Rule 2: data tags and the pattern hold lower the chance of obedience but the gates are the defense. Rule 9: the ACP client cancels permission requests. New rules 13 (a model failure is not a judgement) and 14 (never log a model error object). Threat table: three rows. |
-| `privacy-data.md`  | Inventory rows for `sensitive.json`, `resilience.json`, and signals held for the model. Rule 3: model errors log type, status, and code only.                                                                                                                                |
+| `privacy-data.md`  | Inventory rows for `sensitive.yml`, `resilience.yml`, and signals held for the model. Rule 3: model errors log type, status, and code only.                                                                                                                                |
 | `product.md`       | Safety posture: sensitive-topic and injection holds; a signal is retried, never guessed, when the model is down.                                                                                                                                                             |
 | `ai-quality.md`    | Eval commands, `liveCheck` and `known` fixtures, where prompt versions are recorded (the `signal.processed` event, not the `actions` row), and the real defer-and-retry behavior.                                                                                            |
 | `performance.md`   | The resilience defaults and where they live.                                                                                                                                                                                                                                 |
@@ -30,7 +30,7 @@ needs `human-approved-scope`.
 
 The patch does not yet cover the focus set and the digest. When you apply it, also add:
 
-- `privacy-data.md`: inventory rows for `focus.json`, `triage.json`, and `digest.json` (config, operator-owned,
+- `privacy-data.md`: inventory rows for `focus.yml`, `triage.yml`, and `digest.yml` (config, operator-owned,
   not sent anywhere; the digest interests are sent to the model only as the instruction for a summary you request),
   and a row for filed signals, which are stored like any signal until retention removes them.
 - `product.md`, safety posture: a signal the model is confident is an advert, news, or a newsletter, and that needs
@@ -59,7 +59,7 @@ From `.kiro/specs/pr-resolution` (moving mail to Trash, and the Sending switches
   every device scope | devices tests".
 - `product.md`, safety posture: sending needs the Sending switch (or `MIND_SEND_ENABLED`); moving mail to Trash has its
   own switch and gates, and is bounded by the Direction's autonomy.
-- `privacy-data.md` already has the `sending.json` row.
+- `privacy-data.md` already has the `sending.yml` row.
 
 ## Decisions in the patch you may want to change
 

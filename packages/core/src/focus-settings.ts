@@ -1,13 +1,13 @@
 /**
  * Settings for the Goal focus set, filing, and the digest. One small file each in the
- * config directory (`focus.json`, `triage.json`, `digest.json`). See
+ * config directory (`focus.yml`, `triage.yml`, `digest.yml`). See
  * `.kiro/specs/focus-and-triage`.
  */
 
 import { z } from "zod";
 import { readSettingsFile, writeSettingsFile } from "./settings-file.js";
 
-// ── focus.json ──────────────────────────────────────────────────────────────
+// ── focus.yml ──────────────────────────────────────────────────────────────
 
 export const FocusSettingsSchema = z.object({
   /** Goals that may be in focus at once. */
@@ -29,10 +29,10 @@ export type FocusSettings = z.output<typeof FocusSettingsSchema>;
 export const DEFAULT_FOCUS_SETTINGS: FocusSettings = FocusSettingsSchema.parse({});
 
 export const focusSettings = (): FocusSettings =>
-  readSettingsFile("focus.json", FocusSettingsSchema, DEFAULT_FOCUS_SETTINGS);
-export const writeFocusSettings = (s: FocusSettings): void => writeSettingsFile("focus.json", s);
+  readSettingsFile("focus.yml", FocusSettingsSchema, DEFAULT_FOCUS_SETTINGS);
+export const writeFocusSettings = (s: FocusSettings): void => writeSettingsFile("focus.yml", s);
 
-// ── triage.json ─────────────────────────────────────────────────────────────
+// ── triage.yml ─────────────────────────────────────────────────────────────
 
 export const TriageSettingsSchema = z.object({
   /** Whether adverts, news, and newsletters are filed to the digest at all. */
@@ -44,10 +44,10 @@ export type TriageSettings = z.output<typeof TriageSettingsSchema>;
 export const DEFAULT_TRIAGE_SETTINGS: TriageSettings = TriageSettingsSchema.parse({});
 
 export const triageSettings = (): TriageSettings =>
-  readSettingsFile("triage.json", TriageSettingsSchema, DEFAULT_TRIAGE_SETTINGS);
-export const writeTriageSettings = (s: TriageSettings): void => writeSettingsFile("triage.json", s);
+  readSettingsFile("triage.yml", TriageSettingsSchema, DEFAULT_TRIAGE_SETTINGS);
+export const writeTriageSettings = (s: TriageSettings): void => writeSettingsFile("triage.yml", s);
 
-// ── digest.json ─────────────────────────────────────────────────────────────
+// ── digest.yml ─────────────────────────────────────────────────────────────
 
 const Phrase = z.string().trim().min(2).max(80);
 
@@ -61,6 +61,6 @@ export type DigestPreferences = z.output<typeof DigestPreferencesSchema>;
 export const DEFAULT_DIGEST_PREFERENCES: DigestPreferences = DigestPreferencesSchema.parse({});
 
 export const digestPreferences = (): DigestPreferences =>
-  readSettingsFile("digest.json", DigestPreferencesSchema, DEFAULT_DIGEST_PREFERENCES);
+  readSettingsFile("digest.yml", DigestPreferencesSchema, DEFAULT_DIGEST_PREFERENCES);
 export const writeDigestPreferences = (s: DigestPreferences): void =>
-  writeSettingsFile("digest.json", s);
+  writeSettingsFile("digest.yml", s);

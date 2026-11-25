@@ -6,12 +6,12 @@
  * POST /admin/resume      → removes the paused flag file
  * GET  /admin/status      → returns the last-written status payload (503 if absent)
  * GET  /admin/ai-config   → returns the current effective AI config (key masked)
- * PUT  /admin/ai-config   → writes ~/.config/kIiYOSJe/mind/ai.json; takes effect on the next signal,
+ * PUT  /admin/ai-config   → writes ~/.config/kIiYOSJe/mind/ai.yml; takes effect on the next signal,
  *                           no server restart required
  * POST /admin/shutdown    → stops the server process (SIGTERM shortly after replying);
  *                           how the extension's Stop/Restart reaches a server it did not start
  * GET  /admin/display     → which signal fields/attributes the extension shows by default
- * PUT  /admin/display     → writes ~/.config/kIiYOSJe/mind/display.json
+ * PUT  /admin/display     → writes ~/.config/kIiYOSJe/mind/display.yml
  */
 
 import type { Db } from "@mind/core";

@@ -100,7 +100,7 @@ that is not a plain answer or a thank-you goes to the operator, not to the agent
 
 ## Requirement 7 — Settings
 
-1. Settings live in `clarify.json` in the config directory, are read and written through
+1. Settings live in `clarify.yml` in the config directory, are read and written through
    `GET` and `PUT /admin/clarify`, validated with zod, and edited in the extension's
    Settings under "Questions and conversations": review before send, the threshold, the
    decision window, the agent message limit, the daily limit, and the give-up time.

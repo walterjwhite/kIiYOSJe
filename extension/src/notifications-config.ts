@@ -6,7 +6,7 @@
  * now, which this never holds back, and separate from the send gates in
  * PLAN §7, which govern outbound messages, not notifications.
  *
- * PUT /admin/notifications writes ~/.config/mind/notifications.json, read
+ * PUT /admin/notifications writes ~/.config/mind/notifications.yml, read
  * fresh by isWithinNotificationWindow() on every call — no restart needed.
  */
 

@@ -1,7 +1,7 @@
 /**
  * Draft generator.
  * Produces a reply body given a signal, its Direction standard, and classifier output.
- * Uses the larger model (MIND_DRAFT_MODEL / ai.json draftModel) through the
+ * Uses the larger model (MIND_DRAFT_MODEL / ai.yml draftModel) through the
  * model transport (AI SDK for HTTP providers, ACP for Kiro/Copilot CLI).
  * Returns null only when no provider is configured at all.
  */

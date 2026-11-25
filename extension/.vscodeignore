@@ -11,6 +11,8 @@ credentials.yml
 **/credentials.yml
 ai.json
 **/ai.json
+ai.yml
+**/ai.yml
 .env
 .env.*
 *.pem

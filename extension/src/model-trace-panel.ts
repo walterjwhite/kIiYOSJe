@@ -41,6 +41,7 @@ export class ModelTracePanel extends SectionPanel {
   private live = true;
   private summary: TraceSummary | undefined;
   private loadError: string | undefined;
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   static show(): void {
     if (ModelTracePanel.current) {
@@ -61,6 +62,7 @@ export class ModelTracePanel extends SectionPanel {
   }
 
   protected onDispose(): void {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
     ModelTracePanel.current = undefined;
   }
 
@@ -94,6 +96,10 @@ export class ModelTracePanel extends SectionPanel {
   }
 
   private async load(): Promise<void> {
+    if (this.refreshTimer) {
+      clearTimeout(this.refreshTimer);
+      this.refreshTimer = undefined;
+    }
     try {
       const events = await apiFetch<RawEvent[]>(
         `/events?kind=signal.processed&range=${this.range}&limit=1000`,
@@ -101,13 +107,22 @@ export class ModelTracePanel extends SectionPanel {
       const signals = await this.signalLookup();
       this.summary = summarize(events, await this.goalLinks(signals));
       this.loadError = undefined;
+      const running = await this.running();
       void this.panel.webview.postMessage({
         type: "data",
         summary: this.summary,
         signals,
         live: this.live,
-        running: await this.running(),
+        running,
       });
+      // A call can run for minutes with no events in between; keep the
+      // "Running now" list and elapsed times fresh while any are in flight.
+      if (this.live && running.length > 0) {
+        this.refreshTimer = setTimeout(() => {
+          this.refreshTimer = undefined;
+          void this.load();
+        }, 5000);
+      }
     } catch (err) {
       this.loadError = String(err);
       void this.panel.webview.postMessage({

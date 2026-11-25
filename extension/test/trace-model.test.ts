@@ -184,7 +184,11 @@ describe("runningCalls", () => {
   it("is the calls asked for that have not finished, newest first, with how long they have run", () => {
     const started = [
       ev("e1", "2026-11-23T11:59:50.000Z", "a"),
-      ev("e2", "2026-11-23T11:59:30.000Z", "b", { operation: "draft", priority: "interactive" }),
+      ev("e2", "2026-11-23T11:59:30.000Z", "b", {
+        operation: "draft",
+        priority: "interactive",
+        signalId: "sig-1",
+      }),
       ev("e3", "2026-11-23T11:59:00.000Z", "c"),
     ];
     const finished = [ev("e4", "2026-11-23T11:59:40.000Z", "c")];
@@ -195,6 +199,8 @@ describe("runningCalls", () => {
         model: "qwen3:4b-instruct",
         priority: "background",
         runningMs: 10_000,
+        startedAt: "2026-11-23T11:59:50.000Z",
+        signalId: null,
       },
       {
         callId: "b",
@@ -202,6 +208,8 @@ describe("runningCalls", () => {
         model: "qwen3:4b-instruct",
         priority: "interactive",
         runningMs: 30_000,
+        startedAt: "2026-11-23T11:59:30.000Z",
+        signalId: "sig-1",
       },
     ]);
   });

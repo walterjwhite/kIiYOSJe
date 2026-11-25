@@ -13,6 +13,7 @@ import {
 } from "@mind/core";
 import type { AdapterRegistry, ClassifierOutput } from "@mind/pipeline";
 import {
+  asSignal,
   charterTextForGoal,
   draft,
   learningsForPrompt,
@@ -278,16 +279,18 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
       return c.json({ error: "No Direction is linked to this message" }, 422);
     }
 
-    const body = await draft({
-      senderBody: signal.body,
-      sender: signal.sender,
-      standard: direction.standard,
-      classifierOutput: classifierForSignal(signal),
-      responsePrompt: direction.responsePrompt,
-      charter: charterTextForGoal(db, thought?.state === "goal" ? thought.id : null),
-      learnings: learningsForPrompt("draft", direction.id).text,
-      steer: note,
-    });
+    const body = await asSignal(action.signalId, () =>
+      draft({
+        senderBody: signal.body,
+        sender: signal.sender,
+        standard: direction.standard,
+        classifierOutput: classifierForSignal(signal),
+        responsePrompt: direction.responsePrompt,
+        charter: charterTextForGoal(db, thought?.state === "goal" ? thought.id : null),
+        learnings: learningsForPrompt("draft", direction.id).text,
+        steer: note,
+      }),
+    );
     if (body === null || body.trim() === "") {
       return c.json(
         { error: "the model could not be reached; the draft is unchanged and can be retried" },

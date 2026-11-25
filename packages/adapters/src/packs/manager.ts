@@ -2,7 +2,7 @@
  * Installing, enabling, and removing adapter packs (spec: .kiro/specs/adapter-packs).
  *
  * Three separate steps, each its own call: install copies a folder and runs nothing;
- * enable lists the pack in `adapters.json`, registers it, and starts it with sends off;
+ * enable lists the pack in `adapters.yml`, registers it, and starts it with sends off;
  * the send switch lets the pack's `send` be called (behind every other send gate).
  * Nothing here downloads anything, runs a build, or touches the operator's credentials.
  */
@@ -147,7 +147,7 @@ export class PackManager {
     this.d.record("adapter.pack_removed", { adapter: id });
   }
 
-  /** Lists the enabled packs in `adapters.json` and starts them. Errors never stop the server. */
+  /** Lists the enabled packs in `adapters.yml` and starts them. Errors never stop the server. */
   async startEnabled(): Promise<void> {
     for (const id of adaptersFile().enabled) {
       try {

@@ -3,16 +3,10 @@
  * No side effects on import — call functions when needed.
  */
 
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { readYamlFile, writeYamlFile } from "./yaml-file.js";
 
 /** Repo name, so each tree's data stays apart in ~/.data/<repo>/mind. */
 const REPO_NAME = "kIiYOSJe";
@@ -57,7 +51,7 @@ export function snapshotDir(): string {
 }
 
 export function aiConfigPath(): string {
-  return join(configDir(), "ai.json");
+  return join(configDir(), "ai.yml");
 }
 
 export function statusPath(): string {
@@ -88,7 +82,7 @@ export function isPaused(): boolean {
 }
 
 export function sendingSettingsPath(): string {
-  return join(configDir(), "sending.json");
+  return join(configDir(), "sending.yml");
 }
 
 /** An environment switch: true or false when set to "true" or "false", else null (not set). */
@@ -98,17 +92,15 @@ export function envSwitch(name: string): boolean | null {
 }
 
 /**
- * One switch from `sending.json` (sending-settings.ts). Read directly here so
+ * One switch from `sending.yml` (sending-settings.ts). Read directly here so
  * the gates do not import the settings module. Missing, unreadable, or not a
  * boolean is off.
  */
 function storedSwitch(field: "sendEnabled" | "mailboxWriteEnabled"): boolean {
-  try {
-    const raw = JSON.parse(readFileSync(sendingSettingsPath(), "utf8")) as Record<string, unknown>;
-    return raw[field] === true;
-  } catch {
-    return false;
-  }
+  const raw = readYamlFile(sendingSettingsPath());
+  return (
+    typeof raw === "object" && raw !== null && (raw as Record<string, unknown>)[field] === true
+  );
 }
 
 /**
@@ -150,7 +142,7 @@ export function resume(): void {
 /**
  * Which provider to use for classification and drafting.
  *
- * Config lives at ~/.config/kIiYOSJe/mind/ai.json (mode 600), read fresh on every
+ * Config lives at ~/.config/kIiYOSJe/mind/ai.yml (mode 600), read fresh on every
  * call — no server restart needed to switch providers or models. This file
  * is what the VS Code extension's "mind: Configure AI Provider" command
  * writes to, so toggling providers from the editor takes effect immediately
@@ -257,38 +249,28 @@ export interface AiConfigFile {
 export type ReasoningEffort = "none" | "low" | "medium" | "high";
 const REASONING_EFFORTS: readonly ReasoningEffort[] = ["none", "low", "medium", "high"];
 
-/** Settings that tune the model rather than choose it; a provider change from the editor keeps them. */
-const TUNING_FIELDS = ["contextTokens", "temperature", "reasoningEffort"] as const;
-
 function readAiConfigFile(): AiConfigFile {
-  try {
-    const raw = readFileSync(aiConfigPath(), "utf8");
-    return JSON.parse(raw) as AiConfigFile;
-  } catch {
-    return {};
-  }
+  const raw = readYamlFile(aiConfigPath());
+  return typeof raw === "object" && raw !== null ? (raw as AiConfigFile) : {};
 }
 
-/** Writes the AI config file atomically (temp file + rename), mode 600. */
+/** The keys a provider change writes, and removes when they are not given. Anything else in the file is the operator's. */
+const AI_MANAGED_FIELDS = ["provider", "classifyModel", "draftModel", "baseURL", "apiKey"] as const;
+
+/**
+ * Writes the AI config file atomically, mode 600, keeping its comments. A provider
+ * change from the editor does not know about the tuning knobs (contextTokens,
+ * temperature, reasoningEffort), and the operator may have notes of their own in
+ * the file: neither is touched.
+ */
 export function writeAiConfig(config: AiConfigFile): void {
   ensureDirs();
-  const path = aiConfigPath();
-  const tmp = `${path}.tmp`;
-  // A provider change from the editor does not know about the tuning knobs, so keep them.
-  const stored = readAiConfigFile();
-  const merged: AiConfigFile = { ...config };
-  for (const field of TUNING_FIELDS) {
-    if (merged[field] === undefined && stored[field] !== undefined) {
-      Object.assign(merged, { [field]: stored[field] });
-    }
-  }
-  writeFileSync(tmp, JSON.stringify(merged, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(aiConfigPath(), { ...config }, AI_MANAGED_FIELDS);
 }
 
 /**
  * How many tokens the model can take in one call, prompt and answer together.
- * ai.json `contextTokens`, then MIND_CONTEXT_TOKENS, then the provider default:
+ * ai.yml `contextTokens`, then MIND_CONTEXT_TOKENS, then the provider default:
  * 4096 for Ollama (its own default window) and 32000 otherwise. Raise it only
  * after raising the window on the model side (see README, "Long messages").
  */
@@ -302,7 +284,7 @@ export function contextTokens(): number {
 }
 
 /**
- * Temperature for every model call: ai.json `temperature`, else 0. Pinned so a
+ * Temperature for every model call: ai.yml `temperature`, else 0. Pinned so a
  * provider's own default does not decide how much answers vary, and so two
  * providers serving the same model can be compared.
  */
@@ -312,7 +294,7 @@ export function modelTemperature(): number {
 }
 
 /**
- * Reasoning effort to send with a call to `modelId`: ai.json `reasoningEffort`
+ * Reasoning effort to send with a call to `modelId`: ai.yml `reasoningEffort`
  * when valid, else "low" for gpt-oss models (classify and draft are short tasks,
  * and reasoning tokens count against a free tier's tokens-per-minute limit), else
  * none: other models may reject the field.
@@ -358,7 +340,7 @@ export function aiBaseUrl(): string {
   const provider = aiProvider();
   const value = fromFile ?? process.env["MIND_AI_BASE_URL"] ?? DEFAULT_BASE_URLS[provider];
   if (!value) {
-    throw new Error(`provider '${provider}' needs a baseURL in ai.json or MIND_AI_BASE_URL`);
+    throw new Error(`provider '${provider}' needs a baseURL in ai.yml or MIND_AI_BASE_URL`);
   }
   return value.replace(/\/$/, "");
 }
@@ -415,7 +397,7 @@ function defaultDraftModel(p: AiProvider): string {
 
 /**
  * Loads the API key for the configured provider.
- * Reads ~/.config/kIiYOSJe/mind/ai.json first; falls back to the provider env var.
+ * Reads ~/.config/kIiYOSJe/mind/ai.yml first; falls back to the provider env var.
  * ollama needs no key and always returns undefined for it — callers must
  * treat "no key" as valid for ollama, unlike the cloud providers.
  */
@@ -457,8 +439,8 @@ function hasBaseUrl(): boolean {
  * and is never held back by this window. Ingestion, matching, and drafting
  * are never gated by this; only the act of telling the person about it.
  *
- * Config lives at ~/.config/kIiYOSJe/mind/notifications.json (mode 600), read fresh
- * on every call, same pattern as ai.json. Defaults to Mon–Fri 08:00–15:00
+ * Config lives at ~/.config/kIiYOSJe/mind/notifications.yml (mode 600), read fresh
+ * on every call, same pattern as ai.yml. Defaults to Mon–Fri 08:00–15:00
  * in the server's local time zone if no file exists.
  */
 export interface QuietPeriodConfig {
@@ -484,13 +466,13 @@ export const DEFAULT_QUIET_PERIOD: QuietPeriodConfig = {
 };
 
 export function notificationsConfigPath(): string {
-  return join(configDir(), "notifications.json");
+  return join(configDir(), "notifications.yml");
 }
 
 function readNotificationsConfigFile(): Partial<QuietPeriodConfig> {
   try {
-    const raw = readFileSync(notificationsConfigPath(), "utf8");
-    return JSON.parse(raw) as Partial<QuietPeriodConfig>;
+    const raw = readYamlFile(notificationsConfigPath());
+    return (typeof raw === "object" && raw !== null ? raw : {}) as Partial<QuietPeriodConfig>;
   } catch {
     return {};
   }
@@ -501,13 +483,10 @@ export function quietPeriodConfig(): QuietPeriodConfig {
   return { ...DEFAULT_QUIET_PERIOD, ...readNotificationsConfigFile() };
 }
 
-/** Writes the quiet-period config file atomically (temp file + rename), mode 600. */
+/** Writes the quiet-period config file atomically, mode 600, keeping its comments. */
 export function writeQuietPeriodConfig(config: QuietPeriodConfig): void {
   ensureDirs();
-  const path = notificationsConfigPath();
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(config, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(notificationsConfigPath(), { ...config });
 }
 
 /**
@@ -562,13 +541,13 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
 };
 
 export function displaySettingsPath(): string {
-  return join(configDir(), "display.json");
+  return join(configDir(), "display.yml");
 }
 
 function readDisplaySettingsFile(): Partial<DisplaySettings> {
   try {
-    const raw = readFileSync(displaySettingsPath(), "utf8");
-    return JSON.parse(raw) as Partial<DisplaySettings>;
+    const raw = readYamlFile(displaySettingsPath());
+    return (typeof raw === "object" && raw !== null ? raw : {}) as Partial<DisplaySettings>;
   } catch {
     return {};
   }
@@ -579,13 +558,10 @@ export function displaySettings(): DisplaySettings {
   return { ...DEFAULT_DISPLAY_SETTINGS, ...readDisplaySettingsFile() };
 }
 
-/** Writes the display settings file atomically (temp file + rename), mode 600. */
+/** Writes the display settings file atomically, mode 600, keeping its comments. */
 export function writeDisplaySettings(settings: DisplaySettings): void {
   ensureDirs();
-  const path = displaySettingsPath();
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(displaySettingsPath(), { ...settings });
 }
 
 /**

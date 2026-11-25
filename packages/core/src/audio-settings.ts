@@ -10,9 +10,9 @@
  */
 
 import { join } from "node:path";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { configDir, dataDir, ensureDirs } from "./config.js";
+import { readYamlFile, writeYamlFile } from "./yaml-file.js";
 
 /** `en_US-lessac-medium`: language_REGION-name-quality, as named in rhasspy/piper-voices. */
 export const VOICE_NAME_PATTERN = /^[a-z]{2,3}_[A-Z]{2}-[a-z0-9_]+-(x_low|low|medium|high)$/;
@@ -47,7 +47,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 };
 
 export function audioSettingsPath(): string {
-  return join(configDir(), "audio.json");
+  return join(configDir(), "audio.yml");
 }
 
 /** Where downloaded voices live. */
@@ -62,12 +62,7 @@ export function audioDir(): string {
 
 /** Current settings: the file overrides the defaults field by field, invalid fields are ignored. */
 export function audioSettings(): AudioSettings {
-  let stored: unknown = {};
-  try {
-    stored = JSON.parse(readFileSync(audioSettingsPath(), "utf8"));
-  } catch {
-    /* no file yet */
-  }
+  const stored: unknown = readYamlFile(audioSettingsPath()) ?? {};
   const merged = {
     ...DEFAULT_AUDIO_SETTINGS,
     ...(typeof stored === "object" && stored ? stored : {}),
@@ -79,7 +74,5 @@ export function audioSettings(): AudioSettings {
 export function writeAudioSettings(settings: AudioSettings): void {
   ensureDirs();
   const path = audioSettingsPath();
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(path, { ...settings });
 }

@@ -4,7 +4,7 @@ import { classify } from "./classify.js";
 // Isolate from real API calls — if no provider is configured, stub must run.
 // ollama is the default provider and needs no key, so these tests must force
 // a cloud provider with no key present to exercise the "not configured" path
-// without making a real network call. The ai.json config file is mocked out
+// without making a real network call. The ai.yml config file is mocked out
 // entirely so a real file on the machine running these tests can't leak in.
 vi.mock("@mind/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@mind/core")>();

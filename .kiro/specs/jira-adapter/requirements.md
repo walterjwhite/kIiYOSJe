@@ -58,7 +58,7 @@ JQL cannot select them reliably (verify).
 1. `canSend` SHALL be false in v1. A new Jira source SHALL start in `observe`:
    ingest, classify, record, write nothing.
 2. A later phase MAY add `send` as "post a comment on the issue", with a separate
-   `sending.json` switch (default off) and the same gate conjunction as any send:
+   `sending.yml` switch (default off) and the same gate conjunction as any send:
    adapter capability, `autonomy: send`, `MIND_SEND_ENABLED=true`, no pause flag,
    non-empty body. A human approval in the Queue is the only place a send is
    authorized.

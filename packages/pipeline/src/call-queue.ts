@@ -33,6 +33,26 @@ export function currentPriority(): CallPriority {
   return priorityContext.getStore() ?? "background";
 }
 
+const signalContext = new AsyncLocalStorage<string>();
+
+/** Run `fn` with every model call inside it attributed to `signalId`. */
+export function asSignal<T>(signalId: string, fn: () => T): T {
+  return signalContext.run(signalId, fn);
+}
+
+/**
+ * Attribute every model call made from here on in this async context to
+ * `signalId`, for callers (like ingest) that learn the id partway through.
+ */
+export function enterSignal(signalId: string): void {
+  signalContext.enterWith(signalId);
+}
+
+/** The signal being processed in this async context, if any. */
+export function currentSignalId(): string | undefined {
+  return signalContext.getStore();
+}
+
 export interface QueueLimits {
   readonly maxConcurrent: number;
   /** 0 means no per-minute limit. */

@@ -9,7 +9,7 @@ for a human, and improves how Directions match words.
 
 ## Requirement 1 — The operator owns the list
 
-1. Topics SHALL be stored in `sensitive.json` in the config directory, each with
+1. Topics SHALL be stored in `sensitive.yml` in the config directory, each with
    a name, keywords, and an on/off switch. The defaults SHALL be `legal`,
    `financial`, and `health`, all on.
 2. The operator SHALL edit the list in Settings: add, remove, switch off, and

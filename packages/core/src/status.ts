@@ -3,7 +3,7 @@
  * Mode 600. Atomic write via tmp-then-rename.
  */
 
-import { writeFileSync, readFileSync, renameSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { statusPath } from "./config.js";
 
 export interface StatusPayload {

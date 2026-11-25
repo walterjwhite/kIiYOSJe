@@ -235,16 +235,16 @@ live source, which is how `demo:serve` keeps real mail and calendar events out
 of the demo database; the server applies the same lock whenever `MIND_DB_PATH`
 names `demo.db`.
 
-- `config/ai.json` — provider, models, base URL, API key, and optionally `contextTokens` (see [Long messages](#long-messages))
+- `config/ai.yml` — provider, models, base URL, API key, and optionally `contextTokens` (see [Long messages](#long-messages))
 - `config/credentials.yml` — Google, Outlook, GitHub, and Google Messages
   bridge credentials, one or more accounts per source (mode 600, never
   committed)
-- `config/notifications.json` — notification quiet period
-- `config/display.json` — which signal fields the extension shows
-- `config/autolink.json` — automatic goal linking: `enabled`, `threshold`
-- `config/learning.json` — the nightly window for the learning loop: `windowStart`, `windowEnd` (24-hour `HH:MM`, local time; default `00:00` to `04:00`). Also in Settings
-- `config/audio.json` — voice, speed, tone, speaker, Piper command, voice download
-- `config/sending.json` — the Sending switches in Settings: `sendEnabled` (Directions at `autonomy: send` may send on their own) and `mailboxWriteEnabled` (mind may move mail to Trash). Both off by default; `MIND_SEND_ENABLED` and `MIND_MAILBOX_WRITE_ENABLED`, when set to `true` or `false`, win and lock the switch
+- `config/notifications.yml` — notification quiet period
+- `config/display.yml` — which signal fields the extension shows
+- `config/autolink.yml` — automatic goal linking: `enabled`, `threshold`
+- `config/learning.yml` — the nightly window for the learning loop: `windowStart`, `windowEnd` (24-hour `HH:MM`, local time; default `00:00` to `04:00`). Also in Settings
+- `config/audio.yml` — voice, speed, tone, speaker, Piper command, voice download
+- `config/sending.yml` — the Sending switches in Settings: `sendEnabled` (Directions at `autonomy: send` may send on their own) and `mailboxWriteEnabled` (mind may move mail to Trash). Both off by default; `MIND_SEND_ENABLED` and `MIND_MAILBOX_WRITE_ENABLED`, when set to `true` or `false`, win and lock the switch
 - `config/directions/` — your Directions (see above)
 - `config/token` — API bearer token
 - `config/paused` — send kill-switch flag
@@ -278,7 +278,7 @@ take. mind therefore fits the message to the window before every model call
 The full message is always kept in the database; only what is sent to the model is
 cut. Model Trace shows how much was omitted for each call (`omittedChars`).
 
-The window mind assumes is `contextTokens` in `ai.json` (or `MIND_CONTEXT_TOKENS`):
+The window mind assumes is `contextTokens` in `ai.yml` (or `MIND_CONTEXT_TOKENS`):
 4096 for Ollama, 32000 for other providers. **It does not change the model.** To
 let Ollama read more, raise its window first, then tell mind:
 

@@ -6,17 +6,17 @@
  * be absorbed, drafted, or sent, and becomes a Thought. Matching is on whole
  * words (stemmed), so "surgeries" matches "surgery" but "taxi" does not match
  * "tax". A hold costs a Thought, so every topic can be switched off and the
- * keyword lists are the operator's to edit. Stored in `sensitive.json` in the
+ * keyword lists are the operator's to edit. Stored in `sensitive.yml` in the
  * config directory.
  *
  * The defaults are a starting point, not a classification of risk. They are
  * English and deliberately short.
  */
 
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { configDir, ensureDirs } from "./config.js";
+import { readYamlFile, writeYamlFile } from "./yaml-file.js";
 
 export const SensitiveTopicSchema = z.object({
   /** Shown in the Queue and recorded on the event, e.g. "legal". */
@@ -97,17 +97,13 @@ export const DEFAULT_SENSITIVE_SETTINGS: SensitiveSettings = {
 };
 
 export function sensitiveSettingsPath(): string {
-  return join(configDir(), "sensitive.json");
+  return join(configDir(), "sensitive.yml");
 }
 
 /** The operator's list, or the defaults when there is no file or it is invalid. */
 export function sensitiveSettings(): SensitiveSettings {
-  let stored: unknown;
-  try {
-    stored = JSON.parse(readFileSync(sensitiveSettingsPath(), "utf8"));
-  } catch {
-    return DEFAULT_SENSITIVE_SETTINGS;
-  }
+  const stored: unknown = readYamlFile(sensitiveSettingsPath());
+  if (stored === undefined) return DEFAULT_SENSITIVE_SETTINGS;
   const parsed = SensitiveSettingsSchema.safeParse(stored);
   return parsed.success ? parsed.data : DEFAULT_SENSITIVE_SETTINGS;
 }
@@ -115,7 +111,5 @@ export function sensitiveSettings(): SensitiveSettings {
 export function writeSensitiveSettings(settings: SensitiveSettings): void {
   ensureDirs();
   const path = sensitiveSettingsPath();
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
-  renameSync(tmp, path);
+  writeYamlFile(path, { ...settings });
 }

@@ -27,6 +27,7 @@ describe("recordModelCalls", () => {
       model: "qwen3:4b-instruct",
       transport: "http" as const,
       priority: "background" as const,
+      signalId: "sig-1",
     };
     const stop = recordModelCalls(db, (listener) => {
       listener({ phase: "started", ...base });
@@ -50,6 +51,7 @@ describe("recordModelCalls", () => {
       model: "qwen3:4b-instruct",
       transport: "http",
       priority: "background",
+      signalId: "sig-1",
       durationMs: 1200,
       ok: false,
       errorType: "AI_APICallError",

@@ -22,6 +22,7 @@ export function toEventRow(e: ModelCallEvent): {
     model: e.model,
     transport: e.transport,
     priority: e.priority,
+    ...(e.signalId ? { signalId: e.signalId } : {}),
     ...(e.durationMs !== undefined ? { durationMs: e.durationMs } : {}),
     ...(e.ok !== undefined ? { ok: e.ok } : {}),
     ...(e.errorType !== undefined ? { errorType: e.errorType } : {}),

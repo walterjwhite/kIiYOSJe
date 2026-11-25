@@ -6,7 +6,7 @@
  * script is the documented manual check (tasks.md, item 13). It uses a
  * throwaway config directory pinned to Ollama, so the two synthetic messages
  * below never leave the machine, and it never needs or touches the operator's
- * own ai.json.
+ * own ai.yml.
  *
  *   node scripts/smoke-charter.mjs
  *
@@ -27,7 +27,7 @@ import { join } from "node:path";
 
 const configDir = mkdtempSync(join(tmpdir(), "mind-smoke-charter-"));
 writeFileSync(
-  join(configDir, "ai.json"),
+  join(configDir, "ai.yml"),
   JSON.stringify(
     { provider: "ollama", classifyModel: "qwen3:8b", draftModel: "qwen3:8b" },
     null,

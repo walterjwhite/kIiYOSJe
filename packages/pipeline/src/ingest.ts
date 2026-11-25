@@ -45,6 +45,7 @@ import {
 } from "@mind/core";
 import { and, desc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { AdapterRegistry } from "./adapter-registry.js";
+import { enterSignal } from "./call-queue.js";
 import { charterTextForThread } from "./charter-context.js";
 import { unclassified } from "./classifier-stub.js";
 import type { ClassifierOutput } from "./classify.js";
@@ -154,6 +155,14 @@ export async function ingest(
       };
     }
   }
+  // ── 2c. Signal id for the trace ──────────────────────────────────────────
+  // Every model call below is attributed to this signal in the ai.call.*
+  // events, so a live view can show which message a call is working on.
+  // enterWith scopes to this async context; the next ingest re-sets it, and
+  // the id is a label for the trace only — it never reaches a decision.
+  const signalId = overrides?.resume?.signalId ?? newId();
+  enterSignal(signalId);
+
   // ── 2b. Reply tracking ───────────────────────────────────────────────────
   // Before anything else: if this signal is an inbound reply in a thread we
   // were waiting on, the wait is over. Recorded whether or not a Direction
@@ -217,6 +226,7 @@ export async function ingest(
         reason: err.reason,
         attempt: attempt + 1,
         ...(overrides?.resume ? { existingSignalId: overrides.resume.signalId } : {}),
+        signalId,
       });
     }
     // Out of tries: it must not wait for ever. Zero confidence never absorbs, so
@@ -270,8 +280,6 @@ export async function ingest(
             onTrace: (t) => aiCalls.push(t),
           })
         : null;
-
-  const signalId = overrides?.resume?.signalId ?? newId();
 
   // ── 4c. Commitment reconciliation ────────────────────────────────────────
   // One open commitment per thread. A later message either verifies it, or

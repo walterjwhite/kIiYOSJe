@@ -14,7 +14,7 @@ that it asks for the least access, and that you can revoke that access.
    You see what the pack says about itself, then confirm. The folder is copied to
    `<your mind folder>/adapters/<id>/`. Nothing runs, and the pack is off.
 2. **Enable.** Settings, Adapters, Enable. The pack starts as its own program, with sending off.
-   The list of enabled packs is `adapters.json` in your mind folder. It is empty by default.
+   The list of enabled packs is `adapters.yml` in your mind folder. It is empty by default.
 3. **Allow sending.** A separate switch, off by default, and only for a pack whose manifest says it
    can send. Even then a reply is sent only when you approve it in the Queue, or its Direction is
    set to `send`, sending is enabled in Settings, and sending is not paused.

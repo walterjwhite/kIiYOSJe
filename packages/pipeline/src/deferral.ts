@@ -36,13 +36,15 @@ export interface DeferInput {
   readonly attempt: number;
   /** Set when a retry fails again: the row already exists. */
   readonly existingSignalId?: string;
+  /** Id to give the row when inserting a fresh one, so trace events match it. */
+  readonly signalId?: string;
   readonly now?: Date;
 }
 
 export function deferSignal(db: Db, input: DeferInput): IngestResult {
   const now = input.now ?? new Date();
   const { signal } = input;
-  const signalId = input.existingSignalId ?? newId();
+  const signalId = input.existingSignalId ?? input.signalId ?? newId();
 
   if (!input.existingSignalId) {
     db.insert(signals)

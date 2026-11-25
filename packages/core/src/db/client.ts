@@ -3,11 +3,11 @@
  * Returns the drizzle client. Call once at startup.
  */
 
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { dbPath, ensureDirs } from "../config.js";
 import * as schema from "./schema.js";
 

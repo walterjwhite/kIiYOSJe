@@ -9,7 +9,7 @@ Status: built.
   `agent_messages`, `last_message_at`, `expires_at`, times. Index on (adapter, thread id).
 - `goal_questions.answered_by_action_id`: a reply the agent judged to answer a question,
   held until the carrying message is sent.
-- `clarify.json`: `reviewBeforeSend`, `autoAcceptThreshold`, `trustWindow`,
+- `clarify.yml`: `reviewBeforeSend`, `autoAcceptThreshold`, `trustWindow`,
   `maxAgentMessages`, `maxAutoPerDay`, `expireHours` (`packages/core/src/clarify-settings.ts`).
 
 ## Flow

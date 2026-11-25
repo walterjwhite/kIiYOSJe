@@ -4,7 +4,7 @@ import type { DirectionProposal } from "./learning-loop.js";
 
 // Same isolation pattern as classify.test.ts: force a cloud provider with
 // no key present so aiConfigured() is reliably false, regardless of any
-// real ai.json on the machine running these tests.
+// real ai.yml on the machine running these tests.
 vi.mock("@mind/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@mind/core")>();
   return {

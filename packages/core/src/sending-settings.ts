@@ -5,7 +5,7 @@
  *   approval. A reply the operator approves in the Queue does not need it.
  * - `mailboxWriteEnabled`: mind may move mail to Trash (pr-resolution spec).
  *
- * Both are off by default and stored in `sending.json` in the config directory.
+ * Both are off by default and stored in `sending.yml` in the config directory.
  * When `MIND_SEND_ENABLED` or `MIND_MAILBOX_WRITE_ENABLED` is set to "true" or
  * "false", the environment wins and the switch is reported as locked. The pause
  * flag stops both whatever they say. Reading lives in config.ts
@@ -13,12 +13,12 @@
  */
 
 import { z } from "zod";
-import { readSettingsFile, writeSettingsFile } from "./settings-file.js";
 import { envSwitch, sendingSettingsPath } from "./config.js";
+import { readSettingsFile, writeSettingsFile } from "./settings-file.js";
 
 export { sendingSettingsPath };
 
-const FILE = "sending.json";
+const FILE = "sending.yml";
 
 export const SendingSettingsSchema = z.object({
   sendEnabled: z.boolean().default(false),
