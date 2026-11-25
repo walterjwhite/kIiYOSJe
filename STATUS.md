@@ -1,6 +1,6 @@
 # mind — implementation status
 
-Last updated: 2026-11-22. Measured against [DIRECTION.md](DIRECTION.md) and the specs
+Last updated: 2026-11-25. Measured against [DIRECTION.md](DIRECTION.md) and the specs
 under `.kiro/specs/`. Test counts are not recorded here; run `npm run test:coverage`.
 
 **The short version.** Everything below compiles, and the server, pipeline, and pure
@@ -46,6 +46,7 @@ real mail; that is not a clean baseline. Compare the week against its own first 
 - **Live accounts.** Gmail, Outlook (Graph), Calendar (Google and ICS), GitHub, Jira (read-only), and
   Google Messages through the Matrix bridge are implemented and unit-tested against
   fixtures. None has run against a real account. `LIVE.md` is the runbook.
+- **Bitbucket and Jenkins** are specified (`.kiro/specs/bitbucket-adapter`, `jenkins-adapter`) as adapter packs to be written outside this repo. Neither exists.
 - **Adapter packs.** Implemented and tested with fake packs and an example pack on Linux. The
   Windows behaviour (environment, `.exe` rule, stopping a process tree, path rules) is tested with
   the platform passed in and has not run on a Windows machine. No real third-party pack has run.
@@ -65,7 +66,8 @@ real mail; that is not a clean baseline. Compare the week against its own first 
   run on the operator's desktop.
 - **Voice cloning** (`say-clone.py`, Chatterbox). Not run here.
 - **Migrations against a populated database** from an earlier release.
-- **The `/stream` routes** for the knowledge-base extension: tested at the route level.
+- **The `/stream` routes** for the knowledge-base extension: tested at the route level. The extension itself (its own repository, `mind-knowledge-0.0.2`) is not part of this entry and was not reviewed here.
+- **Using the knowledge base to action items better** (a recall hook) does not exist: mind does not read it (`knowledge-base` tasks S5 to S8).
 - **Device pairing over a real network**, and `MIND_BIND_HOST` on a real interface.
 
 ## Known gaps
@@ -91,8 +93,9 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
    `actions.prompt_versions` and `actions.model_id`, and the pipeline's drafts fill them (older
    rows were backfilled from `signal.processed` events). Drafts made by conversations and
    question suggestions still leave them null.
-8. **Policy steering** is behind the code. A patch is drafted in
-   `.kiro/specs/steering-updates/` for the maintainer to apply.
+8. **Policy steering** was brought up to date on 2026-11-25 (the patch in
+   `.kiro/specs/steering-updates/` plus the later additions). Several rules it states are not yet
+   true in code; see "Found in the task audit" below.
 9. **`npm audit`** of production dependencies is clean at the high level; the moderate
    findings in development dependencies are not reviewed.
 
@@ -108,7 +111,7 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
 | Libraries instead of hand-written code             | `.kiro/specs/build-vs-buy`                                         |
 | Focus set, digest                                  | `.kiro/specs/focus-and-triage`                                     |
 | Learnings and the learning loop                    | `.kiro/specs/learnings-files`, `.kiro/specs/learning-loop-metrics` |
-| Knowledge base (parked, likely a separate product) | `.kiro/specs/knowledge-base/HANDOFF.md`                            |
+| Knowledge base (a separate extension; tasks on both sides) | `.kiro/specs/knowledge-base/tasks.md`, `HANDOFF.md`              |
 
 ## Open decisions
 
@@ -156,3 +159,22 @@ What this means:
   Watch "Move to Queue" in the Digest during the week.
 - One advert was not filed because the model gave it an expiry ("this weekend only") as a
   deadline, and a deadline blocks filing. That is the conservative choice and is left as is.
+
+## Found in the task audit
+
+An audit of every unchecked spec task against the code on 2026-11-25 found these claims in the policy
+steering that the code does not yet meet. They are open work, not verified behavior.
+
+- **Host and Origin checks, no CORS** (`security.md` rule 1; `server-api` task 3): not implemented.
+  The bearer token is required on every route and compared in constant time, but a request with an
+  unexpected `Host` or `Origin` is not refused.
+- **Sends recorded before the provider call, with an idempotency key** (`security.md` rule 3;
+  `safety-send-gating` task 4): there is no `send_intent` table. A crash between the provider call and
+  the status update could send twice.
+- **`MIND_TEST_TOKEN` honored only under test** (`server-api` task 4): it is honored in any environment.
+- **Pre-migration backup, and refusing a newer schema** (`release.md`; `operations` task 4): not implemented.
+- **Gate results in audit rows** (`safety-send-gating` task 8): prompt versions and the model are now on
+  the action row; gate results are not recorded.
+- **A shared adapter contract test suite** (`adapters-onboarding` task 3) and per-adapter `/health` state
+  and last-success time (task 4) for built-in adapters.
+- **Approve-after-edit requires a fresh approval** (`safety-send-gating` task 9): not implemented.

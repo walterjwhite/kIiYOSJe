@@ -7,6 +7,11 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Changed
+
+- Bitbucket and Jenkins are to be provided as externally installed adapter packs, not built in. Their specs now say
+  so and serve as the brief for a pack author. Nothing was added to `packages/adapters`.
+
 ### Added
 
 - Evaluation fixtures from your own misclassifications. When you pull a signal out of the Digest, the nightly or idle

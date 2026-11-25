@@ -350,6 +350,15 @@ create a goal. Goal charters: `GET|POST /thoughts/:id/charters`,
 `.../propose`, `.../accept`, `.../abandon`; steering one reply is
 `POST /actions/:id/steer`.
 
+`GET /stream/signals` and `GET /stream/events` are Server-Sent Events for other local
+programs (read-only, same bearer token, resume with `Last-Event-ID`, `?since=<ISO>`,
+`?omitBody=1`). The first consumer is a separate extension, Mind Knowledge, which keeps its own
+searchable copy of your signals with local embeddings and an `@knowledge` chat. It is a different
+product in a different repository and is not part of this entry. It receives full message bodies
+over this stream, stores them on your machine, and in chat sends retrieved excerpts to whichever
+chat model you pick there. Nothing in mind reads from it yet
+(`.kiro/specs/knowledge-base/tasks.md`).
+
 `POST /signals` returns the full ingest result — `disposition`, `signalId`,
 `thoughtId`, `actionId`, and `reason` — so a caller can follow the ids without
 re-querying by adapter and external id.

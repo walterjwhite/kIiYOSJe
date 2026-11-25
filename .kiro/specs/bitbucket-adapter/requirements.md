@@ -1,5 +1,10 @@
 # Requirements — Bitbucket adapter
 
+> **Brief for an external pack (2026-11-25).** This is no longer a built-in adapter. Read "adapter"
+> below as "the adapter pack": a separate program run through mind's adapter-pack contract
+> (`packages/adapters/PACKS.md`). Where this file names `packages/adapters/src/...` files, the pack
+> has its own layout; the behavior it asks for still applies.
+
 Status: draft for review. Nothing is built. API details are from memory and are marked
 "verify"; they MUST be checked against Atlassian's current Bitbucket Cloud documentation
 before implementation.

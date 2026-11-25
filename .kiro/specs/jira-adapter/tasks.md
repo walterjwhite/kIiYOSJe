@@ -16,5 +16,5 @@ against a real Jira site, so every endpoint shape below is unverified. Phase 2 i
 - [ ] 8. Run against a live site (operator's own); update this spec with what differed.
       Check in particular: the search endpoint, `currentUser()` JQL, ADF samples, rate limits.
 - [ ] 9. Phase 2, after 8: comment posting behind its own switch and the send gates.
-- [ ] 10. Bitbucket and Jenkins specs, after 8.
+- [x] 10. Bitbucket and Jenkins specs written (`bitbucket-adapter`, `jenkins-adapter`). Both are external adapter packs, not built in.
 - [ ] 11. A `/health` line for the Jira adapter showing its site name (host only).

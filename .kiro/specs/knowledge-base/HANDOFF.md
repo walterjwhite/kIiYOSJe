@@ -7,8 +7,13 @@ with this file, this file wins.
 
 ## Status
 
-**Parked until after the competition submission (2026-12-04). Nothing is built.**
-No code, dependency, migration, or steering change has been made for it.
+**Updated 2026-11-25: built as a separate extension, outside this repo.** `vscode-extensions/knowledge-base`
+in the operator's own `apps` repository (BSD-3-Clause, not part of the competition entry, not shared for
+it) imports signals from mind's `GET /stream/signals`, stores them in an embedded LanceDB table, embeds
+them with local Ollama, and offers search and an `@knowledge` chat participant with citations. Nothing in
+this repo was added for it except the `/stream` routes. `tasks.md` has what remains, on each side. The
+rest of this file records the decisions from 2026-11-22, before it was built; where the built extension
+differs (LanceDB instead of Markdown in git, no review step, no policies yet), `tasks.md` says so.
 
 ## What was decided
 
