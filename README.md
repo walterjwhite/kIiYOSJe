@@ -241,6 +241,7 @@ names `demo.db`.
   committed)
 - `config/notifications.yml` — notification quiet period
 - `config/display.yml` — which signal fields the extension shows
+- `config/meetings.yml` — when a meeting appears in the Digest: `startTime` and `endTime` (your working day, 24-hour `HH:MM`, defaults `09:00` and `17:00`), `earlyMinutes` (default 60: a meeting starting before your day begins or within this long after it is prepared at the end of the previous working day), `imminentMinutes` (default 120), and `enabled`. Also in Settings, Triage
 - `config/autolink.yml` — automatic goal linking: `enabled`, `threshold`
 - `config/learning.yml` — the nightly window for the learning loop: `windowStart`, `windowEnd` (24-hour `HH:MM`, local time; default `00:00` to `04:00`), and `reproposeAfterDays` (1 to 365, default 30: how long an accepted or rejected suggestion keeps an identical one from coming back). Also in Settings
 - `config/audio.yml` — voice, speed, tone, speaker, Piper command, voice download

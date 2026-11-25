@@ -9,6 +9,12 @@ versions while the project is `0.x`).
 
 ### Added
 
+- The Digest has a Time-sensitive section at the top, most pressing first, with a level badge (Overdue, Now,
+  Coming up) and a kind badge (Meeting, No reply, Deadline): meetings to prepare for, goal conversations that
+  ended because nobody replied, and Thoughts whose deadline has passed or is within four hours. Each has a
+  Dismiss button; nothing else changes. Meetings follow your working hours (Settings, Triage, Meetings; stored in
+  `meetings.yml`): a meeting that starts before your day begins, or within an hour after it, appears at the end of
+  the previous working day, and any other meeting when your day begins. It is pull only; nothing is pushed.
 - The learning loop drafts a learning note from your corrections. When you have rewritten or discarded
   three or more drafts, moved signals to another Direction, or pulled signals out of the digest for one Direction
   in the last 30 days, the nightly or idle run asks your model for a short note. It appears in Learnings as a

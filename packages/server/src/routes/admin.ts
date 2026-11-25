@@ -45,6 +45,9 @@ import {
   writeTriageSettings,
   TriageSettingsSchema,
   digestPreferences,
+  meetingSettings,
+  MeetingSettingsSchema,
+  writeMeetingSettings,
   writeDigestPreferences,
   DigestPreferencesSchema,
   resilienceSettings,
@@ -207,6 +210,14 @@ export function adminRouter(db: Db) {
   app.get("/triage", (c) => c.json(triageSettings()));
   app.put("/triage", zValidator("json", TriageSettingsSchema), (c) => {
     writeTriageSettings(c.req.valid("json"));
+    return c.json({ ok: true });
+  });
+
+  // GET/PUT /admin/meetings — working hours and how early a meeting appears in the digest.
+  app.get("/meetings", (c) => c.json(meetingSettings()));
+  app.put("/meetings", zValidator("json", MeetingSettingsSchema), (c) => {
+    const settings = c.req.valid("json");
+    writeMeetingSettings(settings);
     return c.json({ ok: true });
   });
 

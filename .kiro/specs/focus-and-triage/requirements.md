@@ -133,6 +133,27 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
 5. A model failure SHALL leave the items without a summary and SHALL NOT fail the digest.
 6. Message text sent for summarizing SHALL be wrapped as data, like every prompt.
 
+## Requirement 7 — Time-sensitive items in the digest
+
+1. The digest SHALL list, above everything else and most pressing first (overdue, then now,
+   then coming up, earliest first within each), three kinds of item: a meeting to prepare for,
+   a conversation that ended because nobody replied, and a Thought whose deadline has passed
+   or is within four hours.
+2. A meeting SHALL appear when its preparation is due and stay until it ends. The event's
+   start and end are read from the `Starts:` and `Ends:` lines of the calendar signal; with no
+   end, one hour is assumed.
+3. Preparation is due when the operator's working day begins (`meetings.yml`, `startTime`,
+   default 09:00), except that a meeting starting before that time, or within `earlyMinutes`
+   after it (default 60), is due when the previous working day ends (`endTime`, default
+   17:00). Saturday and Sunday are skipped. Times are the server's local time.
+4. A meeting starting within `imminentMinutes` (default 120), or already under way, SHALL be
+   marked Now. Each item SHALL say its level and kind in words, never by colour alone.
+5. An item SHALL be removable with Dismiss, which records `digest.dismissed` with the item id
+   and changes nothing else. A dismissed item does not return.
+6. The section SHALL be pulled, never pushed: nothing is sent, notified, or counted.
+7. Meetings SHALL be switchable off (`enabled`), and all four settings SHALL be edited in
+   Settings, Triage, Meetings, and through `GET` and `PUT /admin/meetings`.
+
 ## Requirement 6 — Records and privacy
 
 1. A setting file for each of focus, triage, and the digest preferences SHALL live in the
@@ -144,10 +165,8 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
 
 ## Not decided
 
-- **Meetings.** Showing a meeting only when preparation is due or it is imminent needs the
-  event's start time on the signal. That is a follow-up, as is whether an imminent event may
-  ever interrupt (it would be a deliberate exception to "nothing is pushed", recorded in
-  `DIRECTION.md`). In this version it is pull only, and `meeting` is a stored category.
+- **Whether an imminent meeting may ever interrupt.** It would be a deliberate exception to
+  "nothing is pushed", recorded in `DIRECTION.md`. Today meetings are pull only (Requirement 7).
 - **A model deciding when a Goal resurfaces.** Rules first, measure, then consider it.
 - **Preferences as a file.** A settings list now. A YAML file later if it grows.
 - **Filing newsletters to the knowledge base.** Parked with the knowledge base.

@@ -81,8 +81,9 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
    shapes only. A disclaimer in an unusual wording stays in the text; a forward in Outlook's
    header-only form (no marker line) is read as ordinary text (`build-vs-buy` 4b).
 5. **Adapter contract test suite** does not exist.
-6. **Meetings**: an event is not shown when preparation is due or it is imminent
-   (`focus-and-triage` task 12).
+6. **Meetings** appear in the Digest, not the Queue, and an imminent meeting still does not interrupt
+   (`focus-and-triage` requirement 7). The rule has run on synthetic events only; no real calendar has been
+   read through it.
 7. **Prompt versions on conversation and question drafts.** Migration `0020` added
    `actions.prompt_versions` and `actions.model_id`, and the pipeline's drafts fill them (older
    rows were backfilled from `signal.processed` events). Drafts made by conversations and

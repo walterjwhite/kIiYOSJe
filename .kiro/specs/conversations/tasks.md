@@ -15,4 +15,4 @@ mailbox or model.
 - [x] 10. Injection corpus cases for replies (`conversation-injection.test.ts`), tripwire before the model, and plain-text-only follow-ups.
 - [x] 11. A Settings panel host test for "Questions and conversations".
 - [ ] 12. Run against a real mailbox with review before send on, then off for one thread.
-- [ ] 13. Surface an expired conversation in the Queue once (today: goal page and event log only).
+- [x] 13. Surface an expired conversation once, in the Digest under Time-sensitive (not the Queue), until dismissed or 14 days pass (`time-sensitive.ts`, `digest-time-sensitive.test.ts`).

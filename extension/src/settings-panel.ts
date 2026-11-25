@@ -37,6 +37,14 @@ interface TriageSettings {
   filingConfidence: number;
 }
 
+interface MeetingSettings {
+  enabled: boolean;
+  startTime: string;
+  endTime: string;
+  earlyMinutes: number;
+  imminentMinutes: number;
+}
+
 interface DigestPreferences {
   interests: string[];
   mute: string[];
@@ -199,6 +207,17 @@ const SETTINGS_SCRIPT = `
       mute: val('tr-mute')
     });
   });
+  var meetings = document.getElementById('save-meetings');
+  if (meetings) meetings.addEventListener('click', function () {
+    post({
+      command: 'saveMeetings',
+      enabled: document.getElementById('mt-on').checked,
+      startTime: val('mt-start'),
+      endTime: val('mt-end'),
+      earlyMinutes: Number(val('mt-early')),
+      imminentMinutes: Number(val('mt-soon'))
+    });
+  });
   var resilience = document.getElementById('save-resilience');
   if (resilience) resilience.addEventListener('click', function () {
     post({
@@ -290,6 +309,7 @@ export class SettingsPanel extends SectionPanel {
   private sending: SendingState | undefined;
   private focus: FocusSettings | undefined;
   private triage: TriageSettings | undefined;
+  private meetings: MeetingSettings | undefined;
   private digest: DigestPreferences | undefined;
   private notice: string | undefined;
   private loadError: string | undefined;
@@ -328,6 +348,10 @@ export class SettingsPanel extends SectionPanel {
       minNewDecisions?: number;
       minGapMinutes?: number;
       reproposeAfterDays?: number;
+      startTime?: string;
+      endTime?: string;
+      earlyMinutes?: number;
+      imminentMinutes?: number;
       topics?: { name?: string; keywords?: string; enabled?: boolean }[];
       timeoutSeconds?: number;
       retries?: number;
@@ -452,6 +476,19 @@ export class SettingsPanel extends SectionPanel {
           (v) => (this.digest = v),
         );
       })();
+    } else if (m.command === "saveMeetings" && this.meetings) {
+      void this.save(
+        "/admin/meetings",
+        {
+          enabled: m.enabled === true,
+          startTime: String(m.startTime ?? ""),
+          endTime: String(m.endTime ?? ""),
+          earlyMinutes: Number(m.earlyMinutes),
+          imminentMinutes: Number(m.imminentMinutes),
+        },
+        "Meeting settings saved.",
+        (v) => (this.meetings = v),
+      );
     } else if (m.command === "saveResilience" && this.resilience) {
       void this.save(
         "/admin/resilience",
@@ -568,6 +605,7 @@ export class SettingsPanel extends SectionPanel {
         this.focus,
         this.triage,
         this.digest,
+        this.meetings,
       ] = await Promise.all([
         apiFetch<DisplaySettings>("/admin/display"),
         apiFetch<AudioSettings>("/admin/audio"),
@@ -582,6 +620,7 @@ export class SettingsPanel extends SectionPanel {
         apiFetch<FocusSettings>("/admin/focus"),
         apiFetch<TriageSettings>("/admin/triage"),
         apiFetch<DigestPreferences>("/admin/digest"),
+        apiFetch<MeetingSettings>("/admin/meetings"),
       ]);
       this.loadError = undefined;
     } catch (err) {
@@ -680,7 +719,25 @@ export class SettingsPanel extends SectionPanel {
     const f = this.focus;
     const tr = this.triage;
     const dg = this.digest;
-    if (!s || !a || !l || !w || !cl || !ad || !sens || !r || !dc || !sd || !f || !tr || !dg) return;
+    const mt = this.meetings;
+    if (
+      !s ||
+      !a ||
+      !l ||
+      !w ||
+      !cl ||
+      !ad ||
+      !sens ||
+      !r ||
+      !dc ||
+      !sd ||
+      !f ||
+      !tr ||
+      !dg ||
+      !mt
+    ) {
+      return;
+    }
 
     const topicRow = (t: SensitiveTopic | undefined, i: number) => `
         <tr class="st-row">
@@ -823,6 +880,23 @@ export class SettingsPanel extends SectionPanel {
         <input id="fo-break" type="number" min="0" max="240" step="5" value="${f.breakThroughMinutes}" />
         <span></span>
         <div><button id="save-focus">Save focus settings</button></div>
+      </div>
+
+      <h2>Meetings</h2>
+      <p class="sub">Meetings from your calendars appear in the Digest, under Time-sensitive, when it is time to prepare. Your working hours decide when: a meeting that starts before your day begins, or within the early window after it, is prepared at the end of the previous working day (weekends are skipped). Any other meeting is prepared when your day begins. A meeting leaves the Digest when it ends. Times are 24-hour, in this computer's time zone.</p>
+      <div class="form">
+        <label for="mt-on">Show meetings in the Digest</label>
+        <div><input id="mt-on" type="checkbox"${mt.enabled ? " checked" : ""} /></div>
+        <label for="mt-start">My day starts</label>
+        <input id="mt-start" type="time" value="${esc(mt.startTime)}" />
+        <label for="mt-end">My day ends</label>
+        <input id="mt-end" type="time" value="${esc(mt.endTime)}" />
+        <label for="mt-early">Early window after my day starts (minutes)</label>
+        <input id="mt-early" type="number" min="0" max="240" step="5" value="${mt.earlyMinutes}" />
+        <label for="mt-soon">Mark as starting soon within (minutes)</label>
+        <input id="mt-soon" type="number" min="5" max="480" step="5" value="${mt.imminentMinutes}" />
+        <span></span>
+        <div><button id="save-meetings">Save meeting settings</button></div>
       </div>
 
       <h2>Adverts, news, and newsletters</h2>

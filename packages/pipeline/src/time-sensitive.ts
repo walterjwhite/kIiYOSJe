@@ -1,0 +1,214 @@
+/**
+ * Time-sensitive items for the digest: things that are not waiting for a decision in the
+ * Queue but that you would want to see before they pass.
+ *
+ *   meeting       a calendar event whose preparation time has come and that has not ended
+ *   conversation  a goal's conversation that ended because nobody replied in time
+ *   thought       a Thought whose deadline has passed or is close
+ *
+ * Pure: it takes rows and returns items, ordered most pressing first. Pulled, never
+ * pushed (`product.md`). Spec: .kiro/specs/focus-and-triage (requirement 5, meetings).
+ */
+
+import type { MeetingSettings } from "@mind/core";
+
+export type TimeSensitiveKind = "meeting" | "conversation" | "thought";
+/** overdue: past its time. now: in progress or due within hours. soon: preparation is due. */
+export type TimeSensitiveLevel = "overdue" | "now" | "soon";
+
+export interface TimeSensitiveItem {
+  /** Stable, so dismissing it sticks: `meeting:<signal id>`, `conversation:<id>`, `thought:<id>`. */
+  readonly id: string;
+  readonly kind: TimeSensitiveKind;
+  readonly level: TimeSensitiveLevel;
+  readonly title: string;
+  readonly detail: string;
+  /** What orders the item: the meeting's start, or when the deadline or expiry fell. ISO-8601. */
+  readonly at: string;
+  readonly signalId: string | null;
+  readonly thoughtId: string | null;
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const LEVEL_RANK: Record<TimeSensitiveLevel, number> = { overdue: 0, now: 1, soon: 2 };
+
+/** A Thought due within this long is shown as due now. */
+export const THOUGHT_NOW_WINDOW_MS = 4 * HOUR;
+/** A meeting with no end time is taken to last this long. */
+const DEFAULT_MEETING_MS = HOUR;
+
+export function sortTimeSensitive(items: readonly TimeSensitiveItem[]): TimeSensitiveItem[] {
+  return [...items].sort(
+    (a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || a.at.localeCompare(b.at),
+  );
+}
+
+const when = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+function span(ms: number): string {
+  const abs = Math.abs(ms);
+  if (abs < HOUR) return `${Math.max(1, Math.round(abs / MINUTE))} min`;
+  if (abs < 24 * HOUR) return `${Math.round(abs / HOUR)} h`;
+  return `${Math.round(abs / (24 * HOUR))} d`;
+}
+
+// ── meetings ───────────────────────────────────────────────────────────────
+
+/** Start and end of a calendar signal, read from the `Starts:` and `Ends:` lines the calendar adapter writes. */
+export function eventTimes(body: string): { start: Date; end: Date | null } | null {
+  const read = (label: string): Date | null => {
+    const m = new RegExp(`^${label}:\\s*(\\S+)\\s*$`, "m").exec(body);
+    if (!m) return null;
+    const d = new Date(m[1] ?? "");
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const start = read("Starts");
+  return start ? { start, end: read("Ends") } : null;
+}
+
+function minutesOf(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+}
+
+/** The local time `minutes` after midnight on the day of `day`. */
+function atMinutes(day: Date, minutes: number): Date {
+  const d = new Date(day);
+  d.setHours(0, 0, 0, 0);
+  d.setMinutes(minutes);
+  return d;
+}
+
+/**
+ * When preparation for a meeting is due. A meeting that starts before your day begins, or within
+ * `earlyMinutes` after it, is prepared when the previous working day ends (Saturday and Sunday
+ * are skipped). Any other meeting is prepared when your day begins.
+ */
+export function prepDueAt(start: Date, settings: MeetingSettings): Date {
+  const dayStart = atMinutes(start, minutesOf(settings.startTime));
+  if (start.getTime() >= dayStart.getTime() + settings.earlyMinutes * MINUTE) return dayStart;
+
+  const previous = new Date(start);
+  previous.setDate(previous.getDate() - 1);
+  while (previous.getDay() === 0 || previous.getDay() === 6)
+    previous.setDate(previous.getDate() - 1);
+  return atMinutes(previous, minutesOf(settings.endTime));
+}
+
+export interface MeetingSignal {
+  readonly id: string;
+  readonly subject: string | null;
+  readonly body: string;
+}
+
+/** Meetings whose preparation time has come and that have not ended. */
+export function meetingItems(
+  events: readonly MeetingSignal[],
+  now: Date,
+  settings: MeetingSettings,
+): TimeSensitiveItem[] {
+  if (!settings.enabled) return [];
+  const items: TimeSensitiveItem[] = [];
+  for (const event of events) {
+    const times = eventTimes(event.body);
+    if (!times) continue;
+    const { start } = times;
+    const end = times.end ?? new Date(start.getTime() + DEFAULT_MEETING_MS);
+    if (now.getTime() >= end.getTime()) continue;
+
+    const due = prepDueAt(start, settings);
+    if (now.getTime() < due.getTime()) continue;
+
+    const untilStart = start.getTime() - now.getTime();
+    const inProgress = untilStart <= 0;
+    const imminent = untilStart <= settings.imminentMinutes * MINUTE;
+    const detail = inProgress
+      ? `In progress since ${when.format(start)}.`
+      : imminent
+        ? `Starts in ${span(untilStart)} (${when.format(start)}).`
+        : `Starts ${when.format(start)}. Preparation was due ${when.format(due)}.`;
+    items.push({
+      id: `meeting:${event.id}`,
+      kind: "meeting",
+      level: inProgress || imminent ? "now" : "soon",
+      title: event.subject?.trim() || "Meeting",
+      detail,
+      at: start.toISOString(),
+      signalId: event.id,
+      thoughtId: null,
+    });
+  }
+  return items;
+}
+
+// ── conversations that nobody answered ─────────────────────────────────────
+
+export interface ExpiredConversation {
+  readonly id: string;
+  readonly thoughtId: string;
+  readonly goalTitle: string;
+  readonly counterpart: string;
+  /** When the last message went out. */
+  readonly lastMessageAt: string | null;
+  /** When the conversation ended as expired. */
+  readonly expiredAt: string;
+}
+
+export function expiredConversationItems(
+  rows: readonly ExpiredConversation[],
+  now: Date,
+): TimeSensitiveItem[] {
+  return rows.map((c) => {
+    const since = c.lastMessageAt ? now.getTime() - Date.parse(c.lastMessageAt) : NaN;
+    const waited = Number.isNaN(since)
+      ? ""
+      : ` It has been ${span(since)} since your last message.`;
+    return {
+      id: `conversation:${c.id}`,
+      kind: "conversation",
+      level: "soon",
+      title: `No reply from ${c.counterpart}`,
+      detail: `The conversation for "${c.goalTitle}" ended without an answer.${waited} Chase them, or leave it.`,
+      at: c.expiredAt,
+      signalId: null,
+      thoughtId: c.thoughtId,
+    };
+  });
+}
+
+// ── thoughts past or near their deadline ───────────────────────────────────
+
+export interface DueThought {
+  readonly id: string;
+  readonly title: string;
+  readonly escalateBy: string;
+}
+
+export function dueThoughtItems(rows: readonly DueThought[], now: Date): TimeSensitiveItem[] {
+  const items: TimeSensitiveItem[] = [];
+  for (const t of rows) {
+    const due = Date.parse(t.escalateBy);
+    if (Number.isNaN(due)) continue;
+    const left = due - now.getTime();
+    if (left > THOUGHT_NOW_WINDOW_MS) continue;
+    items.push({
+      id: `thought:${t.id}`,
+      kind: "thought",
+      level: left <= 0 ? "overdue" : "now",
+      title: t.title,
+      detail: left <= 0 ? `Deadline passed ${span(left)} ago.` : `Due in ${span(left)}.`,
+      at: new Date(due).toISOString(),
+      signalId: null,
+      thoughtId: t.id,
+    });
+  }
+  return items;
+}

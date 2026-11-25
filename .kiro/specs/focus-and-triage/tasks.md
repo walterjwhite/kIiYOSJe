@@ -16,7 +16,7 @@
 - [x] 5d. Goal page: description edited inline in an embedded Monaco editor (Markdown; Save, Revert, Ctrl/Cmd+S; unsaved text survives a redraw), and Review at / Due by set and cleared in place. Checked in headless Chromium under the page CSP, not in a live VS Code webview.
 - [x] 5c. Interruptions in Focus mode: held until a break, break-through window, setting (Requirement 1a, `interruptions.ts`)
 - [ ] 11a. Run `--live` to see whether the model gives the right category on the seven `liveCheck` fixtures. Filing depends on it.
-- [ ] 12. Meetings: event start time on the signal, "up next" in the Queue (not decided, see requirements)
+- [x] 12. Meetings: shown in the Digest under Time-sensitive (not the Queue), start read from the calendar signal's `Starts:` line, preparation by working hours (`meetings.yml`, Settings, Triage, Meetings). `time-sensitive.ts`, `digest.ts` route, `digest-time-sensitive.test.ts`. Whether a meeting may interrupt stays undecided.
 - [ ] 13. A model for resurfacing, only if the rules prove too blunt
 - [x] 14. Policy steering and docs: `product.md` (focus, filing), `privacy-data.md` (`focus.yml`, `triage.yml`, `digest.yml`), `structure.md`. Add them to `.kiro/specs/steering-updates`.
 - [ ] 15. Measure on the live week: how many filed signals the operator moved to the Queue (`signal.unfiled`). Each one is a wrong filing; raise the confidence if there are any.

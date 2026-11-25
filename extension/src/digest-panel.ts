@@ -4,6 +4,7 @@ import { ago } from "./format.js";
 import { acknowledgeSignal } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { type Resolution, recentMoves, resolutionWhat } from "./resolutions.js";
+import { renderTimeSensitive, type TimeSensitiveView } from "./time-sensitive-view.js";
 import { esc, SectionPanel } from "./webview-base.js";
 
 interface DigestItem {
@@ -22,6 +23,8 @@ interface Digest {
   news: DigestItem[];
   adverts: DigestItem[];
   total: number;
+  /** Meetings to prepare for, conversations nobody answered, deadlines near or past. */
+  timeSensitive: TimeSensitiveView[];
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -41,7 +44,7 @@ const CATEGORY_LABEL: Record<string, string> = {
  */
 export class DigestPanel extends SectionPanel {
   private static current: DigestPanel | undefined;
-  private digest: Digest = { forYou: [], news: [], adverts: [], total: 0 };
+  private digest: Digest = { forYou: [], news: [], adverts: [], total: 0, timeSensitive: [] };
   private moved: Resolution[] = [];
   private loadError: string | undefined;
   private busy = false;
@@ -59,7 +62,14 @@ export class DigestPanel extends SectionPanel {
     super("mind.digest", "Digest — mind");
     // Reload when the server records something shown here (live-events.ts).
     this.followEvents(
-      ["signal.processed", "signal.unfiled", "digest.", "signal.trashed", "signal.trash_restored"],
+      [
+        "signal.processed",
+        "signal.unfiled",
+        "digest.",
+        "signal.trashed",
+        "signal.trash_restored",
+        "conversation.expired",
+      ],
       () => void this.load(),
     );
     this.load();
@@ -79,6 +89,20 @@ export class DigestPanel extends SectionPanel {
     } else if (m.command === "unfile" && m.id) void this.unfile(m.id);
     else if (m.command === "restore" && m.id) void this.restore(m.id);
     else if (m.command === "ack" && m.id) void this.ack(m.id);
+    else if (m.command === "dismiss" && m.id) void this.dismiss(m.id);
+    else if (m.command === "goal" && m.id) {
+      void vscode.commands.executeCommand("mind.goal.open", m.id);
+    } else if (m.command === "queue") void vscode.commands.executeCommand("mind.queue");
+  }
+
+  /** Hides one time-sensitive item. The meeting, conversation, or Thought itself is untouched. */
+  private async dismiss(id: string): Promise<void> {
+    try {
+      await apiFetch("/digest/dismiss", { method: "POST", body: JSON.stringify({ ids: [id] }) });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not dismiss it. ${String(err)}`);
+    }
+    await this.load();
   }
 
   /** Marks one signal handled. It leaves the Digest; nothing else changes. */
@@ -212,9 +236,10 @@ export class DigestPanel extends SectionPanel {
         <button data-action="markRead"${d.total === 0 ? " disabled" : ""}>Mark all read</button>
       </div>
       ${
-        d.total === 0 && this.moved.length === 0
+        d.total === 0 && this.moved.length === 0 && d.timeSensitive.length === 0
           ? '<p class="empty">Nothing waiting. Anything filed will appear here.</p>'
           : [
+              renderTimeSensitive(d.timeSensitive),
               section(
                 "For you",
                 "These match your interests (Settings, Adverts, news, and newsletters).",

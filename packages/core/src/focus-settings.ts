@@ -64,3 +64,33 @@ export const digestPreferences = (): DigestPreferences =>
   readSettingsFile("digest.yml", DigestPreferencesSchema, DEFAULT_DIGEST_PREFERENCES);
 export const writeDigestPreferences = (s: DigestPreferences): void =>
   writeSettingsFile("digest.yml", s);
+
+// ── meetings.yml ───────────────────────────────────────────────────────────
+
+const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "use 24-hour HH:MM, e.g. 09:00");
+
+/**
+ * When a meeting shows up in the digest. Your working hours decide when you prepare: a
+ * meeting that starts before your day begins, or within `earlyMinutes` after it, is prepared
+ * at the end of the day before. Any other meeting is prepared when your day begins. Times are
+ * local to the server.
+ */
+export const MeetingSettingsSchema = z.object({
+  /** Show meetings in the digest at all. */
+  enabled: z.boolean().default(true),
+  /** Your working day starts at this time, 24-hour HH:MM. */
+  startTime: TimeOfDay.default("09:00"),
+  /** Your working day ends at this time, 24-hour HH:MM. */
+  endTime: TimeOfDay.default("17:00"),
+  /** A meeting starting this soon after startTime (or before it) is prepared the day before. */
+  earlyMinutes: z.number().int().min(0).max(240).default(60),
+  /** A meeting starting within this many minutes is marked as starting soon. */
+  imminentMinutes: z.number().int().min(5).max(480).default(120),
+});
+export type MeetingSettings = z.output<typeof MeetingSettingsSchema>;
+export const DEFAULT_MEETING_SETTINGS: MeetingSettings = MeetingSettingsSchema.parse({});
+
+export const meetingSettings = (): MeetingSettings =>
+  readSettingsFile("meetings.yml", MeetingSettingsSchema, DEFAULT_MEETING_SETTINGS);
+export const writeMeetingSettings = (s: MeetingSettings): void =>
+  writeSettingsFile("meetings.yml", s);

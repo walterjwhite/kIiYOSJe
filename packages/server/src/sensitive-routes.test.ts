@@ -149,9 +149,29 @@ describe("/admin/focus, /admin/triage, /admin/digest", () => {
     });
   });
 
-  it("all three require the token", async () => {
+  it("meetings: working hours 09:00 to 17:00, prepared early meetings the day before", async () => {
     const app = appWithDb();
-    for (const path of ["/admin/focus", "/admin/triage", "/admin/digest"]) {
+    expect(await get(app, "/admin/meetings")).toEqual({
+      enabled: true,
+      startTime: "09:00",
+      endTime: "17:00",
+      earlyMinutes: 60,
+      imminentMinutes: 120,
+    });
+    expect(
+      (await put(app, "/admin/meetings", { startTime: "08:30", endTime: "16:00" })).status,
+    ).toBe(200);
+    expect(await get(app, "/admin/meetings")).toMatchObject({
+      startTime: "08:30",
+      endTime: "16:00",
+    });
+    expect((await put(app, "/admin/meetings", { startTime: "8am" })).status).toBe(400);
+    expect((await put(app, "/admin/meetings", { imminentMinutes: 1 })).status).toBe(400);
+  });
+
+  it("all four require the token", async () => {
+    const app = appWithDb();
+    for (const path of ["/admin/focus", "/admin/triage", "/admin/digest", "/admin/meetings"]) {
       expect((await app.request(path)).status).toBe(401);
     }
   });
