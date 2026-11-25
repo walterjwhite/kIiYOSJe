@@ -1391,6 +1391,20 @@ describe("goal details: signals and deleting", () => {
       .all()
       .filter((e) => e.kind === "signal.thought_unlinked");
 
+  it("uses the whole panel width and marks its tabs for assistive technology", async () => {
+    db.insert(thoughts).values({ id: "ui-goal", title: "Layout goal", state: "goal" }).run();
+    GoalDetailPanel.show("ui-goal");
+    await waitFor(() => host.state.html.includes("Layout goal"), "the goal");
+    const html = host.state.html;
+    expect(html).not.toContain("max-width: 960px");
+    expect(html).toMatch(/body \{[^}]*max-width: none/);
+    expect(html).toContain('role="tablist"');
+    expect(html.match(/role="tab"/g)).toHaveLength(4);
+    expect(html.match(/role="tabpanel"/g)).toHaveLength(4);
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain("prefers-reduced-motion");
+  });
+
   it("offers Unlink selected and Move to another goal on the Signals tab", async () => {
     db.insert(thoughts).values({ id: "btn-goal", title: "Button goal", state: "goal" }).run();
     seedSignal("btn-a", "btn-goal");

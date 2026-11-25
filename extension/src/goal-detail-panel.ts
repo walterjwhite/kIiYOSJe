@@ -88,9 +88,16 @@ const QUESTION_STATUS: Record<Question["status"], string> = {
 };
 
 const STYLE = `${MARKDOWN_FIELD_STYLE}
-  .tabs { display: flex; gap: 6px; margin: 0 0 12px; }
-  .tab.active { background: var(--mind-accent); color: var(--mind-accent-fg); border-color: transparent; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 16px; border-bottom: 1px solid var(--mind-border); }
+  .tab { background: transparent; color: var(--vscode-foreground); border: 0; border-bottom: 2px solid transparent; border-radius: var(--mind-radius-sm) var(--mind-radius-sm) 0 0; padding: 8px 14px; margin-bottom: -1px; opacity: 0.8; }
+  .tab:hover:not(:disabled) { background: var(--mind-row-hover); box-shadow: none; opacity: 1; }
+  .tab.active { color: var(--mind-accent); border-bottom-color: var(--mind-accent); font-weight: 600; opacity: 1; }
   .pane[hidden] { display: none; }
+  /* Wide panels put the facts beside the description; narrow ones stack them. */
+  .split { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); gap: 8px 28px; align-items: start; }
+  .split > div { min-width: 0; }
+  .split h2:first-child { margin-top: 0; }
+  @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); } }
 `;
 
 const SCRIPT = `
@@ -100,9 +107,28 @@ const SCRIPT = `
   tabs.forEach(function (t) {
     t.addEventListener('click', function () {
       var name = t.getAttribute('data-tab');
-      tabs.forEach(function (o) { o.classList.toggle('active', o === t); });
+      tabs.forEach(function (o) {
+        o.classList.toggle('active', o === t);
+        o.setAttribute('aria-selected', o === t ? 'true' : 'false');
+        o.tabIndex = o === t ? 0 : -1;
+      });
       panes.forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== name; });
       post({ command: 'tab', tab: name });
+    });
+  });
+
+  // Arrow keys move between the tabs, as in any tab strip; Home and End jump to the ends.
+  tabs.forEach(function (t, i) {
+    t.addEventListener('keydown', function (e) {
+      var to = -1;
+      if (e.key === 'ArrowRight') to = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') to = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') to = 0;
+      else if (e.key === 'End') to = tabs.length - 1;
+      if (to < 0) return;
+      e.preventDefault();
+      tabs[to].focus();
+      tabs[to].click();
     });
   });
 
@@ -787,6 +813,9 @@ export class GoalDetailPanel extends SectionPanel {
        ${iso ? `<button data-action="clearDate" data-field="${field}">Clear</button>` : ""}`;
 
     const details = `
+      <div class="split">
+      <div>
+      <h2>Details</h2>
       <table>
         ${row("Next action", esc(goal.nextAction ?? "—"))}
         ${row("Review at", dateCell("reviewAt", goal.reviewAt, "Set the day to look at this goal again"))}
@@ -794,9 +823,13 @@ export class GoalDetailPanel extends SectionPanel {
         ${row("Sub-goal of", esc(parent?.title ?? "— (top level)"))}
         ${row("Sub-goals", subGoals.length ? subGoals.map((g) => esc(g.title)).join(", ") : "—")}
       </table>
+      </div>
+      <div>
       <h2>Description</h2>
       <p class="meta">What this goal is for, what it waits on, what done looks like. Markdown works; plain text is fine.</p>
-      ${markdownField("description", this.descriptionDraft ?? goal.body ?? "", goal.body ?? "", bundle)}`;
+      ${markdownField("description", this.descriptionDraft ?? goal.body ?? "", goal.body ?? "", bundle)}
+      </div>
+      </div>`;
 
     // The cells carry the open action, not the row, so a click on the checkbox
     // does not also open the signal.
@@ -828,7 +861,7 @@ export class GoalDetailPanel extends SectionPanel {
       (q) => q.status === "open" || q.status === "asked",
     ).length;
     const tabButton = (id: Tab, label: string) =>
-      `<button class="tab${this.tab === id ? " active" : ""}" data-tab="${id}">${label}</button>`;
+      `<button class="tab${this.tab === id ? " active" : ""}" data-tab="${id}" role="tab" id="tab-${id}" aria-controls="pane-${id}" aria-selected="${this.tab === id}" tabindex="${this.tab === id ? 0 : -1}">${label}</button>`;
 
     const pending = this.charter?.status === "proposed" && this.charter.draft ? " •" : "";
     const body = `
@@ -836,11 +869,11 @@ export class GoalDetailPanel extends SectionPanel {
         <h2 style="margin: 0;">${editableField(goal.title, "renameGoal", {})}</h2>
         <button data-action="deleteGoal" title="Delete this goal, made by mistake. Its sub-goals are deleted too; its signals are unlinked, not deleted.">Delete goal</button>
       </div>
-      <div class="tabs">${tabButton("details", "Details")}${tabButton("signals", `Signals (${this.signals.length})`)}${tabButton("questions", `Open questions${waitingQuestions > 0 ? ` (${waitingQuestions})` : ""}`)}${tabButton("charter", `Guidance${pending}`)}</div>
-      <div class="pane" data-pane="details"${this.tab === "details" ? "" : " hidden"}>${details}</div>
-      <div class="pane" data-pane="signals"${this.tab === "signals" ? "" : " hidden"}>${signals}</div>
-      <div class="pane" data-pane="questions"${this.tab === "questions" ? "" : " hidden"}>${this.questionsPane()}</div>
-      <div class="pane" data-pane="charter"${this.tab === "charter" ? "" : " hidden"}>${this.charterPane()}</div>`;
+      <div class="tabs" role="tablist" aria-label="Goal sections">${tabButton("details", "Details")}${tabButton("signals", `Signals (${this.signals.length})`)}${tabButton("questions", `Open questions${waitingQuestions > 0 ? ` (${waitingQuestions})` : ""}`)}${tabButton("charter", `Guidance${pending}`)}</div>
+      <div class="pane" role="tabpanel" id="pane-details" aria-labelledby="tab-details" data-pane="details"${this.tab === "details" ? "" : " hidden"}>${details}</div>
+      <div class="pane" role="tabpanel" id="pane-signals" aria-labelledby="tab-signals" data-pane="signals"${this.tab === "signals" ? "" : " hidden"}>${signals}</div>
+      <div class="pane" role="tabpanel" id="pane-questions" aria-labelledby="tab-questions" data-pane="questions"${this.tab === "questions" ? "" : " hidden"}>${this.questionsPane()}</div>
+      <div class="pane" role="tabpanel" id="pane-charter" aria-labelledby="tab-charter" data-pane="charter"${this.tab === "charter" ? "" : " hidden"}>${this.charterPane()}</div>`;
     this.panel.webview.html = this.shell(
       goal.title.slice(0, 80),
       body,

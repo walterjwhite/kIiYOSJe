@@ -1,7 +1,7 @@
+import * as crypto from "node:crypto";
 import * as vscode from "vscode";
 import { liveEvents } from "./live-events.js";
 import { matchesKind, RefreshGate } from "./live-events-core.js";
-import * as crypto from "node:crypto";
 
 /**
  * Shared singleton-panel lifecycle for every mockup-section webview
@@ -136,43 +136,66 @@ export abstract class SectionPanel {
       --mind-purple: var(--vscode-charts-purple, #a371f7);
       --mind-row-alt: color-mix(in srgb, var(--vscode-editor-foreground) 4%, transparent);
       --mind-row-hover: color-mix(in srgb, var(--mind-accent) 14%, transparent);
+      /* Shared shape and surface tokens, so every screen draws the same way. */
+      --mind-border: var(--vscode-widget-border, color-mix(in srgb, var(--vscode-foreground) 22%, transparent));
+      --mind-surface: color-mix(in srgb, var(--vscode-editor-foreground) 3%, var(--vscode-editor-background));
+      --mind-radius: 8px;
+      --mind-radius-sm: 4px;
+      --mind-gutter: clamp(1em, 3vw, 2.4em);
     }
 
     * { box-sizing: border-box; }
 
+    /* Screens use the whole panel. Only running text keeps a readable line
+       length, so a wide window gets more columns and rows, not longer lines. */
     body {
       font-family: var(--vscode-font-family);
-      padding: 1.3em 1.6em 2.2em;
-      max-width: 960px;
-      margin: 0 auto;
+      padding: 1.4em var(--mind-gutter) 2.4em;
+      max-width: none;
+      margin: 0;
       line-height: 1.5;
     }
+    p:not(.card):not(.empty) { max-width: 80ch; }
 
     h1 {
-      font-size: 1.3em;
+      font-size: 1.4em;
+      font-weight: 600;
       margin: 0 0 0.9em;
       display: flex;
       align-items: center;
-      gap: 0.5em;
+      gap: 0.55em;
+      text-wrap: balance;
     }
     h1::before {
       content: "";
       display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--mind-accent);
+      width: 4px;
+      height: 1.1em;
+      border-radius: 2px;
+      background: linear-gradient(180deg, var(--mind-accent), var(--mind-purple));
       flex-shrink: 0;
     }
 
     h2 {
-      font-size: 1em;
-      margin-top: 1.6em;
-      margin-bottom: 0.5em;
-      padding-bottom: 0.3em;
-      border-bottom: 2px solid var(--mind-accent);
+      position: relative;
+      font-size: 1.02em;
+      font-weight: 600;
+      margin-top: 1.8em;
+      margin-bottom: 0.7em;
+      padding-bottom: 0.35em;
+      border-bottom: 1px solid var(--mind-border);
       color: var(--vscode-foreground);
-      display: inline-block;
+      text-wrap: balance;
+    }
+    h2::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: 2.6em;
+      height: 2px;
+      border-radius: 1px;
+      background: var(--mind-accent);
     }
 
     .sub, .meta { opacity: 0.72; font-size: 0.88em; }
@@ -190,21 +213,36 @@ export abstract class SectionPanel {
       border-collapse: collapse;
       width: 100%;
       margin-bottom: 0.9em;
-      border-radius: 6px;
+      border-radius: var(--mind-radius);
       overflow: hidden;
+      border: 1px solid var(--mind-border);
     }
     th, td {
       text-align: left;
-      padding: 7px 10px;
+      padding: 8px 12px;
       vertical-align: top;
-      border-bottom: 1px solid var(--vscode-widget-border);
+      border-bottom: 1px solid var(--mind-border);
+      font-variant-numeric: tabular-nums;
     }
+    tr:last-child > td { border-bottom: 0; }
+    /* A label beside its value (a key/value row) is quiet; a header row of a
+       data table keeps the accent rule. */
+    tr:has(> td) > th {
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 0.88em;
+      font-weight: 600;
+      opacity: 0.85;
+      background: var(--mind-row-alt);
+      border-bottom: 1px solid var(--mind-border);
+    }
+    tr:last-child > th:not(:only-child) { border-bottom: 0; }
     th {
-      opacity: 0.75;
+      opacity: 0.85;
       text-transform: uppercase;
       font-size: 0.72em;
       letter-spacing: 0.4px;
-      background: var(--mind-row-alt);
+      background: color-mix(in srgb, var(--mind-accent) 9%, var(--mind-row-alt));
       border-bottom: 2px solid var(--mind-accent);
     }
     tbody tr:nth-child(even) { background: var(--mind-row-alt); }
@@ -240,10 +278,11 @@ export abstract class SectionPanel {
     button {
       cursor: pointer;
       padding: 5px 12px;
+      min-height: 28px;
       font-size: 0.9em;
       font-weight: 500;
       border: 1px solid var(--vscode-button-border, transparent);
-      border-radius: 4px;
+      border-radius: var(--mind-radius-sm);
       background: var(--vscode-button-secondaryBackground, var(--vscode-button-background));
       color: var(--vscode-button-secondaryForeground, var(--vscode-button-foreground));
       transition: background-color 120ms ease, transform 80ms ease, box-shadow 120ms ease;
@@ -297,8 +336,8 @@ export abstract class SectionPanel {
       font-style: italic;
       padding: 0.9em 1em;
       background: var(--mind-row-alt);
-      border-radius: 6px;
-      border-left: 3px solid var(--vscode-widget-border);
+      border-radius: var(--mind-radius);
+      border-left: 3px solid var(--mind-border);
     }
 
     .badge {
@@ -310,14 +349,19 @@ export abstract class SectionPanel {
       background: color-mix(in srgb, var(--mind-accent) 22%, var(--vscode-badge-background));
       color: var(--vscode-foreground);
     }
+    /* Meaning by colour and by the words in the badge, never by colour alone. */
+    .badge.ok { background: color-mix(in srgb, var(--mind-green) 26%, transparent); }
+    .badge.warn { background: color-mix(in srgb, var(--mind-yellow) 30%, transparent); }
+    .badge.bad { background: color-mix(in srgb, var(--mind-red) 28%, transparent); }
+    .badge.info { background: color-mix(in srgb, var(--mind-purple) 26%, transparent); }
 
     .card {
-      border: 1px solid var(--vscode-widget-border);
+      border: 1px solid var(--mind-border);
       border-left: 3px solid var(--mind-accent);
-      border-radius: 6px;
-      padding: 10px 14px;
+      border-radius: var(--mind-radius);
+      padding: 12px 16px;
       margin-bottom: 10px;
-      background: var(--vscode-editor-background);
+      background: var(--mind-surface);
       transition: box-shadow 150ms ease, border-color 150ms ease;
     }
     .card:hover {
@@ -332,7 +376,7 @@ export abstract class SectionPanel {
     .notice {
       background: color-mix(in srgb, var(--mind-accent) 12%, var(--vscode-editor-background));
       border: 1px solid var(--mind-accent);
-      border-radius: 6px;
+      border-radius: var(--mind-radius);
       padding: 10px 14px;
       margin-bottom: 1.2em;
       font-size: 0.95em;
@@ -346,9 +390,9 @@ export abstract class SectionPanel {
     input[type="text"], input[type="number"], input:not([type]), select, textarea {
       color: var(--vscode-input-foreground);
       background: var(--vscode-input-background);
-      border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
-      border-radius: 3px;
-      padding: 4px 6px;
+      border: 1px solid var(--vscode-input-border, var(--mind-border));
+      border-radius: var(--mind-radius-sm);
+      padding: 5px 8px;
       font: inherit;
       min-width: 0;
     }
@@ -510,6 +554,20 @@ export abstract class SectionPanel {
     .open-editor-link {
       font-size: 0.85em;
       margin-left: 8px;
+    }
+
+    /* Respect the operator's system settings: no motion when asked, and real
+       borders where the system forces its own colours. */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+    @media (forced-colors: active) {
+      .card, .badge, button, table, th, td, .notice { border: 1px solid CanvasText; }
+      h2::after, h1::before { background: Highlight; }
     }
 
     @media (max-width: 640px) {

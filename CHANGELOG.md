@@ -293,6 +293,18 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Screens use the whole panel width instead of stopping at 960 px, so the goal details
+  page no longer sits in a narrow column. Running text keeps a readable line length (80
+  characters); tables, cards and editors fill the space. On a wide panel the goal's Details
+  and Description sit side by side, and stack on a narrow one.
+- A lighter, more consistent look on every screen that uses the shared page style: one
+  border, radius and gutter; bordered tables with an accent-tinted header and quiet
+  row labels; cards on a soft surface; a gradient accent bar on the title and a short
+  accent rule under each heading; underlined tabs on the goal page; and colour variants for
+  badges (`ok`, `warn`, `bad`, `info`). The Queue keeps its own two-column layout.
+- Accessibility: the goal page's tabs are a real tab strip (roles, `aria-selected`, arrow
+  keys, Home and End); motion is switched off when the system asks for reduced motion; and
+  high-contrast mode gets real borders.
 - Every date and time the extension shows is now written the same way: `yyyy/mm/dd
   HH:MM:SS AM|PM zone`, for example `2026/11/24 04:31:03 PM EST`, in this computer's time
   zone. This covers the Signal and Queue detail screens, the Signals list, Journal,
