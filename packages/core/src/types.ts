@@ -51,6 +51,33 @@ export const ActionStatus = {
 } as const;
 export type ActionStatus = (typeof ActionStatus)[keyof typeof ActionStatus];
 
+/**
+ * Where an open question on a goal stands (spec: clarifications). `suggested` is
+ * model-written and never sent until the operator accepts it into `open`.
+ */
+export const QuestionStatus = {
+  suggested: "suggested",
+  open: "open",
+  asked: "asked",
+  answered: "answered",
+  dropped: "dropped",
+} as const;
+export type QuestionStatus = (typeof QuestionStatus)[keyof typeof QuestionStatus];
+
+/** Who is driving a conversation (spec: conversations). */
+export const ConversationState = {
+  auto: "auto",
+  manual: "manual",
+  stopped: "stopped",
+  done: "done",
+  expired: "expired",
+} as const;
+export type ConversationState = (typeof ConversationState)[keyof typeof ConversationState];
+
+/** Most questions one goal may hold, and the longest one. Keeps a message and a prompt small. */
+export const MAX_GOAL_QUESTIONS = 50;
+export const MAX_QUESTION_CHARS = 300;
+
 export const ScopeKind = {
   person: "person",
   project: "project",
@@ -155,6 +182,16 @@ export interface AdapterCapabilities {
 /** A GitHub pull request or issue's state, by key (`pr:owner/repo#1`). Unknown when it cannot be read. */
 export type GitHubItemState = "open" | "closed" | "merged" | "unknown";
 
+/** What `/health` and Settings show for an adapter. Reasons carry no message text. */
+export interface AdapterStatus {
+  readonly state: "not configured" | "observe" | "ok" | "failing" | "disabled";
+  readonly lastSuccessAt?: string | null | undefined;
+  readonly reason?: string | undefined;
+  /** For an adapter pack: who wrote it. */
+  readonly version?: string | undefined;
+  readonly publisher?: string | undefined;
+}
+
 export interface Adapter {
   /** Unique per configured account: `gmail`, `gmail:work`, … */
   readonly id: string;
@@ -164,6 +201,8 @@ export interface Adapter {
   start(sink: (signal: NewSignal) => void): Promise<void>;
   stop(): Promise<void>;
   send?(draft: OutboundDraft): Promise<SendResult>;
+  /** Optional: the adapter's own view of its state, for `/health` and Settings. */
+  describe?(): AdapterStatus;
   listEvents?(range: TimeRange): Promise<CalendarEvent[]>;
   createEvent?(event: OutboundEvent): Promise<SendResult>;
   /** Move a message (by its provider id) to Trash. Only with `canTrash`. */

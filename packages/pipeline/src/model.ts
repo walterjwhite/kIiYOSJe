@@ -46,7 +46,8 @@ export type ModelOperation =
   | "link"
   | "charter"
   | "digest"
-  | "learning";
+  | "learning"
+  | "clarify";
 
 /**
  * What happened on one model call: enough to show that the call went to the

@@ -10,6 +10,8 @@ export * from "./db/schema.js";
 export * from "./devices.js";
 export * from "./http.js";
 export * from "./id.js";
+export * from "./adapter-packs.js";
+export * from "./clarify-settings.js";
 export * from "./learning-settings.js";
 export * from "./logger.js";
 export * from "./schemas.js";

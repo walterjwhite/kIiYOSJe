@@ -1,0 +1,13 @@
+{
+  "id": "hello-pack",
+  "name": "Hello pack",
+  "version": "0.1.0",
+  "publisher": "Example author",
+  "protocol": 1,
+  "runtime": "node",
+  "entry": "index.mjs",
+  "reads": "Nothing real: it emits one made-up ticket so you can see the protocol work. No network.",
+  "canSend": false,
+  "hosts": [],
+  "license": "BSD-3-Clause"
+}

@@ -13,12 +13,14 @@ import {
   startBackupJob,
   startEscalationChecker,
   startDeferredRetry,
+  startConversationExpiry,
   startLearningLoop,
   startRetentionJob,
   startStatusWriter,
   updateStatus,
 } from "@mind/pipeline";
 import { buildApp } from "./app.js";
+import { createPackManager } from "./packs.js";
 import { ensureDirectionsRoot } from "./directions-dir.js";
 import { startPrResolution } from "./pr-resolution-job.js";
 import { recordModelCalls } from "./model-call-events.js";
@@ -48,6 +50,7 @@ export async function startServer(): Promise<void> {
   });
 
   const adapters = new AdapterRegistry();
+  const packs = createPackManager(db, adapters);
   if (liveAdaptersAllowed()) {
     registerDefaultAdapters(adapters);
 
@@ -58,6 +61,8 @@ export async function startServer(): Promise<void> {
           .catch((err) => logger.error({ err }, "Pipeline error"));
       });
     }
+    // Adapter packs the operator enabled start after the built-in sources. None is enabled by default.
+    await packs.startEnabled();
   } else {
     logger.info("live adapters disabled: demo database, or MIND_ADAPTERS=none");
   }
@@ -67,11 +72,12 @@ export async function startServer(): Promise<void> {
   startBackupJob();
   startStatusWriter(db, adapters);
   startLearningLoop(db);
+  startConversationExpiry(db);
   startDeferredRetry(db, adapters);
   startPrResolution(db, adapters);
   recordModelCalls(db);
 
-  const app = buildApp(db, adapters);
+  const app = buildApp(db, adapters, { packs, liveAllowed: liveAdaptersAllowed });
   const host = serverBindHost();
   if (host !== SERVER_HOST) {
     logger.warn(

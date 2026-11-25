@@ -25,11 +25,12 @@ import {
   charters,
   directions,
   events,
+  logger,
   newId,
   ProposeCharterRequestSchema,
   thoughts,
 } from "@mind/core";
-import { askCharter, type DirectionProposal } from "@mind/pipeline";
+import { askCharter, describeModelError, type DirectionProposal } from "@mind/pipeline";
 import { desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 
@@ -465,19 +466,25 @@ export function chartersRouter(db: Db) {
         questionCount: row.questionCount,
         proposeNow,
       });
-    } catch {
+    } catch (err) {
       // The charter is unchanged: no half-written turn, no lost draft. The event
-      // records the failure without any of the text the call carried.
+      // and the log record the failure by class and code, never the text the call carried.
+      const reason = describeModelError(err);
+      logger.warn({ charterId: row.id, reason }, "charter: the model call failed");
       db.insert(events)
         .values({
           id: newId(),
           actor: "system",
           kind: "charter.turn_failed",
-          payload: JSON.stringify({ charterId: row.id, thoughtId: row.thoughtId }),
+          payload: JSON.stringify({ charterId: row.id, thoughtId: row.thoughtId, reason }),
         })
         .run();
+      const detail = [reason.type, reason.statusCode, reason.code].filter(Boolean).join(" ");
       return c.json(
-        { error: "the model could not be reached; the charter is unchanged and can be retried" },
+        {
+          error: `the model could not be reached or gave an unusable answer (${detail}); the charter is unchanged and can be retried`,
+          reason,
+        },
         502,
       );
     }

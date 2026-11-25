@@ -12,6 +12,11 @@ export class AdapterRegistry {
     this.map.set(adapter.id, adapter);
   }
 
+  /** Removes an adapter, for a pack the operator disables. Returns whether it was there. */
+  unregister(id: string): boolean {
+    return this.map.delete(id);
+  }
+
   get(id: string): Adapter | undefined {
     return this.map.get(id);
   }

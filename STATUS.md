@@ -43,9 +43,12 @@ real mail; that is not a clean baseline. Compare the week against its own first 
 
 ## Not verified
 
-- **Live accounts.** Gmail, Outlook (Graph), Calendar (Google and ICS), GitHub, and
+- **Live accounts.** Gmail, Outlook (Graph), Calendar (Google and ICS), GitHub, Jira (read-only), and
   Google Messages through the Matrix bridge are implemented and unit-tested against
   fixtures. None has run against a real account. `LIVE.md` is the runbook.
+- **Adapter packs.** Implemented and tested with fake packs and an example pack on Linux. The
+  Windows behaviour (environment, `.exe` rule, stopping a process tree, path rules) is tested with
+  the platform passed in and has not run on a Windows machine. No real third-party pack has run.
 - **A real send.** Gates are tested with a fake adapter only.
 - **The VS Code extension in the editor.** Panels type-check and their pure logic is
   tested. Not clicked through: the focus set and Dates…, the Digest, the Settings

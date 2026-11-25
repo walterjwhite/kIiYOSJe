@@ -9,6 +9,66 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Conversations after you Ask the open questions on a goal. Replies from the person you
+  asked are followed in that thread. Plain thanks or a goodbye ends the conversation with
+  nothing sent. An answer is recorded, and the agent proposes either the next message for
+  what is still missing or, when everything is answered, a fixed thank-you, and then the
+  conversation is done. A reply that is anything else, or that the model is unsure of, is
+  handed to you in the Queue and the agent stops. The goal's Open questions tab shows the
+  conversation with **Take over**, **Resume** and **Stop**, which work at any moment.
+  Settings, under "Questions and conversations": **Review before send** (on by default:
+  every message the agent would send waits in the Queue for you to approve, edit, or
+  discard), the **trust threshold** that accepts suggested questions for you once you have
+  accepted that share of your last decisions on them, the most messages the agent writes
+  (3), the most it sends on its own per day (10), and when it gives up (72 hours). With
+  review off the agent sends by itself only fixed text and your own accepted questions, and
+  only when the matched Direction is at `send`, sending is enabled, and sending is not
+  paused; text the model wrote is always shown to you first. A reply the model has to
+  classify is sent to your configured model. A reply that trips the prompt-injection check is
+  never read by the model: the conversation is handed back to you and the message is held. A
+  follow-up the model writes that contains a link or an email address is dropped. Spec: `.kiro/specs/conversations`. Implemented
+  and tested with fake adapters and a stubbed model; not yet run against a real mailbox.
+- Adapter packs: install a third-party or self-written source without changing mind. A pack is a
+  folder with an `adapter.json` and a program. **mind: Install Adapter from Folder…** (or Settings,
+  Adapters) shows what the pack says about itself and copies it, off, into
+  `<your mind folder>/adapters/<id>/`. Enabling is a separate step and starts the pack as its own
+  program with sending off; allowing it to send is a third, separate switch, and a reply still goes
+  only through the Queue or a Direction at `send` with every send setting on. A pack gets a scrubbed
+  environment (its own credentials section only), no database access, and a size and rate limit on
+  what it sends; it cannot set `adapter` or `account` on a signal, and its text goes through the
+  normal injection check. `/health` shows each pack's state, version and publisher. Works on Linux,
+  macOS and Windows (on Windows a program must be an `.exe`). mind has not reviewed any pack, and a
+  pack is not sandboxed. Author guide and an example: `packages/adapters/PACKS.md`. Tested with fake
+  packs; the Windows behaviour is tested on Linux with the platform passed in and has not run on a
+  real Windows machine. Spec: `.kiro/specs/adapter-packs`.
+- Specs for read-only Bitbucket and Jenkins sources (`.kiro/specs/bitbucket-adapter`,
+  `.kiro/specs/jenkins-adapter`). Nothing is built for them yet.
+
+- Open questions on a goal. A new **Open questions** tab on the goal page holds what you
+  need answered before the work can start. Add questions (one per line), edit, drop,
+  mark answered, or press **Suggest more** to have your model suggest up to five, shown as
+  suggestions you accept. **Ask** puts the open questions in the Queue as one numbered reply
+  to the signal you pick; nothing is sent until you approve it there, and it is the same
+  send path as any reply. When the signal's channel cannot send, the questions open as text
+  to copy. Sent questions show as Asked; a discarded draft puts them back to Open. Nothing
+  is sent by itself yet; conversations that stop when answered, hand back anything
+  unexpected, and can be taken over are specified (`.kiro/specs/clarifications`) but not
+  built. Pressing Suggest more sends the goal and one signal's text to your configured model.
+- Jira source (read-only). The Jira adapter reads your own Jira Cloud site with your own
+  API token: tickets assigned to you, new comments from others on tickets you reported or
+  hold, and status changes on tickets you reported. Set `jira.site`, `jira.email` and
+  `jira.token` in `credentials.yml` (or `JIRA_SITE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`).
+  It only reads, over https, and posts nothing. Implemented and tested against a fake
+  client; not yet run against a real site.
+
+- Delete a goal made by mistake: a trash icon in the Queue and a Delete goal button on the
+  goal page. It asks first, and names the sub-goals that will be deleted with it. Signals
+  linked to the goal are not deleted; they are unlinked and stay in the Queue
+  (`DELETE /goals/:id`).
+- Goal page, Signals tab: a checkbox on each signal, Select all, and Acknowledge selected,
+  so several signals can be handled in one step. Handled signals show "handled".
+- Digest: each signal has its own Acknowledge button, in addition to Mark all read.
+
 - Demo video, rebuilt around a live demo. It opens with a 30-second pitch, then shows
   the Queue, linking a signal to a goal by dragging it, Focus mode with an urgent signal
   held until a break, a drafted reply (Approve is pointed at, never clicked), the Digest,
@@ -219,6 +279,9 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- The goal page's Charter tab is now called **Guidance**, and its texts say guidance. The
+  feature is unchanged; the one editable Guidance Prompt that will replace its interview is
+  specified in `.kiro/specs/guidance-prompt` and not yet built.
 - Learnings: a suggested new Direction for a sender with no rule is now a drafted
   Direction to review, not only the sender's name. The nightly (or manual) run looks at
   how you handled that sender's messages in the last 7 days (replied to, discarded the
@@ -301,6 +364,10 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Goal charter: when the model call fails, the error now says why, by class and status
+  code only (for example `AI_APICallError 401`, or `ZodError` for an answer that was not
+  valid), where it used to say only that the model could not be reached. The failure is
+  also logged and recorded on the `charter.turn_failed` event. No message text is included.
 - A failed model call no longer writes the prompt, the sender address, or the provider's
   reply to the log. It logs the error type and HTTP status.
 - Direction matching also accepts word forms: a topic or project scope, or a

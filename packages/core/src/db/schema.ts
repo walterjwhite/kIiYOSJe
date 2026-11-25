@@ -151,6 +151,68 @@ export const charters = sqliteTable(
   (t) => [index("charters_thought_id_idx").on(t.thoughtId)],
 );
 
+// ── goal_questions (clarifications, migration 0017) ─────────────────────────
+// Open questions on one goal: what the operator needs answered before the work
+// can start. Spec: .kiro/specs/clarifications. Kept apart from `thoughts.body`
+// (the operator's own notes) and from charters (which produce a Direction).
+// Deleting a goal deletes its questions.
+
+export const goalQuestions = sqliteTable(
+  "goal_questions",
+  {
+    id: text("id").primaryKey(),
+    thoughtId: text("thought_id")
+      .notNull()
+      .references(() => thoughts.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    author: text("author").notNull().default("operator"), // QuestionAuthor
+    status: text("status").notNull().default("open"), // QuestionStatus
+    position: integer("position").notNull().default(0),
+    // The outbound action that carried the question, once asked.
+    actionId: text("action_id"),
+    answerSignalId: text("answer_signal_id"),
+    // A reply the agent judged to answer this question, waiting for that message to be
+    // sent. Sending it confirms the answer; discarding it clears this (spec: conversations).
+    answeredByActionId: text("answered_by_action_id"),
+    askedAt: text("asked_at"),
+    answeredAt: text("answered_at"),
+    createdAt: text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+  },
+  (t) => [index("goal_questions_thought_id_idx").on(t.thoughtId)],
+);
+
+// ── goal_conversations (migration 0018) ─────────────────────────────────────
+// One conversation per Ask that was sent: the thread, the person asked, and who is
+// driving it. `state` is auto (the agent replies, within limits), manual (the operator
+// took over or the agent handed back), stopped, done, or expired. Spec: conversations.
+
+export const goalConversations = sqliteTable(
+  "goal_conversations",
+  {
+    id: text("id").primaryKey(),
+    thoughtId: text("thought_id")
+      .notNull()
+      .references(() => thoughts.id, { onDelete: "cascade" }),
+    adapter: text("adapter").notNull(),
+    account: text("account"),
+    threadId: text("thread_id").notNull(),
+    /** The person asked. Only their replies belong to the conversation. */
+    counterpart: text("counterpart").notNull(),
+    /** The signal the first message replied to. */
+    anchorSignalId: text("anchor_signal_id"),
+    state: text("state").notNull().default("auto"), // ConversationState
+    /** Why the state is not auto: `taken_over`, `stopped`, `unexpected_reply`, `limit`, `expired`. */
+    stateReason: text("state_reason"),
+    agentMessages: integer("agent_messages").notNull().default(0),
+    lastMessageAt: text("last_message_at"),
+    expiresAt: text("expires_at"),
+    createdAt: text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+  },
+  (t) => [index("goal_conversations_thread_idx").on(t.adapter, t.threadId)],
+);
+
 export const actions = sqliteTable(
   "actions",
   {

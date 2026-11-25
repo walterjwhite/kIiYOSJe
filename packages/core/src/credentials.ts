@@ -47,6 +47,7 @@ const ACCOUNT_IDENTITY_KEYS: Record<string, readonly string[]> = {
   outlook: ["refreshToken", "user", "address", "label"],
   gmessages: ["accessToken", "userId", "address", "label"],
   github: ["token", "address", "label"],
+  jira: ["token", "address", "label"],
 };
 
 const DEFAULT_IDENTITY_KEYS: readonly string[] = ["label"];

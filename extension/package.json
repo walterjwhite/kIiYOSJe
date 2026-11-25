@@ -79,6 +79,10 @@
         "title": "mind: Open Devices"
       },
       {
+        "command": "mind.installAdapter",
+        "title": "mind: Install Adapter from Folder…"
+      },
+      {
         "command": "mind.settings",
         "title": "mind: Open Settings"
       },

@@ -17,6 +17,7 @@ import { QueueDetailPanel } from "./queue-detail-panel.js";
 import { GoalDetailPanel } from "./goal-detail-panel.js";
 import { QueuePanel } from "./queue-panel.js";
 import { ServerController } from "./server-control.js";
+import { installAdapterFromFolder } from "./adapters-install.js";
 import { SettingsPanel } from "./settings-panel.js";
 import { SignalDetailPanel } from "./signal-detail-panel.js";
 import { SignalsPanel } from "./signals-panel.js";
@@ -108,6 +109,9 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.settings", () => SettingsPanel.show()),
+    vscode.commands.registerCommand("mind.installAdapter", async () => {
+      if (await installAdapterFromFolder()) SettingsPanel.show();
+    }),
   );
 
   // ── Other commands ───────────────────────────────────────────────────────

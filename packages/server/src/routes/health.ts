@@ -12,6 +12,8 @@ export function healthRouter(adapters: AdapterRegistry, db: Db) {
       account: a.account,
       canSend: a.capabilities.canSend,
       canStream: a.capabilities.canStream,
+      // The adapter's own state, when it reports one (adapter packs do).
+      ...(a.describe ? { status: a.describe() } : {}),
     }));
 
     return c.json({

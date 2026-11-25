@@ -12,7 +12,11 @@ import { operatorPriority } from "./priority.js";
 import { actionsRouter } from "./routes/actions.js";
 import { adminRouter } from "./routes/admin.js";
 import { briefRouter } from "./routes/brief.js";
+import type { PackManager } from "@mind/adapters";
+import { adaptersRouter } from "./routes/adapters.js";
+import { createPackManager } from "./packs.js";
 import { chartersRouter } from "./routes/charters.js";
+import { questionsRouter } from "./routes/questions.js";
 import { devicesRouter } from "./routes/devices.js";
 import { digestRouter } from "./routes/digest.js";
 import { directionsRouter } from "./routes/directions.js";
@@ -29,7 +33,11 @@ import { streamRouter } from "./routes/stream.js";
 import { summaryRouter } from "./routes/summary.js";
 import { thoughtsRouter } from "./routes/thoughts.js";
 
-export function buildApp(db: Db, adapters: AdapterRegistry) {
+export function buildApp(
+  db: Db,
+  adapters: AdapterRegistry,
+  options: { packs?: PackManager; liveAllowed?: () => boolean } = {},
+) {
   const app = new Hono();
 
   // All routes require a valid bearer token: the operator's master token, or a
@@ -42,6 +50,16 @@ export function buildApp(db: Db, adapters: AdapterRegistry) {
   app.onError(errorResponse);
 
   app.route("/health", healthRouter(adapters, db));
+  // Built-in sources and installed adapter packs (spec: adapter-packs).
+  app.route(
+    "/adapters",
+    adaptersRouter(
+      db,
+      adapters,
+      options.packs ?? createPackManager(db, adapters),
+      options.liveAllowed ?? (() => true),
+    ),
+  );
   app.route("/goals", goalsRouter(db));
   app.route("/digest", digestRouter(db));
   app.route("/brief", briefRouter(db));
@@ -49,6 +67,8 @@ export function buildApp(db: Db, adapters: AdapterRegistry) {
   // Same base path as thoughts: /thoughts/:id/charters. A charter is a child
   // of one Thought, so its routes live under it rather than at /charters.
   app.route("/thoughts", chartersRouter(db));
+  // Open questions on a goal: /thoughts/:id/questions (spec: clarifications).
+  app.route("/thoughts", questionsRouter(db, adapters));
   app.route("/directions", directionsRouter(db));
   app.route("/actions", actionsRouter(db, adapters));
   app.route("/signals", signalsRouter(db, adapters));

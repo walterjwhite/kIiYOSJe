@@ -64,7 +64,10 @@ import {
   AutolinkSettingsSchema,
   audioSettings,
   learningSettings,
+  writeClarifySettings,
   writeLearningSettings,
+  ClarifySettingsSchema,
+  clarifySettings,
   LearningSettingsSchema,
   writeAudioSettings,
   AudioSettingsSchema,
@@ -270,6 +273,14 @@ export function adminRouter(db: Db) {
   app.get("/sensitive", (c) => c.json(sensitiveSettings()));
   app.put("/sensitive", zValidator("json", SensitiveSettingsSchema), (c) => {
     writeSensitiveSettings(c.req.valid("json"));
+    return c.json({ ok: true });
+  });
+
+  // GET/PUT /admin/clarify — open questions and conversations: review before send,
+  // the trust threshold, and the limits (spec: conversations).
+  app.get("/clarify", (c) => c.json(clarifySettings()));
+  app.put("/clarify", zValidator("json", ClarifySettingsSchema), (c) => {
+    writeClarifySettings(c.req.valid("json"));
     return c.json({ ok: true });
   });
 

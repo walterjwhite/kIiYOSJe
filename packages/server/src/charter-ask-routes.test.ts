@@ -237,6 +237,15 @@ describe("POST /thoughts/:id/charters/:charterId/ask", () => {
 
     const res = await ask(app, thoughtId, charterId);
     expect(res.status).toBe(502);
+    // The reason is a safe class of failure, never text the call carried, so the
+    // operator can tell an unreachable model from an unusable answer.
+    const failure = (await res.json()) as {
+      error: string;
+      reason: { type: string; code?: string };
+    };
+    expect(failure.reason.type).toBe("Error");
+    expect(failure.error).toContain("Error");
+    expect(failure.error).not.toContain("connection refused");
     expect(eventKinds(db)).toContain("charter.turn_failed");
 
     const afterFailure = await readCharter(app, thoughtId, charterId);

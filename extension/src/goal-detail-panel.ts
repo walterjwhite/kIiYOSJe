@@ -22,6 +22,8 @@ import {
 import { localDate } from "./queue-view.js";
 import type { Goal } from "./goals.js";
 import { QueuePanel } from "./queue-panel.js";
+import { acknowledgeSignal } from "./queue-actions.js";
+import { confirmAndDeleteGoal } from "./goal-delete.js";
 import { editableField, esc, SectionPanel } from "./webview-base.js";
 
 interface LinkedSignal {
@@ -34,9 +36,56 @@ interface LinkedSignal {
   transformedSummary: string | null;
   disposition: string;
   receivedAt: string;
+  reviewedAt?: string | null;
 }
 
-type Tab = "details" | "signals" | "charter";
+type Tab = "details" | "signals" | "questions" | "charter";
+
+/** One row of GET /thoughts/:id/questions. */
+interface Question {
+  id: string;
+  text: string;
+  author: "operator" | "model";
+  status: "suggested" | "open" | "asked" | "answered" | "dropped";
+}
+
+/** The conversation an Ask started, from GET /thoughts/:id/conversation. */
+interface ConversationView {
+  conversation: {
+    state: "auto" | "manual" | "stopped" | "done" | "expired";
+    stateReason: string | null;
+    counterpart: string;
+    agentMessages: number;
+    expiresAt: string | null;
+  } | null;
+  settings: { reviewBeforeSend: boolean; maxAgentMessages: number; expireHours: number };
+}
+
+const CONVERSATION_TEXT: Record<string, string> = {
+  auto: "The agent is following this conversation.",
+  manual: "You have the conversation. The agent will not reply.",
+  stopped: "Stopped. The agent will not reply.",
+  done: "Done. Everything was answered.",
+  expired: "Ended: no reply came in time.",
+};
+
+const HANDBACK_TEXT: Record<string, string> = {
+  taken_over: "You took it over.",
+  unexpected_reply:
+    "Handed back: the reply was not a plain answer or a thank-you, so it is in your Queue.",
+  suspicious_reply:
+    "Handed back: the reply looked like an attempt to give the agent orders, so it is held in your Queue and no model read it.",
+  limit: "Handed back: the agent reached its limit of messages, so the reply is in your Queue.",
+  discarded: "The first message was discarded before it was sent.",
+};
+
+const QUESTION_STATUS: Record<Question["status"], string> = {
+  suggested: "Suggested",
+  open: "Open",
+  asked: "Asked",
+  answered: "Answered",
+  dropped: "Dropped",
+};
 
 const STYLE = `${MARKDOWN_FIELD_STYLE}
   .tabs { display: flex; gap: 6px; margin: 0 0 12px; }
@@ -56,6 +105,29 @@ const SCRIPT = `
       post({ command: 'tab', tab: name });
     });
   });
+
+  // Signals tab: pick signals, then act on all of them at once.
+  var picks = document.querySelectorAll('.sig-pick');
+  var all = document.getElementById('sig-all');
+  var ack = document.getElementById('sig-ack');
+  var count = document.getElementById('sig-count');
+  function picked() {
+    return Array.prototype.filter.call(picks, function (p) { return p.checked; });
+  }
+  function sync() {
+    var n = picked().length;
+    if (ack) ack.disabled = n === 0;
+    if (count) count.textContent = n === 0 ? '' : n + ' selected';
+    if (all) all.checked = picks.length > 0 && n === picks.length;
+  }
+  picks.forEach(function (p) { p.addEventListener('change', sync); });
+  if (all) all.addEventListener('change', function () {
+    picks.forEach(function (p) { p.checked = all.checked; });
+    sync();
+  });
+  if (ack) ack.addEventListener('click', function () {
+    post({ command: 'ackSignals', ids: picked().map(function (p) { return p.getAttribute('data-id'); }) });
+  });
 })();
 `;
 
@@ -71,6 +143,10 @@ export class GoalDetailPanel extends SectionPanel {
   private signals: LinkedSignal[] = [];
   /** The newest charter: one goal has one working exchange at a time. */
   private charter: Charter | undefined;
+  private questions: Question[] = [];
+  private convo: ConversationView | undefined;
+  /** A suggestion or ask is running; the buttons wait. */
+  private questionsBusy = false;
   private tab: Tab = "details";
   private charterBusy = false;
   private charterMessage: string | undefined;
@@ -120,15 +196,41 @@ export class GoalDetailPanel extends SectionPanel {
       id?: string;
       tab?: string;
       field?: string;
+      ids?: unknown;
+      status?: string;
+      state?: string;
     };
     if (m.command === "refresh") void this.load();
     else if (
       m.command === "tab" &&
-      (m.tab === "details" || m.tab === "signals" || m.tab === "charter")
+      (m.tab === "details" || m.tab === "signals" || m.tab === "questions" || m.tab === "charter")
     ) {
       this.tab = m.tab;
     } else if (m.command === "renameGoal" && typeof m.value === "string") {
       void this.rename(m.value);
+    } else if (m.command === "addQuestion" && typeof m.text === "string") {
+      void this.addQuestion(m.text);
+    } else if (m.command === "editQuestion" && m.id) {
+      void this.editQuestion(m.id);
+    } else if (
+      m.command === "questionStatus" &&
+      m.id &&
+      (m.status === "open" || m.status === "dropped" || m.status === "answered")
+    ) {
+      void this.questionCall("PATCH", `/${encodeURIComponent(m.id)}`, { status: m.status });
+    } else if (
+      m.command === "conversationState" &&
+      (m.state === "manual" || m.state === "stopped" || m.state === "auto")
+    ) {
+      void this.setConversation(m.state);
+    } else if (m.command === "suggestQuestions") {
+      void this.suggestQuestions();
+    } else if (m.command === "askQuestions" && typeof m.text === "string") {
+      void this.askQuestions(m.text);
+    } else if (m.command === "deleteGoal") {
+      void this.deleteGoal();
+    } else if (m.command === "ackSignals" && Array.isArray(m.ids)) {
+      void this.ackSignals(m.ids.filter((i): i is string => typeof i === "string"));
     } else if (m.command === "descriptionDraft" && typeof m.text === "string") {
       this.descriptionDraft = m.text === (this.goal?.body ?? "") ? null : m.text;
     } else if (m.command === "saveDescription" && typeof m.text === "string") {
@@ -151,16 +253,20 @@ export class GoalDetailPanel extends SectionPanel {
 
   private async load(): Promise<void> {
     try {
-      const [goals, signals, charters] = await Promise.all([
+      const [goals, signals, charters, questions, convo] = await Promise.all([
         apiFetch<Goal[]>("/thoughts?state=goal"),
         apiFetch<LinkedSignal[]>(`/signals?range=all&thoughtId=${encodeURIComponent(this.goalId)}`),
         apiFetch<Charter[]>(`/thoughts/${encodeURIComponent(this.goalId)}/charters`),
+        apiFetch<Question[]>(`/thoughts/${encodeURIComponent(this.goalId)}/questions`),
+        apiFetch<ConversationView>(`/thoughts/${encodeURIComponent(this.goalId)}/conversation`),
       ]);
       this.goals = goals;
       this.goal = goals.find((g) => g.id === this.goalId);
       this.gone = this.goal === undefined;
       this.signals = signals;
       this.charter = charters[0];
+      this.questions = questions;
+      this.convo = convo;
       this.error = undefined;
       if (this.goal) this.panel.title = `${this.goal.title.slice(0, 40)} — Goal`;
     } catch (err) {
@@ -195,6 +301,189 @@ export class GoalDetailPanel extends SectionPanel {
       });
     } catch (err) {
       vscode.window.showErrorMessage(`mind: could not ${what}. ${String(err)}`);
+    }
+    QueuePanel.refreshIfOpen();
+    await this.load();
+  }
+
+  private questionsUrl(suffix = ""): string {
+    return `/thoughts/${encodeURIComponent(this.goalId)}/questions${suffix}`;
+  }
+
+  /** One call on the questions API, then a redraw. A failure is shown, not thrown. */
+  private async questionCall(
+    method: "POST" | "PATCH",
+    suffix: string,
+    body: unknown,
+  ): Promise<boolean> {
+    try {
+      await apiFetch(this.questionsUrl(suffix), { method, body: JSON.stringify(body) });
+      await this.load();
+      return true;
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: ${String(err)}`);
+      await this.load();
+      return false;
+    }
+  }
+
+  /** Take over, resume, or stop the conversation. The agent stops replying at once. */
+  private async setConversation(state: "manual" | "stopped" | "auto"): Promise<void> {
+    try {
+      await apiFetch(`/thoughts/${encodeURIComponent(this.goalId)}/conversation`, {
+        method: "PATCH",
+        body: JSON.stringify({ state }),
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not change the conversation. ${String(err)}`);
+    }
+    await this.load();
+  }
+
+  private conversationBox(): string {
+    const c = this.convo?.conversation;
+    if (!c) return "";
+    const review = this.convo?.settings.reviewBeforeSend;
+    const reason = c.stateReason ? HANDBACK_TEXT[c.stateReason] : undefined;
+    const controls: string[] = [];
+    if (c.state === "auto") {
+      controls.push(
+        '<button data-action="conversationState" data-state="manual" title="Stop the agent replying. Replies come to you as usual.">Take over</button>',
+        '<button data-action="conversationState" data-state="stopped" title="End the conversation. The agent will not reply.">Stop</button>',
+      );
+    } else if (c.state === "manual") {
+      controls.push(
+        '<button data-action="conversationState" data-state="auto" title="Let the agent follow the conversation again.">Resume</button>',
+        '<button data-action="conversationState" data-state="stopped">Stop</button>',
+      );
+    }
+    return `<div class="notice">
+      <div class="toolbar" style="margin-bottom: 4px;">
+        <span class="badge">Conversation: ${esc(c.state)}</span>
+        <span class="meta">with ${esc(c.counterpart)}</span>
+      </div>
+      <div>${esc(CONVERSATION_TEXT[c.state] ?? c.state)} ${reason ? esc(reason) : ""}</div>
+      <div class="meta">${
+        review
+          ? "Review before send is on: every message the agent would send waits in the Queue for you to approve or edit."
+          : "Review before send is off: the agent sends only fixed text and your accepted questions, and only when the Direction allows it."
+      } Change this in Settings.</div>
+      ${controls.length ? `<div class="toolbar" style="margin: 6px 0 0;">${controls.join("")}</div>` : ""}
+    </div>`;
+  }
+
+  private async addQuestion(text: string): Promise<void> {
+    const trimmed = text.trim();
+    if (trimmed === "") return;
+    // One question per line, so a list can be pasted in.
+    for (const line of trimmed
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s*/, ""))) {
+      if (line.trim() !== "" && !(await this.questionCall("POST", "", { text: line.trim() })))
+        return;
+    }
+  }
+
+  private async editQuestion(id: string): Promise<void> {
+    const q = this.questions.find((x) => x.id === id);
+    if (!q) return;
+    const text = await vscode.window.showInputBox({
+      prompt: "Edit the question",
+      value: q.text,
+      ignoreFocusOut: true,
+    });
+    if (text === undefined || text.trim() === "" || text.trim() === q.text) return;
+    await this.questionCall("PATCH", `/${encodeURIComponent(id)}`, { text: text.trim() });
+  }
+
+  /** The model suggests more questions, shown as suggestions you accept or drop. */
+  private async suggestQuestions(): Promise<void> {
+    if (this.questionsBusy) return;
+    this.questionsBusy = true;
+    this.render();
+    const signalId = this.signals[0]?.id;
+    try {
+      const result = await apiFetch<{ added: number }>(this.questionsUrl("/suggest"), {
+        method: "POST",
+        body: JSON.stringify(signalId ? { signalId } : {}),
+      });
+      if (result.added === 0) {
+        vscode.window.showInformationMessage("mind: no new questions to suggest.");
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not suggest questions. ${String(err)}`);
+    }
+    this.questionsBusy = false;
+    await this.load();
+  }
+
+  /**
+   * Turns the open questions into one proposed reply in the Queue. Nothing is
+   * sent: you approve it there. When the channel cannot send, the text opens to copy.
+   */
+  private async askQuestions(signalId: string): Promise<void> {
+    if (this.questionsBusy) return;
+    if (!signalId) {
+      vscode.window.showInformationMessage(
+        "mind: choose which signal to reply to. Questions go to the person who sent it.",
+      );
+      return;
+    }
+    this.questionsBusy = true;
+    this.render();
+    try {
+      const result = await apiFetch<{ postable: boolean; text?: string; reason?: string }>(
+        this.questionsUrl("/ask"),
+        { method: "POST", body: JSON.stringify({ signalId }) },
+      );
+      if (result.postable) {
+        vscode.window.showInformationMessage(
+          "mind: the questions are in the Queue as a reply for you to approve. Nothing was sent.",
+        );
+        QueuePanel.refreshIfOpen();
+      } else {
+        const document = await vscode.workspace.openTextDocument({
+          content: result.text ?? "",
+          language: "markdown",
+        });
+        await vscode.window.showTextDocument(document);
+        vscode.window.showInformationMessage(
+          `mind: ${result.reason ?? "this channel cannot send."}`,
+        );
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not ask. ${String(err)}`);
+    }
+    this.questionsBusy = false;
+    await this.load();
+  }
+
+  /** Deletes this goal and its sub-goals after asking; its signals are unlinked. */
+  private async deleteGoal(): Promise<void> {
+    const goal = this.goal;
+    if (!goal) return;
+    if (!(await confirmAndDeleteGoal(goal, this.goals))) return;
+    QueuePanel.refreshIfOpen();
+    GoalDetailPanel.refreshIfOpen();
+    this.panel.dispose();
+  }
+
+  /** Acknowledges the picked signals. Only signals linked to this goal are touched. */
+  private async ackSignals(ids: string[]): Promise<void> {
+    const mine = new Set(this.signals.map((s) => s.id));
+    const picked = ids.filter((id) => mine.has(id));
+    let failed = 0;
+    for (const id of picked) {
+      try {
+        await acknowledgeSignal(id);
+      } catch {
+        failed += 1;
+      }
+    }
+    if (failed > 0) {
+      vscode.window.showErrorMessage(
+        `mind: could not acknowledge ${failed} of ${picked.length} signals.`,
+      );
     }
     QueuePanel.refreshIfOpen();
     await this.load();
@@ -274,11 +563,11 @@ export class GoalDetailPanel extends SectionPanel {
     const current = this.charter;
     if (current && current.status === "proposed" && current.draft) {
       const choice = await vscode.window.showWarningMessage(
-        "This goal has a charter draft you have not accepted.",
+        "This goal has a guidance draft you have not accepted.",
         {
           modal: true,
           detail:
-            "A new charter starts from nothing. The existing draft stays on its charter unless you discard it.",
+            "New guidance starts from nothing. The existing draft stays on the earlier guidance unless you discard it.",
         },
         "Keep for later",
         "Discard draft",
@@ -299,7 +588,7 @@ export class GoalDetailPanel extends SectionPanel {
         body: "{}",
       });
     } catch (err) {
-      vscode.window.showErrorMessage(`mind: could not start a charter. ${String(err)}`);
+      vscode.window.showErrorMessage(`mind: could not start guidance. ${String(err)}`);
     } finally {
       this.charterBusy = false;
     }
@@ -316,10 +605,10 @@ export class GoalDetailPanel extends SectionPanel {
 
   private async abandonCharter(): Promise<void> {
     const choice = await vscode.window.showWarningMessage(
-      "Abandon this charter?",
+      "Abandon this guidance?",
       {
         modal: true,
-        detail: "The draft stays on the charter for reference, but it can no longer be accepted.",
+        detail: "The draft stays for reference, but it can no longer be accepted.",
       },
       "Abandon",
     );
@@ -417,30 +706,46 @@ export class GoalDetailPanel extends SectionPanel {
       <p class="meta">What this goal is for, what it waits on, what done looks like. Markdown works; plain text is fine.</p>
       ${markdownField("description", this.descriptionDraft ?? goal.body ?? "", goal.body ?? "", bundle)}`;
 
+    // The cells carry the open action, not the row, so a click on the checkbox
+    // does not also open the signal.
     const rows = this.signals
-      .map(
-        (s) => `<tr class="clickable" data-action="open" data-id="${esc(s.id)}">
-          <td>${esc(channelLabel(s.adapter, s.account))}</td>
-          <td>${esc(s.sender)}</td>
-          <td>${esc(s.subject ?? s.transformedSummary ?? s.body.slice(0, 100))}</td>
-          <td>${esc(s.disposition)}</td>
-          <td title="${esc(s.receivedAt)}">${esc(ago(s.receivedAt))}</td>
-        </tr>`,
-      )
+      .map((s) => {
+        const open = `class="clickable" style="cursor: pointer;" data-action="open" data-id="${esc(s.id)}"`;
+        return `<tr>
+          <td><input type="checkbox" class="sig-pick" data-id="${esc(s.id)}" aria-label="Select this signal"></td>
+          <td ${open}>${esc(channelLabel(s.adapter, s.account))}</td>
+          <td ${open}>${esc(s.sender)}</td>
+          <td ${open}>${esc(s.subject ?? s.transformedSummary ?? s.body.slice(0, 100))}</td>
+          <td ${open}>${esc(s.disposition)}${s.reviewedAt ? " · handled" : ""}</td>
+          <td ${open} title="${esc(s.receivedAt)}">${esc(ago(s.receivedAt))}</td>
+        </tr>`;
+      })
       .join("");
     const signals = this.signals.length
-      ? `<table><thead><tr><th>Channel</th><th>From</th><th>Subject</th><th>Status</th><th>Received</th></tr></thead><tbody>${rows}</tbody></table>`
+      ? `<div class="toolbar">
+          <label><input type="checkbox" id="sig-all"> Select all</label>
+          <button id="sig-ack" disabled title="Mark the selected signals handled: seen, nothing more to do. Any proposed reply is dismissed.">Acknowledge selected</button>
+          <span class="meta" id="sig-count" role="status"></span>
+        </div>
+        <table><thead><tr><th></th><th>Channel</th><th>From</th><th>Subject</th><th>Status</th><th>Received</th></tr></thead><tbody>${rows}</tbody></table>`
       : '<p class="empty">No signals are linked to this goal.</p>';
 
+    const waitingQuestions = this.questions.filter(
+      (q) => q.status === "open" || q.status === "asked",
+    ).length;
     const tabButton = (id: Tab, label: string) =>
       `<button class="tab${this.tab === id ? " active" : ""}" data-tab="${id}">${label}</button>`;
 
     const pending = this.charter?.status === "proposed" && this.charter.draft ? " •" : "";
     const body = `
-      <h2 style="margin-top: 0;">${editableField(goal.title, "renameGoal", {})}</h2>
-      <div class="tabs">${tabButton("details", "Details")}${tabButton("signals", `Signals (${this.signals.length})`)}${tabButton("charter", `Charter${pending}`)}</div>
+      <div class="toolbar" style="justify-content: space-between; margin-bottom: 4px;">
+        <h2 style="margin: 0;">${editableField(goal.title, "renameGoal", {})}</h2>
+        <button data-action="deleteGoal" title="Delete this goal, made by mistake. Its sub-goals are deleted too; its signals are unlinked, not deleted.">Delete goal</button>
+      </div>
+      <div class="tabs">${tabButton("details", "Details")}${tabButton("signals", `Signals (${this.signals.length})`)}${tabButton("questions", `Open questions${waitingQuestions > 0 ? ` (${waitingQuestions})` : ""}`)}${tabButton("charter", `Guidance${pending}`)}</div>
       <div class="pane" data-pane="details"${this.tab === "details" ? "" : " hidden"}>${details}</div>
       <div class="pane" data-pane="signals"${this.tab === "signals" ? "" : " hidden"}>${signals}</div>
+      <div class="pane" data-pane="questions"${this.tab === "questions" ? "" : " hidden"}>${this.questionsPane()}</div>
       <div class="pane" data-pane="charter"${this.tab === "charter" ? "" : " hidden"}>${this.charterPane()}</div>`;
     this.panel.webview.html = this.shell(
       goal.title.slice(0, 80),
@@ -455,6 +760,58 @@ export class GoalDetailPanel extends SectionPanel {
     );
   }
 
+  private questionsPane(): string {
+    const busy = this.questionsBusy ? " disabled" : "";
+    const button = (action: string, id: string, label: string, status?: string) =>
+      `<button data-action="${action}" data-id="${esc(id)}"${status ? ` data-status="${status}"` : ""}${busy}>${label}</button>`;
+    const row = (q: Question) => {
+      const controls: string[] = [];
+      if (q.status === "suggested") controls.push(button("questionStatus", q.id, "Accept", "open"));
+      if (q.status !== "answered" && q.status !== "dropped") {
+        controls.push(button("editQuestion", q.id, "Edit"));
+      }
+      if (q.status === "open" || q.status === "asked") {
+        controls.push(button("questionStatus", q.id, "Answered", "answered"));
+      }
+      if (q.status === "dropped" || q.status === "answered") {
+        controls.push(button("questionStatus", q.id, "Reopen", "open"));
+      } else controls.push(button("questionStatus", q.id, "Drop", "dropped"));
+      return `<div class="card">
+        <div class="toolbar" style="margin-bottom: 4px;">
+          <span class="badge">${QUESTION_STATUS[q.status]}</span>
+          <span class="meta">${q.author === "model" ? "Suggested by the model" : "You"}</span>
+        </div>
+        <div style="white-space: pre-wrap;${q.status === "dropped" ? " opacity: 0.6;" : ""}">${esc(q.text)}</div>
+        <div class="toolbar" style="margin: 6px 0 0;">${controls.join("")}</div>
+      </div>`;
+    };
+    const open = this.questions.filter((q) => q.status === "open").length;
+    const options = this.signals
+      .map(
+        (s) =>
+          `<option value="${esc(s.id)}">${esc(s.sender)}: ${esc((s.subject ?? s.body).slice(0, 50))}</option>`,
+      )
+      .join("");
+    const ask =
+      open === 0
+        ? ""
+        : this.signals.length === 0
+          ? '<p class="empty">Link a signal to this goal to choose who the questions go to.</p>'
+          : `<div class="toolbar">
+              <label for="ask-signal">Reply to</label>
+              <select id="ask-signal">${options}</select>
+              <button data-action="askQuestions" data-value-from="#ask-signal" title="Puts the open questions in the Queue as one reply to this signal's sender. Nothing is sent until you approve it there."${busy}>Ask (${open})</button>
+            </div>`;
+    return `${this.conversationBox()}<p class="sub">What you need answered before the work can start. Ask puts them in the Queue as one numbered reply for you to approve.</p>
+      <div class="toolbar">
+        <textarea id="question-new" rows="2" placeholder="A question, or a list with one per line" style="flex: 1; min-width: 240px;"></textarea>
+        <button data-action="addQuestion" data-value-from="#question-new"${busy}>Add</button>
+        <button data-action="suggestQuestions" title="The model reads this goal and its newest signal and suggests more. The text goes to your configured model."${busy}>${this.questionsBusy ? "Working…" : "Suggest more"}</button>
+      </div>
+      ${this.questions.length ? this.questions.map(row).join("") : '<p class="empty">No questions yet.</p>'}
+      ${ask}`;
+  }
+
   private charterPane(): string {
     const charter = this.charter;
     const busy = this.charterBusy ? " disabled" : "";
@@ -463,7 +820,7 @@ export class GoalDetailPanel extends SectionPanel {
       : "";
     if (!charter) {
       return `${notice}
-        <p class="empty">A charter asks at most ${CHARTER_QUESTION_CAP} questions about this goal, then drafts a Direction at <code>autonomy: observe</code> for you to review. The questions come from the model; nothing is sent.</p>
+        <p class="empty">Guidance asks at most ${CHARTER_QUESTION_CAP} questions about this goal, then drafts a Direction at <code>autonomy: observe</code> for you to review. The questions come from the model; nothing is sent.</p>
         <button data-action="newCharter"${busy}>Start a charter</button>`;
     }
 
@@ -493,7 +850,7 @@ export class GoalDetailPanel extends SectionPanel {
 
     const controls =
       stage === "accepted" || stage === "abandoned"
-        ? `<p class="empty">This charter is ${esc(charter.status)}. Start a new one to keep working on this goal.</p>
+        ? `<p class="empty">This guidance is ${esc(charter.status)}. Start a new one to keep working on this goal.</p>
            <button data-action="newCharter"${busy}>Start a new charter</button>`
         : `<div class="toolbar" style="margin-top: 10px;">
              <textarea id="charter-answer" rows="3" placeholder="${question ? "Your answer" : "What should the charter know?"}" style="flex: 1; min-width: 240px;">${esc(this.prefill)}</textarea>

@@ -1,5 +1,13 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
+import {
+  type AdaptersView,
+  enablePrompt,
+  removePrompt,
+  sendPrompt,
+  stateLabel,
+} from "./adapters-model.js";
+import { installAdapterFromFolder } from "./adapters-install.js";
 import { esc, SectionPanel, toggleSwitch } from "./webview-base.js";
 
 interface AudioSettings {
@@ -96,6 +104,15 @@ interface LearningSettings {
   minGapMinutes: number;
 }
 
+interface ClarifySettings {
+  reviewBeforeSend: boolean;
+  autoAcceptThreshold: number | null;
+  trustWindow: number;
+  maxAgentMessages: number;
+  maxAutoPerDay: number;
+  expireHours: number;
+}
+
 const SETTINGS_STYLE = `
   .form { display: grid; grid-template-columns: 160px minmax(0, 420px); gap: 8px 12px; align-items: center; margin: 8px 0 12px; }
   .form .hint { grid-column: 2; margin-top: -4px; }
@@ -125,6 +142,19 @@ const SETTINGS_SCRIPT = `
       idleMinutes: Number(val('li-idle')),
       minNewDecisions: Number(val('li-decisions')),
       minGapMinutes: Number(val('li-gap'))
+    });
+  });
+  var clarify = document.getElementById('save-clarify');
+  if (clarify) clarify.addEventListener('click', function () {
+    var t = val('cl-threshold').trim();
+    post({
+      command: 'saveClarify',
+      reviewBeforeSend: document.getElementById('cl-review').checked,
+      autoAcceptThreshold: t === '' ? null : Number(t),
+      trustWindow: Number(val('cl-window')),
+      maxAgentMessages: Number(val('cl-messages')),
+      maxAutoPerDay: Number(val('cl-day')),
+      expireHours: Number(val('cl-expire'))
     });
   });
   var focus = document.getElementById('save-focus');
@@ -204,6 +234,8 @@ export class SettingsPanel extends SectionPanel {
   private audio: AudioSettings | undefined;
   private autolink: AutolinkSettings | undefined;
   private learning: LearningSettings | undefined;
+  private clarify: ClarifySettings | undefined;
+  private adapters: AdaptersView | undefined;
   private sensitive: SensitiveSettings | undefined;
   private resilience: ResilienceSettings | undefined;
   private decision: DecisionSettings | undefined;
@@ -265,6 +297,14 @@ export class SettingsPanel extends SectionPanel {
       filingConfidence?: number;
       interests?: string;
       mute?: string;
+      id?: string;
+      enabled?: boolean;
+      reviewBeforeSend?: boolean;
+      autoAcceptThreshold?: number | null;
+      trustWindow?: number;
+      maxAgentMessages?: number;
+      maxAutoPerDay?: number;
+      expireHours?: number;
     };
     if (m.command === "refresh") this.load();
     else if (m.command === "toggleField" && m.field) this.toggleField(m.field);
@@ -296,6 +336,33 @@ export class SettingsPanel extends SectionPanel {
         },
         "Learning settings saved.",
         (v) => (this.learning = v),
+      );
+    } else if (m.command === "installPack") {
+      void installAdapterFromFolder().then(() => this.load());
+    } else if (m.command === "enablePack" && m.id) {
+      void this.packAction(m.id, "enable");
+    } else if (m.command === "disablePack" && m.id) {
+      void this.packAction(m.id, "disable");
+    } else if (m.command === "sendPack" && m.id) {
+      void this.packSend(m.id, m.enabled === true);
+    } else if (m.command === "removePack" && m.id) {
+      void this.packAction(m.id, "remove");
+    } else if (m.command === "saveClarify" && this.clarify) {
+      void this.save(
+        "/admin/clarify",
+        {
+          reviewBeforeSend: m.reviewBeforeSend === true,
+          autoAcceptThreshold:
+            m.autoAcceptThreshold === null || m.autoAcceptThreshold === undefined
+              ? null
+              : Number(m.autoAcceptThreshold),
+          trustWindow: Number(m.trustWindow),
+          maxAgentMessages: Number(m.maxAgentMessages),
+          maxAutoPerDay: Number(m.maxAutoPerDay),
+          expireHours: Number(m.expireHours),
+        },
+        "Question and conversation settings saved.",
+        (v) => (this.clarify = v),
       );
     } else if (m.command === "saveFocus" && this.focus) {
       void this.save(
@@ -381,6 +448,59 @@ export class SettingsPanel extends SectionPanel {
     }
   }
 
+  private packSummary(id: string) {
+    return this.adapters?.packs.find((p) => p.id === id)?.summary ?? null;
+  }
+
+  /** Enable, disable, or remove an adapter pack. Enabling and removing ask first. */
+  private async packAction(id: string, action: "enable" | "disable" | "remove"): Promise<void> {
+    const summary = this.packSummary(id);
+    if (summary && action !== "disable") {
+      const label = action === "enable" ? "Enable" : "Remove";
+      const pick = await vscode.window.showWarningMessage(
+        action === "enable" ? enablePrompt(summary) : removePrompt(summary),
+        { modal: true },
+        label,
+      );
+      if (pick !== label) return;
+    }
+    try {
+      if (action === "remove") {
+        await apiFetch(`/adapters/${encodeURIComponent(id)}`, { method: "DELETE" });
+      } else {
+        await apiFetch(`/adapters/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+      }
+      this.notice = `Adapter ${id}: ${action === "remove" ? "removed" : action === "enable" ? "enabled" : "disabled"}.`;
+    } catch (err) {
+      this.notice = `Not changed: ${String(err).slice(0, 300)}`;
+    }
+    await this.load();
+  }
+
+  /** The pack's own send switch. Turning it on asks first. */
+  private async packSend(id: string, enabled: boolean): Promise<void> {
+    const summary = this.packSummary(id);
+    if (enabled && summary) {
+      const label = "Allow sending";
+      const pick = await vscode.window.showWarningMessage(
+        sendPrompt(summary),
+        { modal: true },
+        label,
+      );
+      if (pick !== label) return;
+    }
+    try {
+      await apiFetch(`/adapters/${encodeURIComponent(id)}/send`, {
+        method: "POST",
+        body: JSON.stringify({ enabled }),
+      });
+      this.notice = `Adapter ${id}: sending ${enabled ? "on" : "off"}.`;
+    } catch (err) {
+      this.notice = `Not changed: ${String(err).slice(0, 300)}`;
+    }
+    await this.load();
+  }
+
   private async load(): Promise<void> {
     try {
       // Every result is assigned; render() shows nothing until all of them are.
@@ -389,6 +509,8 @@ export class SettingsPanel extends SectionPanel {
         this.audio,
         this.autolink,
         this.learning,
+        this.clarify,
+        this.adapters,
         this.sensitive,
         this.resilience,
         this.decision,
@@ -401,6 +523,8 @@ export class SettingsPanel extends SectionPanel {
         apiFetch<AudioSettings>("/admin/audio"),
         apiFetch<AutolinkSettings>("/admin/autolink"),
         apiFetch<LearningSettings>("/admin/learning"),
+        apiFetch<ClarifySettings>("/admin/clarify"),
+        apiFetch<AdaptersView>("/adapters"),
         apiFetch<SensitiveSettings>("/admin/sensitive"),
         apiFetch<ResilienceSettings>("/admin/resilience"),
         apiFetch<DecisionSettings>("/admin/decision"),
@@ -497,6 +621,8 @@ export class SettingsPanel extends SectionPanel {
     const a = this.audio;
     const l = this.autolink;
     const w = this.learning;
+    const cl = this.clarify;
+    const ad = this.adapters;
     const sens = this.sensitive;
     const r = this.resilience;
     const dc = this.decision;
@@ -504,7 +630,7 @@ export class SettingsPanel extends SectionPanel {
     const f = this.focus;
     const tr = this.triage;
     const dg = this.digest;
-    if (!s || !a || !l || !w || !sens || !r || !dc || !sd || !f || !tr || !dg) return;
+    if (!s || !a || !l || !w || !cl || !ad || !sens || !r || !dc || !sd || !f || !tr || !dg) return;
 
     const topicRow = (t: SensitiveTopic | undefined, i: number) => `
         <tr class="st-row">
@@ -562,6 +688,67 @@ export class SettingsPanel extends SectionPanel {
         <span></span>
         <div><button id="save-learning">Save learning settings</button></div>
       </div>
+
+      <h2>Questions and conversations</h2>
+      <p class="sub">When you Ask the questions on a goal, replies from that person can be handled in a conversation. With review before send on, every message the agent would send waits in the Queue for you to approve, edit, or discard. With it off, the agent sends by itself only fixed text and your own accepted questions, only when the matched Direction is at send and every send setting allows it. Anything that is not an answer or a thank-you always comes to you.</p>
+      <div class="form">
+        <label for="cl-review">Review before send</label>
+        <div><input id="cl-review" type="checkbox"${cl.reviewBeforeSend ? " checked" : ""} /></div>
+        <label for="cl-threshold">Accept suggested questions without asking at</label>
+        <input id="cl-threshold" type="number" min="0.5" max="1" step="0.05" value="${cl.autoAcceptThreshold ?? ""}" placeholder="never" />
+        <span></span>
+        <div class="sub">A share from 0.5 to 1. Once you have accepted at least that share of your last decisions on suggestions (and made at least 10), new suggestions are accepted for you. Leave empty to always decide yourself.</div>
+        <label for="cl-window">Decisions it looks at</label>
+        <input id="cl-window" type="number" min="10" max="200" step="1" value="${cl.trustWindow}" />
+        <label for="cl-messages">Messages the agent writes at most</label>
+        <input id="cl-messages" type="number" min="1" max="10" step="1" value="${cl.maxAgentMessages}" />
+        <label for="cl-day">Sent on its own per day at most</label>
+        <input id="cl-day" type="number" min="0" max="100" step="1" value="${cl.maxAutoPerDay}" />
+        <label for="cl-expire">Give up after (hours)</label>
+        <input id="cl-expire" type="number" min="1" max="720" step="1" value="${cl.expireHours}" />
+        <span></span>
+        <div><button id="save-clarify">Save question settings</button></div>
+      </div>
+
+      <h2>Adapters</h2>
+      <p class="sub">Built-in sources read your accounts with your own credentials. An adapter pack adds another source without changing mind: it is a folder with an <code>adapter.json</code>, installed off, run as its own program only after you enable it, and it starts with sending off. mind has not reviewed any pack and cannot see where it sends what it reads, so install only code you trust. Works on Linux, macOS, and Windows (this computer: ${esc(ad.platform)}). Settings for a pack are read from <code>adapters.json</code> in your mind folder.</p>
+      <table>
+        <thead><tr><th>Built in</th><th>State</th><th>Can send</th></tr></thead>
+        <tbody>${
+          ad.builtIn
+            .map(
+              (b) =>
+                `<tr><td>${esc(b.id)}</td><td>${esc(stateLabel(b.status))}</td><td>${b.canSend ? "yes" : "no"}</td></tr>`,
+            )
+            .join("") || '<tr><td colspan="3" class="empty">None started.</td></tr>'
+        }</tbody>
+      </table>
+      ${
+        ad.packs.length === 0
+          ? '<p class="empty">No adapter packs installed.</p>'
+          : `<table>
+        <thead><tr><th>Adapter pack</th><th>State</th><th></th></tr></thead>
+        <tbody>${ad.packs
+          .map((p) => {
+            const name = p.summary
+              ? `${esc(p.summary.name)} ${esc(p.summary.version)} <span class="meta">by ${esc(p.summary.publisher)}</span>`
+              : `${esc(p.id)} <span class="danger">${esc(p.problem ?? "unreadable")}</span>`;
+            const reason = p.status.reason
+              ? ` <span class="meta">(${esc(p.status.reason)})</span>`
+              : "";
+            const power = p.enabled
+              ? `<button data-action="disablePack" data-id="${esc(p.id)}">Disable</button>`
+              : `<button data-action="enablePack" data-id="${esc(p.id)}"${p.summary && ad.liveAllowed ? "" : " disabled"}>Enable</button>`;
+            const send =
+              p.enabled && p.summary?.canSend
+                ? `<button data-action="sendPack" data-id="${esc(p.id)}" data-enabled="${p.sendEnabled ? "false" : "true"}">${p.sendEnabled ? "Stop sending" : "Allow sending…"}</button>`
+                : "";
+            return `<tr><td>${name}</td><td>${esc(stateLabel(p.status))}${reason}${p.sendEnabled ? " · sending allowed" : ""}</td><td>${power} ${send} <button data-action="removePack" data-id="${esc(p.id)}">Remove…</button></td></tr>`;
+          })
+          .join("")}</tbody>
+      </table>`
+      }
+      <div class="toolbar"><button data-action="installPack">Install adapter from folder…</button></div>
 
       <h2>Focus</h2>
       <p class="sub">The Queue lists only the goals you put in focus. The others are Later: they come back by themselves when a signal arrives, a deadline nears, or a review date passes. A goal nobody has touched for a long time is offered back once, with Keep, Later, and Drop. In Focus mode, an urgent signal outside the focus set waits for a break: when you finish a signal, mark a goal done, start the next focus set, or turn Focus mode off. One due very soon is shown straight away.</p>

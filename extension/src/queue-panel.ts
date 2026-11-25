@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { apiFetch, apiFetchBytes } from "./api-client.js";
 import { GoalDetailPanel } from "./goal-detail-panel.js";
+import { confirmAndDeleteGoal } from "./goal-delete.js";
 import { ago, channelLabel, timingLabel } from "./format.js";
 import {
   canMoveUnder,
@@ -52,6 +53,8 @@ const GOAL_ICONS = {
   dates:
     '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>',
   done: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>',
+  delete:
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.5 7v4M9.5 7v4"/></svg>',
 } as const;
 
 /** One row of GET /resolutions. */
@@ -629,6 +632,8 @@ export class QueuePanel extends SectionPanel {
       this.render();
     } else if (m.command === "goalDone" && m.goal) {
       void this.goalDone(m.goal);
+    } else if (m.command === "goalDelete" && m.goal) {
+      void this.goalDelete(m.goal);
     } else if (m.command === "nextFocusSet") {
       void this.nextFocusSet();
     } else if (m.command === "addToFocus" && m.item) {
@@ -1284,6 +1289,15 @@ export class QueuePanel extends SectionPanel {
     QueuePanel.focusItemIds = now;
   }
 
+  /** Deletes a goal made by mistake, after asking. Its sub-goals go too; its signals are unlinked. */
+  private async goalDelete(goalId: string): Promise<void> {
+    const goal = this.goals.find((g) => g.id === goalId);
+    if (!goal) return;
+    if (!(await confirmAndDeleteGoal(goal, this.goals))) return;
+    GoalDetailPanel.refreshIfOpen();
+    await this.load();
+  }
+
   /**
    * Marks a goal done. When it has open sub-goals, asks where they go: done too or up a level.
    * When signals are waiting on it, asks the operator to confirm they will be marked handled;
@@ -1438,6 +1452,7 @@ export class QueuePanel extends SectionPanel {
         }
         <button class="icon-btn" data-action="goalDates" data-goal="${esc(goal.id)}" title="Set a review date or deadline" aria-label="Dates">${GOAL_ICONS.dates}</button>
         <button class="icon-btn" data-action="goalDone" data-goal="${esc(goal.id)}" title="You finished this goal. It is closed and leaves the Queue." aria-label="Done">${GOAL_ICONS.done}</button>
+        <button class="icon-btn" data-action="goalDelete" data-goal="${esc(goal.id)}" title="Delete this goal, made by mistake. Its sub-goals are deleted too; its signals are unlinked, not deleted." aria-label="Delete">${GOAL_ICONS.delete}</button>
       </div>`
           : ""
       }

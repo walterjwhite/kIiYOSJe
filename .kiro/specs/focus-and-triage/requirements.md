@@ -48,6 +48,13 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
 12. Next focus set SHALL offer every open goal not in focus, at any level, overdue first
     and then by deadline, with the first ones up to the limit ticked. Confirming moves the
     current focus set to Later and focuses the ticked goals.
+13. A goal made by mistake SHALL be deletable from the Queue and from the goal page, after a
+    confirmation that names its sub-goals. Deleting removes the goal, every sub-goal below it
+    (at any depth), and their charters. Signals linked to any of them SHALL NOT be deleted:
+    they are unlinked and return to the Queue. One `goal.deleted` event records counts and
+    ids, not titles.
+14. The goal page's Signals tab SHALL let the operator select signals and acknowledge them
+    together, touching only signals linked to that goal.
 
 ## Requirement 1a — Interruptions in Focus mode
 

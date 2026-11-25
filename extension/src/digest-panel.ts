@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { ago } from "./format.js";
 import { QueuePanel } from "./queue-panel.js";
+import { acknowledgeSignal } from "./queue-actions.js";
 import { esc, SectionPanel } from "./webview-base.js";
 
 interface DigestItem {
@@ -68,6 +69,17 @@ export class DigestPanel extends SectionPanel {
     else if (m.command === "open" && m.id) {
       void vscode.commands.executeCommand("mind.signal.open", m.id);
     } else if (m.command === "unfile" && m.id) void this.unfile(m.id);
+    else if (m.command === "ack" && m.id) void this.ack(m.id);
+  }
+
+  /** Marks one signal handled. It leaves the Digest; nothing else changes. */
+  private async ack(id: string): Promise<void> {
+    try {
+      await acknowledgeSignal(id);
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not acknowledge it. ${String(err)}`);
+    }
+    await this.load();
   }
 
   private async load(): Promise<void> {
@@ -135,6 +147,7 @@ export class DigestPanel extends SectionPanel {
       ${item.summary ? `<div>${esc(item.summary)}</div>` : ""}
       <div class="toolbar" style="margin: 6px 0 0;">
         <button data-action="open" data-id="${esc(item.id)}">View signal</button>
+        <button data-action="ack" data-id="${esc(item.id)}" title="Seen, nothing more to do. It leaves the Digest.">Acknowledge</button>
         <button data-action="unfile" data-id="${esc(item.id)}" title="Put this in the Queue as something to act on">Move to Queue</button>
       </div>
     </div>`;

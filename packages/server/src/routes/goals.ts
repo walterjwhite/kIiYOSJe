@@ -9,6 +9,8 @@
  * POST   /goals/:id/done     the operator finished it: close it, and say where its
  *                            waiting signals are marked handled, and where its open
  *                            sub-goals go
+ * DELETE /goals/:id          a goal made by mistake: delete it and its sub-goals; its
+ *                            signals are unlinked, not deleted
  *
  * A Goal is a Thought in the `goal` state. The rules are pure and live in
  * `@mind/core` focus.ts; this file only reads and writes. Nothing here notifies.
@@ -18,7 +20,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
-import { events, focusSettings, newId, signals, thoughts } from "@mind/core";
+import { actions, events, focusSettings, newId, signals, thoughts } from "@mind/core";
 import { acknowledgeSignal } from "@mind/pipeline";
 import { buildQueue } from "./queue.js";
 import {
@@ -229,6 +231,43 @@ export function goalsRouter(db: Db) {
       signalsHandled: waiting.length,
     });
     return c.json({ ok: true, closed: closing.length });
+  });
+
+  // A goal made by mistake. Everything below it goes too (sub-goals at every
+  // level, whatever their state, and their charters). Linked signals are not
+  // deleted: they are unlinked and are back in the Queue as unlinked messages.
+  // Counts and ids go in the audit event, never the titles.
+  app.delete("/:id", (c) => {
+    const { id } = c.req.param();
+    const goal = db
+      .select()
+      .from(thoughts)
+      .where(and(eq(thoughts.id, id), eq(thoughts.state, "goal")))
+      .get();
+    if (!goal) return c.json({ error: "No such goal" }, 404);
+
+    const all = db.select({ id: thoughts.id, parentId: thoughts.parentId }).from(thoughts).all();
+    const doomed = [id];
+    for (let i = 0; i < doomed.length; i += 1) {
+      for (const t of all) {
+        if (t.parentId === doomed[i] && !doomed.includes(t.id)) doomed.push(t.id);
+      }
+    }
+
+    const unlinked = db.transaction((tx) => {
+      const linked = tx
+        .update(signals)
+        .set({ thoughtId: null })
+        .where(inArray(signals.thoughtId, doomed))
+        .run().changes;
+      tx.update(actions).set({ thoughtId: null }).where(inArray(actions.thoughtId, doomed)).run();
+      // One statement, so a parent and its children go together; charters cascade.
+      tx.delete(thoughts).where(inArray(thoughts.id, doomed)).run();
+      return linked;
+    });
+
+    record(db, "goal.deleted", { goalId: id, deleted: doomed.length, signalsUnlinked: unlinked });
+    return c.json({ ok: true, deleted: doomed.length, signalsUnlinked: unlinked });
   });
 
   return app;

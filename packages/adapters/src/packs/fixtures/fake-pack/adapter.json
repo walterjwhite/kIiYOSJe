@@ -1,0 +1,14 @@
+{
+  "id": "fake-pack",
+  "name": "Fake pack",
+  "version": "1.0.0",
+  "publisher": "mind tests",
+  "protocol": 1,
+  "runtime": "node",
+  "entry": "index.mjs",
+  "credentials": { "section": "fake-pack", "keys": ["apiKey"] },
+  "reads": "Synthetic tickets from a test fixture. No network.",
+  "canSend": true,
+  "hosts": [],
+  "license": "BSD-3-Clause"
+}

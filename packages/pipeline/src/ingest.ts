@@ -51,6 +51,7 @@ import { classify } from "./classify.js";
 import { unclassified } from "./classifier-stub.js";
 import { groundDeadline, isPlausibleDate } from "./deadlines.js";
 import { decide } from "./decide.js";
+import { handleConversationReply } from "./conversation.js";
 import { dedupeKey, isDuplicate } from "./dedupe.js";
 import { deferSignal, MAX_DEFER_ATTEMPTS } from "./deferral.js";
 import { draft } from "./draft.js";
@@ -127,6 +128,31 @@ export async function ingest(
 
   const now = new Date().toISOString();
 
+  // ── 2a. Conversations ────────────────────────────────────────────────────
+  // A reply from the person an open-questions Ask went to belongs to that
+  // conversation, which decides what it is and what, if anything, is said back
+  // (conversation.ts). An unexpected reply is not handled there and continues
+  // below, so it reaches the operator like any other signal.
+  if (!overrides?.resume) {
+    const conversation = await handleConversationReply(db, adapters, signal, normalizedBody);
+    if (conversation.handled && conversation.signalId) {
+      db.insert(events)
+        .values({
+          id: newId(),
+          actor: "system",
+          kind: "signal.conversation",
+          payload: JSON.stringify({ signalId: conversation.signalId, reason: conversation.reason }),
+        })
+        .run();
+      return {
+        disposition: conversation.disposition ?? "escalated",
+        signalId: conversation.signalId,
+        thoughtId: null,
+        actionId: conversation.actionId ?? null,
+        reason: `conversation: ${conversation.reason}`,
+      };
+    }
+  }
   // ── 2b. Reply tracking ───────────────────────────────────────────────────
   // Before anything else: if this signal is an inbound reply in a thread we
   // were waiting on, the wait is over. Recorded whether or not a Direction

@@ -8,24 +8,35 @@
  * the flow is panel → apiFetch → route → SQLite, with only the model mocked.
  */
 
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
-import { actions, charters, directions, events, signals, thoughts } from "@mind/core";
+import {
+  actions,
+  charters,
+  directions,
+  events,
+  goalConversations,
+  goalQuestions,
+  signals,
+  thoughts,
+} from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../packages/server/src/app.js";
+import { DigestPanel } from "../src/digest-panel.js";
 import { GoalDetailPanel } from "../src/goal-detail-panel.js";
 import { apiFetch } from "../src/api-client.js";
 import { QueuePanel } from "../src/queue-panel.js";
 import { directorFile, startDirector, stopDirector } from "../src/demo-director.js";
 import { writeFileSync as writeFile } from "node:fs";
 import { LearningsPanel } from "../src/learnings-panel.js";
+import { installAdapterFromFolder } from "../src/adapters-install.js";
 import { SettingsPanel } from "../src/settings-panel.js";
 import { steerAction } from "../src/queue-actions.js";
 
@@ -46,6 +57,7 @@ const host = vi.hoisted(() => {
     saveHandlers: [] as Array<(doc: unknown) => unknown>,
     infos: [] as string[],
     nextInput: undefined as string | undefined,
+    nextFolder: undefined as string | undefined,
     warnings: [] as Array<{ message: string; items: string[] }>,
     errors: [] as string[],
     opened: [] as string[],
@@ -132,6 +144,11 @@ const host = vi.hoisted(() => {
         },
         showErrorMessage: (message: string) => {
           state.errors.push(message);
+        },
+        showOpenDialog: async () => {
+          const folder = state.nextFolder;
+          state.nextFolder = undefined;
+          return folder ? [{ fsPath: folder }] : undefined;
         },
         showTextDocument: async () => {},
         setStatusBarMessage: () => ({ dispose() {} }),
@@ -288,7 +305,7 @@ describe("goal charter tab in the VS Code host", () => {
     host.state.nextInput = "work/vendors";
     send({ command: "acceptCharter" });
     await waitFor(
-      () => host.state.html.includes("This charter is accepted"),
+      () => host.state.html.includes("This guidance is accepted"),
       "an accepted charter",
     );
 
@@ -809,6 +826,226 @@ describe("Learnings: dates and the details of a suggestion", () => {
   });
 });
 
+describe("Settings: questions and conversations", () => {
+  const stored = () =>
+    apiFetch<{
+      reviewBeforeSend: boolean;
+      autoAcceptThreshold: number | null;
+      trustWindow: number;
+      maxAgentMessages: number;
+      maxAutoPerDay: number;
+      expireHours: number;
+    }>("/admin/clarify");
+  const defaults = {
+    command: "saveClarify",
+    reviewBeforeSend: true,
+    autoAcceptThreshold: null,
+    trustWindow: 20,
+    maxAgentMessages: 3,
+    maxAutoPerDay: 10,
+    expireHours: 72,
+  };
+
+  it("shows the section with review before send on and no automatic acceptance", async () => {
+    SettingsPanel.show();
+    await waitFor(
+      () => host.state.html.includes("Questions and conversations"),
+      "the Questions and conversations section",
+    );
+    const html = host.state.html;
+    expect(html).toMatch(/<input id="cl-review" type="checkbox" checked/);
+    expect(html).toContain('id="cl-threshold"');
+    expect(html).toContain('placeholder="never"');
+    expect(html).toContain('id="cl-messages"');
+    expect(html).toContain('id="cl-day"');
+    expect(html).toContain('id="cl-expire"');
+    expect(html).toContain('id="save-clarify"');
+    expect(await stored()).toMatchObject({ reviewBeforeSend: true, autoAcceptThreshold: null });
+  });
+
+  it("saves the review switch, the threshold, and the limits, and shows them again", async () => {
+    SettingsPanel.show();
+    await waitFor(() => host.state.html.includes("save-clarify"), "the section");
+    send({
+      ...defaults,
+      reviewBeforeSend: false,
+      autoAcceptThreshold: 0.9,
+      trustWindow: 30,
+      maxAgentMessages: 2,
+      maxAutoPerDay: 4,
+      expireHours: 48,
+    });
+    await waitFor(
+      () => host.state.html.includes("Question and conversation settings saved."),
+      "the saved notice",
+    );
+    expect(await stored()).toEqual({
+      reviewBeforeSend: false,
+      autoAcceptThreshold: 0.9,
+      trustWindow: 30,
+      maxAgentMessages: 2,
+      maxAutoPerDay: 4,
+      expireHours: 48,
+    });
+    expect(host.state.html).not.toMatch(/<input id="cl-review" type="checkbox" checked/);
+    expect(host.state.html).toContain(
+      'id="cl-threshold" type="number" min="0.5" max="1" step="0.05" value="0.9"',
+    );
+
+    // Back to the defaults, so a later test starts from them.
+    send(defaults);
+    await waitFor(
+      () => /<input id="cl-review" type="checkbox" checked/.test(host.state.html),
+      "reset",
+    );
+  });
+
+  it("refuses a threshold below 0.5 or a limit out of range, and keeps what was saved", async () => {
+    SettingsPanel.show();
+    await waitFor(() => host.state.html.includes("save-clarify"), "the section");
+    const notice = () => /Not saved[^<]*/.exec(host.state.html)?.[0];
+    send({ ...defaults, autoAcceptThreshold: 0.2 });
+    await waitFor(() => notice() !== undefined, "the refusal");
+    const first = notice();
+    send({ ...defaults, maxAgentMessages: 99 });
+    await waitFor(() => notice() !== undefined && notice() !== first, "the second refusal");
+    expect(await stored()).toMatchObject({
+      reviewBeforeSend: true,
+      autoAcceptThreshold: null,
+      maxAgentMessages: 3,
+    });
+  });
+
+  it("leaves the threshold empty when the box is cleared", async () => {
+    SettingsPanel.show();
+    await waitFor(() => host.state.html.includes("save-clarify"), "the section");
+    send({ ...defaults, autoAcceptThreshold: 0.8 });
+    await waitFor(() => host.state.html.includes('value="0.8"'), "the threshold shown");
+    send({ ...defaults, autoAcceptThreshold: null });
+    await waitFor(
+      () =>
+        host.state.html.includes('placeholder="never"') &&
+        !host.state.html.includes(
+          'id="cl-threshold" type="number" min="0.5" max="1" step="0.05" value="0.8"',
+        ),
+      "cleared",
+    );
+    expect((await stored()).autoAcceptThreshold).toBeNull();
+  });
+});
+
+describe("Settings: adapters", () => {
+  const fixture = join(
+    dirname(fileURLToPath(import.meta.url)),
+    "..",
+    "..",
+    "packages",
+    "adapters",
+    "src",
+    "packs",
+    "fixtures",
+    "fake-pack",
+  );
+  const packs = () =>
+    apiFetch<{
+      packs: Array<{
+        id: string;
+        enabled: boolean;
+        sendEnabled: boolean;
+        status: { state: string };
+      }>;
+    }>("/adapters");
+  const copy = () => {
+    const dir = mkdtempSync(join(tmpdir(), "mind-host-pack-"));
+    cpSync(fixture, dir, { recursive: true });
+    return dir;
+  };
+
+  it("shows the Adapters section with built-in sources and says no pack is installed", async () => {
+    SettingsPanel.show();
+    await waitFor(() => host.state.html.includes("<h2>Adapters</h2>"), "the Adapters section");
+    expect(host.state.html).toContain("No adapter packs installed.");
+    expect(host.state.html).toContain('data-action="installPack"');
+    expect(host.state.html).toContain("mind has not reviewed any pack");
+  });
+
+  it("installs only after you confirm, shows the manifest first, and leaves the pack off", async () => {
+    host.state.warnings = [];
+    host.state.nextFolder = copy();
+    host.state.nextWarning = undefined; // Cancel
+    expect(await installAdapterFromFolder()).toBeUndefined();
+    expect((await packs()).packs).toEqual([]);
+    const shown = host.state.warnings[0]?.message ?? "";
+    expect(shown).toContain("Fake pack 1.0.0, by mind tests");
+    expect(shown).toContain("It reads: Synthetic tickets from a test fixture");
+    expect(shown).toContain('the "fake-pack" section of credentials.yml');
+    expect(shown).toContain("mind has not reviewed this adapter");
+    expect(host.state.warnings[0]?.items).toEqual(["Install"]);
+
+    host.state.nextFolder = copy();
+    host.state.nextWarning = "Install";
+    expect(await installAdapterFromFolder()).toBe("fake-pack");
+    const after = await packs();
+    expect(after.packs).toMatchObject([{ id: "fake-pack", enabled: false, sendEnabled: false }]);
+    expect(host.state.infos.some((m) => m.includes("It is off"))).toBe(true);
+  });
+
+  it("lists the pack, and enabling, the send switch, and removing each ask first", async () => {
+    SettingsPanel.show();
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Fake pack 1.0.0"), "the pack row");
+    expect(host.state.html).toContain("Off");
+
+    // No confirmation, no change.
+    host.state.warnings = [];
+    host.state.nextWarning = undefined;
+    send({ command: "enablePack", id: "fake-pack" });
+    await waitFor(() => host.state.warnings.length > 0, "the enable prompt");
+    expect(host.state.warnings[0]?.message).toContain("It starts as a separate program");
+    expect((await packs()).packs[0]?.enabled).toBe(false);
+
+    host.state.nextWarning = "Enable";
+    send({ command: "enablePack", id: "fake-pack" });
+    await waitFor(() => host.state.html.includes("Adapter fake-pack: enabled."), "enabled");
+    // The fixture's credentials are not in this test's config, so it stays idle.
+    expect((await packs()).packs[0]).toMatchObject({
+      enabled: true,
+      status: { state: "not configured" },
+    });
+    expect(host.state.html).toContain("Not configured");
+
+    host.state.warnings = [];
+    host.state.nextWarning = undefined;
+    send({ command: "sendPack", id: "fake-pack", enabled: true });
+    await waitFor(() => host.state.warnings.length > 0, "the send prompt");
+    expect(host.state.warnings[0]?.message).toContain(
+      "cannot see what the adapter does with a reply",
+    );
+    expect((await packs()).packs[0]?.sendEnabled).toBe(false);
+    host.state.nextWarning = "Allow sending";
+    send({ command: "sendPack", id: "fake-pack", enabled: true });
+    await waitFor(() => host.state.html.includes("sending on."), "send on");
+    expect((await packs()).packs[0]?.sendEnabled).toBe(true);
+
+    send({ command: "disablePack", id: "fake-pack" });
+    await waitFor(() => host.state.html.includes("Adapter fake-pack: disabled."), "disabled");
+    expect((await packs()).packs[0]).toMatchObject({ enabled: false, sendEnabled: false });
+
+    host.state.nextWarning = "Remove";
+    send({ command: "removePack", id: "fake-pack" });
+    await waitFor(() => host.state.html.includes("Adapter fake-pack: removed."), "removed");
+    expect((await packs()).packs).toEqual([]);
+  });
+
+  it("says why when a folder is not an adapter, and installs nothing", async () => {
+    host.state.errors = [];
+    host.state.nextFolder = mkdtempSync(join(tmpdir(), "mind-host-notpack-"));
+    expect(await installAdapterFromFolder()).toBeUndefined();
+    expect(host.state.errors[0]).toContain("not an adapter");
+    expect((await packs()).packs).toEqual([]);
+  });
+});
+
 describe("Sending switches and the Trash box", () => {
   it("turns mailbox writes on only after you confirm, and records it", async () => {
     SettingsPanel.show();
@@ -926,6 +1163,300 @@ describe("live refresh", () => {
       12_000,
     );
   }, 20_000);
+});
+
+describe("Digest", () => {
+  it("acknowledges one signal at a time, and leaves the rest", async () => {
+    for (const id of ["dg-a", "dg-b"]) {
+      db.insert(signals)
+        .values({
+          id,
+          adapter: "gmail",
+          externalId: id,
+          sender: "news@example.test",
+          recipients: "[]",
+          kind: "email",
+          subject: `Newsletter ${id}`,
+          body: "Body",
+          receivedAt: new Date().toISOString(),
+          disposition: "filed",
+          category: "newsletter",
+          dedupeKey: id,
+        })
+        .run();
+    }
+    DigestPanel.show();
+    await waitFor(() => host.state.html.includes("Newsletter dg-a"), "the digest");
+    expect(host.state.html).toContain('data-action="ack" data-id="dg-a"');
+
+    send({ command: "ack", id: "dg-a" });
+    await waitFor(() => !host.state.html.includes("Newsletter dg-a"), "dg-a gone");
+    const row = (id: string) =>
+      db
+        .select()
+        .from(signals)
+        .all()
+        .find((s) => s.id === id);
+    expect(row("dg-a")?.reviewedAt).not.toBeNull();
+    expect(row("dg-b")?.reviewedAt).toBeNull();
+    expect(host.state.html).toContain("Newsletter dg-b");
+  });
+});
+
+describe("goal details: open questions", () => {
+  const questionRows = () => db.select().from(goalQuestions).all();
+  const seedLinkedSignal = (id: string, goalId: string) =>
+    db
+      .insert(signals)
+      .values({
+        id,
+        adapter: "jira-fixture",
+        externalId: id,
+        sender: "owner@example.test",
+        recipients: "[]",
+        kind: "ticket",
+        subject: "Vague ticket",
+        body: "Make it better.",
+        receivedAt: new Date().toISOString(),
+        disposition: "escalated",
+        dedupeKey: id,
+        thoughtId: goalId,
+      })
+      .run();
+
+  it("adds one question per line, lets you drop and reopen one, and counts the waiting ones", async () => {
+    db.insert(thoughts).values({ id: "q-goal", title: "Clarify it", state: "goal" }).run();
+    GoalDetailPanel.show("q-goal", { tab: "questions" });
+    await waitFor(() => host.state.html.includes('data-pane="questions"'), "the tab");
+
+    send({ command: "addQuestion", text: "1. Who is the audience?\n- By when?\n\n" });
+    await waitFor(() => questionRows().length === 2, "both questions");
+    expect(questionRows().map((q) => q.text)).toEqual(["Who is the audience?", "By when?"]);
+    await waitFor(() => host.state.html.includes("Open questions (2)"), "the count");
+
+    const first = questionRows()[0]?.id ?? "";
+    send({ command: "questionStatus", id: first, status: "dropped" });
+    await waitFor(() => questionRows().some((q) => q.status === "dropped"), "dropped");
+    send({ command: "questionStatus", id: first, status: "open" });
+    await waitFor(() => questionRows().every((q) => q.status === "open"), "reopened");
+  });
+
+  it("asks: the questions land in the Queue as one proposed reply and nothing is sent", async () => {
+    db.insert(thoughts).values({ id: "ask-goal", title: "Ask about it", state: "goal" }).run();
+    seedLinkedSignal("ask-sig", "ask-goal");
+    db.insert(goalQuestions)
+      .values({
+        id: "ask-q",
+        thoughtId: "ask-goal",
+        text: "What does better mean?",
+        status: "open",
+      })
+      .run();
+    GoalDetailPanel.show("ask-goal", { tab: "questions" });
+    await waitFor(() => host.state.html.includes("What does better mean?"), "the question");
+    expect(host.state.html).toContain('data-action="askQuestions"');
+    expect(host.state.html).toContain('<option value="ask-sig">');
+
+    host.state.opened = [];
+    send({ command: "askQuestions", text: "ask-sig" });
+    // This fixture adapter is not registered, so it cannot send: the text opens to copy.
+    await waitFor(() => host.state.opened.length > 0, "the copyable text");
+    expect(host.state.opened[0]).toContain("1. What does better mean?");
+    expect(
+      db
+        .select()
+        .from(actions)
+        .all()
+        .filter((a) => a.signalId === "ask-sig"),
+    ).toHaveLength(0);
+  });
+
+  it("shows the conversation, and lets you take over, resume, and stop it", async () => {
+    db.insert(thoughts).values({ id: "cv-goal", title: "Talk it through", state: "goal" }).run();
+    db.insert(goalConversations)
+      .values({
+        id: "cv-1",
+        thoughtId: "cv-goal",
+        adapter: "gmail",
+        threadId: "t-cv",
+        counterpart: "owner@example.test",
+      })
+      .run();
+    GoalDetailPanel.show("cv-goal", { tab: "questions" });
+    await waitFor(() => host.state.html.includes("Conversation: auto"), "the conversation");
+    // Review before send is on by default and the page says so.
+    expect(host.state.html).toContain("Review before send is on");
+
+    const state = () =>
+      db
+        .select()
+        .from(goalConversations)
+        .all()
+        .find((c) => c.id === "cv-1")?.state;
+    send({ command: "conversationState", state: "manual" });
+    await waitFor(() => state() === "manual", "taken over");
+    await waitFor(() => host.state.html.includes("You took it over."), "the reason shown");
+    send({ command: "conversationState", state: "auto" });
+    await waitFor(() => state() === "auto", "resumed");
+    send({ command: "conversationState", state: "stopped" });
+    await waitFor(() => state() === "stopped", "stopped");
+    // A stopped conversation offers no controls.
+    await waitFor(() => host.state.html.includes("Conversation: stopped"), "the stopped state");
+    expect(host.state.html).not.toContain('data-state="manual"');
+  });
+
+  it("shows model suggestions as suggestions with Accept, apart from your own questions", async () => {
+    db.insert(thoughts).values({ id: "sg-goal", title: "Suggest it", state: "goal" }).run();
+    db.insert(goalQuestions)
+      .values({
+        id: "sg-q",
+        thoughtId: "sg-goal",
+        text: "Which formats?",
+        author: "model",
+        status: "suggested",
+      })
+      .run();
+    GoalDetailPanel.show("sg-goal", { tab: "questions" });
+    await waitFor(() => host.state.html.includes("Which formats?"), "the suggestion");
+    expect(host.state.html).toContain("Suggested by the model");
+    expect(host.state.html).toContain('data-status="open"');
+    send({ command: "questionStatus", id: "sg-q", status: "open" });
+    await waitFor(() => questionRows().find((q) => q.id === "sg-q")?.status === "open", "accepted");
+  });
+});
+
+describe("goal details: signals and deleting", () => {
+  const seedSignal = (id: string, goalId: string | null) =>
+    db
+      .insert(signals)
+      .values({
+        id,
+        adapter: "gmail",
+        externalId: id,
+        sender: "sender@example.test",
+        recipients: "[]",
+        kind: "email",
+        body: "Body",
+        receivedAt: new Date().toISOString(),
+        disposition: "escalated",
+        dedupeKey: id,
+        thoughtId: goalId,
+      })
+      .run();
+  const reviewed = (id: string) =>
+    db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === id)?.reviewedAt;
+
+  it("lists each linked signal with a checkbox, and acknowledges the ones you pick", async () => {
+    db.insert(thoughts).values({ id: "bulk-goal", title: "Bulk goal", state: "goal" }).run();
+    for (const id of ["bulk-a", "bulk-b", "bulk-c"]) seedSignal(id, "bulk-goal");
+    GoalDetailPanel.show("bulk-goal", { tab: "signals" });
+    await waitFor(() => host.state.html.includes('data-id="bulk-a"'), "the signals");
+    expect(host.state.html.match(/class="sig-pick"/g)).toHaveLength(3);
+    expect(host.state.html).toContain("Acknowledge selected");
+
+    send({ command: "ackSignals", ids: ["bulk-a", "bulk-b"] });
+    await waitFor(() => reviewed("bulk-a") != null && reviewed("bulk-b") != null, "acknowledged");
+    expect(reviewed("bulk-c")).toBeNull();
+  });
+
+  it("ignores ids that are not linked to this goal", async () => {
+    db.insert(thoughts).values({ id: "scope-goal", title: "Scope goal", state: "goal" }).run();
+    seedSignal("scope-in", "scope-goal");
+    seedSignal("scope-out", null);
+    GoalDetailPanel.show("scope-goal", { tab: "signals" });
+    await waitFor(() => host.state.html.includes('data-id="scope-in"'), "the signal");
+    send({ command: "ackSignals", ids: ["scope-in", "scope-out"] });
+    await waitFor(() => reviewed("scope-in") != null, "acknowledged");
+    expect(reviewed("scope-out")).toBeNull();
+  });
+
+  it("deletes the goal and its sub-goals after confirming, and unlinks the signals", async () => {
+    db.insert(thoughts)
+      .values([
+        { id: "del-top", title: "Made by accident", state: "goal" },
+        { id: "del-sub", title: "Its sub-goal", state: "goal", parentId: "del-top" },
+      ])
+      .run();
+    seedSignal("del-sig", "del-sub");
+    GoalDetailPanel.show("del-top");
+    await waitFor(() => host.state.html.includes("Made by accident"), "the goal");
+    host.state.warnings = [];
+    host.state.nextWarning = "Delete";
+    send({ command: "deleteGoal" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(thoughts)
+          .all()
+          .every((t) => t.id !== "del-top"),
+      "the goal deleted",
+    );
+    expect(host.state.warnings[0]?.message).toContain("“Its sub-goal”");
+    expect(host.state.warnings[0]?.message).toContain("unlinked");
+    expect(
+      db
+        .select()
+        .from(thoughts)
+        .all()
+        .some((t) => t.id === "del-sub"),
+    ).toBe(false);
+    const sig = db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === "del-sig");
+    expect(sig).toBeDefined();
+    expect(sig?.thoughtId).toBeNull();
+  });
+
+  it("keeps the goal when the confirmation is cancelled", async () => {
+    db.insert(thoughts).values({ id: "keep-goal", title: "Keep me", state: "goal" }).run();
+    GoalDetailPanel.show("keep-goal");
+    await waitFor(() => host.state.html.includes("Keep me"), "the goal");
+    host.state.warnings = [];
+    host.state.nextWarning = undefined;
+    send({ command: "deleteGoal" });
+    await waitFor(() => host.state.warnings.length > 0, "the confirmation");
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Keep me"), "still there");
+    expect(
+      db
+        .select()
+        .from(thoughts)
+        .all()
+        .some((t) => t.id === "keep-goal"),
+    ).toBe(true);
+  });
+
+  it("deletes a goal from the Queue after confirming", async () => {
+    db.insert(thoughts)
+      .values({
+        id: "q-del",
+        title: "Queue delete me",
+        state: "goal",
+        focusedAt: new Date().toISOString(),
+      })
+      .run();
+    QueuePanel.show();
+    await waitFor(() => host.state.html.includes("Queue delete me"), "the goal");
+    expect(host.state.html).toContain('data-action="goalDelete" data-goal="q-del"');
+    host.state.nextWarning = "Delete";
+    send({ command: "goalDelete", goal: "q-del" });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(thoughts)
+          .all()
+          .every((t) => t.id !== "q-del"),
+      "the goal deleted",
+    );
+  });
 });
 
 describe("goal details: description and dates", () => {

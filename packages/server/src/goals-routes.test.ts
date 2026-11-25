@@ -271,6 +271,85 @@ describe("setting a goal's dates", () => {
   });
 });
 
+describe("DELETE /goals/:id", () => {
+  const del = (app: Setup["app"], id: string) =>
+    app.request(`/goals/${id}`, { method: "DELETE", headers: headers() });
+  const exists = (db: Setup["db"], id: string) =>
+    db.select().from(schema.thoughts).where(eq(schema.thoughts.id, id)).get() !== undefined;
+
+  it("deletes the goal and every sub-goal below it, and leaves other goals alone", async () => {
+    const { db, app } = setup();
+    addGoal(db, "top");
+    addGoal(db, "mid", { parentId: "top" });
+    addGoal(db, "leaf", { parentId: "mid" });
+    addGoal(db, "other");
+    const res = await del(app, "top");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, deleted: 3 });
+    expect(exists(db, "top")).toBe(false);
+    expect(exists(db, "mid")).toBe(false);
+    expect(exists(db, "leaf")).toBe(false);
+    expect(exists(db, "other")).toBe(true);
+  });
+
+  it("unlinks the signals instead of deleting them, so they are back in the Queue", async () => {
+    const { db, app } = setup();
+    addGoal(db, "g");
+    addGoal(db, "sub", { parentId: "g" });
+    addSignal(db, "s1", "g", new Date().toISOString());
+    addSignal(db, "s2", "sub", new Date().toISOString());
+    await del(app, "g");
+    const rows = db.select().from(schema.signals).all();
+    expect(rows.map((s) => s.id).sort()).toEqual(["s1", "s2"]);
+    expect(rows.every((s) => s.thoughtId === null)).toBe(true);
+    const queue = (await (await app.request("/queue", { headers: headers() })).json()) as {
+      signalId: string;
+      goalId: string | null;
+    }[];
+    expect(queue.filter((i) => ["s1", "s2"].includes(i.signalId)).map((i) => i.goalId)).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  it("removes the goal's charters and clears links from actions, and records one event", async () => {
+    const { db, app } = setup();
+    addGoal(db, "g");
+    addSignal(db, "s1", "g", new Date().toISOString());
+    db.insert(schema.charters).values({ id: "c1", thoughtId: "g" }).run();
+    db.insert(schema.actions)
+      .values({
+        id: "a1",
+        thoughtId: "g",
+        signalId: "s1",
+        kind: "reply",
+        payload: "{}",
+        adapter: "t",
+      })
+      .run();
+    expect((await del(app, "g")).status).toBe(200);
+    expect(db.select().from(schema.charters).all()).toHaveLength(0);
+    expect(db.select().from(schema.actions).get()?.thoughtId).toBeNull();
+    const ev = db
+      .select()
+      .from(schema.events)
+      .all()
+      .find((e) => e.kind === "goal.deleted");
+    expect(JSON.parse(ev?.payload ?? "{}")).toMatchObject({
+      goalId: "g",
+      deleted: 1,
+      signalsUnlinked: 1,
+    });
+    // Counts and ids only, never the title.
+    expect(ev?.payload).not.toContain("title");
+  });
+
+  it("404s for an unknown goal", async () => {
+    const { app } = setup();
+    expect((await del(app, "nope")).status).toBe(404);
+  });
+});
+
 describe("POST /goals/:id/done", () => {
   const queue = async (app: Setup["app"]) =>
     (await (await app.request("/queue", { headers: headers() })).json()) as {

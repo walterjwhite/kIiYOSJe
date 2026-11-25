@@ -17,6 +17,9 @@ import {
   draft,
   learningsForPrompt,
   markThreadAwaitingReply,
+  onConversationMessageDiscarded,
+  onConversationMessageSent,
+  syncQuestionsForAction,
 } from "@mind/pipeline";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -118,6 +121,9 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
     }
 
     db.update(actions).set({ status: "sent", sentAt: now }).where(eq(actions.id, id)).run();
+    // Open questions this message carried are now asked (spec: clarifications).
+    syncQuestionsForAction(db, id, "sent", now);
+    onConversationMessageSent(db, id, now);
 
     // Two-sided tracking: a send only counts as absorption once the other side
     // answers. Without this, "absorbed" hides a thread that went quiet.
@@ -160,6 +166,8 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
       return c.json({ error: "Action is not in proposed state" }, 409);
 
     db.update(actions).set({ status: "discarded" }).where(eq(actions.id, id)).run();
+    syncQuestionsForAction(db, id, "discarded");
+    onConversationMessageDiscarded(db, id);
 
     db.insert(events)
       .values({

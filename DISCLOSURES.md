@@ -12,6 +12,7 @@ Only official, documented, user-authorized APIs, each with the operator's own cr
 | Gmail           | Gmail API                                                          | TODO: confirm exact scopes in use | TODO |
 | Outlook         | Microsoft Graph                                                    | TODO                              | TODO |
 | Calendar        | Google Calendar API or an ICS URL the operator provides            | TODO                              | TODO |
+| Jira (read-only) | Jira Cloud REST API v3 on the operator's own site, with their own API token | read access only (TODO: confirm exact scopes) | TODO: record the pages and date checked, see `.kiro/specs/jira-adapter` |
 | Google Messages | Matrix client API of the operator's own `mautrix-gmessages` bridge | bridge access token               | TODO |
 | Models          | the operator's configured provider (default: local Ollama)         | n/a                               | TODO |
 
@@ -23,6 +24,7 @@ It does not support Teams.
 | Item                 | How it is used                                                                                                                                   | Source                                        | License                                              |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- | ---------------------------------------------------- |
 | Piper text to speech | Run by the operator-installed `piper` command as a separate process to render the spoken summary. No Piper code is in this repository. Optional. | <https://github.com/OHF-Voices/piper1-gpl>    | GPL-3.0 (program); not distributed with this project |
+| Adapter packs (optional) | Programs the operator installs themselves, run by mind as separate processes only after the operator enables them. mind ships none and has not reviewed any. | Chosen and installed by the operator | The pack author's, shown before install |
 | Chatterbox (optional) | Run by `scripts/demo-video/lib/say-clone.py` in a Python environment the operator installs, to speak the demo narration in a voice cloned from a sample the operator provides. Weights download from Hugging Face on first use. Not distributed with this project. | <https://github.com/resemble-ai/chatterbox> | MIT |
 | Piper voice files    | Downloaded once, only when the operator names a voice and leaves "Download voices" on, from the public `rhasspy/piper-voices` repository.        | <https://huggingface.co/rhasspy/piper-voices> | Per voice; see each voice's model card               |
 
