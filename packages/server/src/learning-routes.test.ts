@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -172,6 +172,85 @@ describe("accepting a proposal for a new Direction", () => {
     }[];
     expect(list[0]?.status).toBe("accepted");
     expect(list[0]?.yamlChange).toContain("alex@example.test");
+  });
+});
+
+describe("accepting a drafted learning", () => {
+  const learningProposal = (fileName: string) =>
+    JSON.stringify({
+      kind: "learning",
+      source: "loop",
+      directionId: "work/vendors",
+      field: "learning",
+      currentValue: null,
+      proposedValue: {
+        fileName,
+        title: "Keep replies short",
+        applies: "draft",
+        content: "---\ntitle: Keep replies short\napplies: draft\n---\nReply in one sentence.\n",
+      },
+      rationale: "synthetic",
+      evidence: { total: 3, discarded: 0, sent: 0, overrideRate: 1 },
+      draftedBy: "model",
+    });
+
+  it("returns the note as file text with its path, and writes no file", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mind-learnings-out-"));
+    const previous = process.env["MIND_LEARNINGS_DIR"];
+    process.env["MIND_LEARNINGS_DIR"] = dir;
+    try {
+      const { db, app } = appAndDb();
+      db.insert(schema.events)
+        .values({
+          id: "p3",
+          actor: "system",
+          kind: "direction.proposal",
+          payload: learningProposal("work-vendors-keep-replies-short.md"),
+        })
+        .run();
+      const accept = await app.request("/proposals/p3/accept", {
+        method: "POST",
+        headers: headers(),
+      });
+      expect(accept.status).toBe(200);
+      const body = (await accept.json()) as {
+        yamlChange: string;
+        learningFile: { fileName: string; path: string; content: string };
+      };
+      expect(body.yamlChange).toContain("learnings/");
+      expect(body.learningFile.path).toBe(join(dir, "work-vendors-keep-replies-short.md"));
+      expect(body.learningFile.content).toContain("Reply in one sentence.");
+      expect(readdirSync(dir)).toEqual([]);
+    } finally {
+      if (previous === undefined) delete process.env["MIND_LEARNINGS_DIR"];
+      else process.env["MIND_LEARNINGS_DIR"] = previous;
+    }
+  });
+
+  it("will not hand back a path outside the learnings folder", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mind-learnings-out-"));
+    const previous = process.env["MIND_LEARNINGS_DIR"];
+    process.env["MIND_LEARNINGS_DIR"] = dir;
+    try {
+      const { db, app } = appAndDb();
+      db.insert(schema.events)
+        .values({
+          id: "p4",
+          actor: "system",
+          kind: "direction.proposal",
+          payload: learningProposal("../../.bashrc"),
+        })
+        .run();
+      const accept = await app.request("/proposals/p4/accept", {
+        method: "POST",
+        headers: headers(),
+      });
+      const body = (await accept.json()) as { learningFile: { path: string } };
+      expect(body.learningFile.path).toBe(join(dir, "bashrc.md"));
+    } finally {
+      if (previous === undefined) delete process.env["MIND_LEARNINGS_DIR"];
+      else process.env["MIND_LEARNINGS_DIR"] = previous;
+    }
   });
 });
 

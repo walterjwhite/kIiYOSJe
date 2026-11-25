@@ -1,7 +1,11 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { ago, formatTimestamp, stamp } from "./format.js";
-import { LearningDetailPanel, openDraftedDirection } from "./learning-detail-panel.js";
+import {
+  LearningDetailPanel,
+  openDraftedDirection,
+  openDraftedLearning,
+} from "./learning-detail-panel.js";
 import type { ProposalView, ScheduleView } from "./learnings-model.js";
 import { describeProposal, describeSchedule } from "./learnings-model.js";
 import { esc, SectionPanel } from "./webview-base.js";
@@ -171,11 +175,14 @@ export class LearningsPanel extends SectionPanel {
 
   private async resolve(id: string, action: "accept" | "reject"): Promise<void> {
     try {
-      const result = await apiFetch<{ yamlChange?: string | null; directionYaml?: string | null }>(
-        `/proposals/${id}/${action}`,
-        { method: "POST" },
-      );
-      if (action === "accept" && result.directionYaml) {
+      const result = await apiFetch<{
+        yamlChange?: string | null;
+        directionYaml?: string | null;
+        learningFile?: { path: string; content: string } | null;
+      }>(`/proposals/${id}/${action}`, { method: "POST" });
+      if (action === "accept" && result.learningFile) {
+        await openDraftedLearning(result.learningFile);
+      } else if (action === "accept" && result.directionYaml) {
         await openDraftedDirection(result.directionYaml);
       } else if (action === "accept" && result.yamlChange) {
         vscode.window.showInformationMessage(`mind: ${result.yamlChange}`);

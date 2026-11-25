@@ -76,6 +76,23 @@ Implements requirement 4.4 of `learning-loop-metrics`.
 3. After the cooldown an identical suggestion MAY be stored again if the data still
    supports it.
 
+## Requirement 4a — A learning can be drafted from corrections
+
+1. WHEN a learning run finds three or more corrections for one Direction in the last 30
+   days THEN it SHALL draft one learning note for that Direction, using the configured model.
+   A correction is a draft the operator rewrote or discarded, a signal moved to another
+   Direction, or a signal pulled out of the digest.
+2. At most two notes SHALL be drafted per run, and none while a note for that Direction is
+   pending or was answered within the cooldown (Requirement 4).
+3. With no model, or when the model fails or returns something unusable, nothing SHALL be
+   drafted and the next run SHALL try again.
+4. The note SHALL appear as a suggestion. Accepting it SHALL open the note as an unsaved file
+   at its path in the learnings folder. mind SHALL NOT write the file.
+5. Message text in the prompt SHALL be delimited as data and clipped to 300 characters per
+   item, with at most 8 corrections per note. The note's text SHALL NOT contain angle brackets.
+6. The first draft SHALL be kept in `actions.original_body` on the first edit and cleared
+   when the action is older than the retention window.
+
 ## Requirement 5 — Suggestions are readable
 
 1. Each suggestion SHALL be shown as a headline saying what is suggested, the

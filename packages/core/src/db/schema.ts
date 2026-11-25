@@ -233,6 +233,11 @@ export const actions = sqliteTable(
     promptVersions: text("prompt_versions"),
     /** The model that wrote the draft (an id, never content). Null when no model wrote it. */
     modelId: text("model_id"),
+    /**
+     * The draft as mind wrote it, kept the first time the operator edits it, so the learning
+     * loop can see what was changed. Null when the draft was never edited. Not part of what is sent.
+     */
+    originalBody: text("original_body"),
     createdAt: text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
     sentAt: text("sent_at"),
   },

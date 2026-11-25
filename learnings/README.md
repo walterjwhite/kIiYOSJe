@@ -33,6 +33,14 @@ Every front matter field is optional. The front matter itself is optional.
 
 Subfolders are allowed. A file's id is its path without `.md`.
 
+## Notes drafted from your corrections
+
+When you have corrected mind three or more times for one Direction in 30 days (rewrote or
+discarded a draft, moved a message to another Direction, or pulled one out of the digest), the
+nightly or idle learning run asks your model to draft a note. It shows up in the Learnings view as
+a suggestion. Accept opens it as an unsaved file here for you to edit, save, and commit. Reject hides
+it for the cooldown (Settings, Learning loop). With a small local model, expect to rewrite it.
+
 ## Limits
 
 - 1,500 characters per file. Longer files are skipped; split them.

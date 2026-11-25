@@ -12,5 +12,8 @@
 export const CLASSIFY_PROMPT_VERSION = 3;
 export const DRAFT_PROMPT_VERSION = 2;
 
+/** The prompt that drafts a learning from the operator's corrections. 1: data tags and rule, 600 characters. */
+export const LEARNING_NOTE_PROMPT_VERSION = 1;
+
 /** The digest summary prompt. 1: two sentences, data tags and rule, the operator interests. */
 export const DIGEST_PROMPT_VERSION = 1;

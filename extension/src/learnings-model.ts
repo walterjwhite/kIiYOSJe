@@ -6,7 +6,7 @@ import { duration } from "./format.js";
  */
 
 export interface ProposalView {
-  kind: "narrow" | "widen" | "new";
+  kind: "narrow" | "widen" | "new" | "learning";
   directionId: string | null;
   field: string;
   currentValue: unknown;
@@ -39,6 +39,26 @@ interface DraftView {
   standard: string;
   matchPrompt?: string | null;
   responsePrompt?: string | null;
+}
+
+interface NoteView {
+  title: string;
+  applies: string;
+  /** The note's words, without the front matter. */
+  text: string;
+}
+
+/** A drafted learning in a suggestion, or null when it is not one. */
+function asNote(v: unknown): NoteView | null {
+  if (typeof v !== "object" || v === null) return null;
+  const d = v as Record<string, unknown>;
+  if (typeof d["title"] !== "string" || typeof d["content"] !== "string") return null;
+  const text = d["content"].replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+  return {
+    title: d["title"],
+    applies: typeof d["applies"] === "string" ? d["applies"] : "both",
+    text,
+  };
 }
 
 /** The drafted Direction in a suggestion, or null when it carries only a sender. */
@@ -94,6 +114,26 @@ export function describeProposal(p: ProposalView): ProposalText {
   const yamlEffect = p.directionId
     ? `Accept updates the saved Direction and shows the line to change in directions/${p.directionId}.yaml. The file is not edited for you, and until you edit it a restart will undo the change. Reject hides this suggestion for 30 days.`
     : "Accept shows what to add. Nothing is created for you. Reject hides this suggestion for 30 days.";
+
+  if (p.kind === "learning") {
+    const note = asNote(p.proposedValue);
+    const who =
+      p.draftedBy === "model"
+        ? " Worded by your model from your corrections; you edit it before it is used."
+        : "";
+    return {
+      headline: note ? `New note: ${note.title}` : "New learning note",
+      change: note
+        ? `Add the note "${note.title}" (${note.applies === "both" ? "classify and draft" : note.applies}) to ${
+            p.directionId ? `the ${p.directionId} Direction` : "every Direction"
+          }.`
+        : "Add a learning note.",
+      why: `${p.rationale}${who}`,
+      effect:
+        "Accept opens the note as an unsaved file in your learnings folder for you to edit, save, and commit. Nothing is written for you. Reject hides this suggestion for 30 days.",
+      ...(note ? { draft: [["Note", note.text]] as Array<[string, string]> } : {}),
+    };
+  }
 
   const draft = p.kind === "new" ? asDraft(p.proposedValue) : null;
   if (draft) {

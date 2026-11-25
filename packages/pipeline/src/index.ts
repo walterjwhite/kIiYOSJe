@@ -21,6 +21,8 @@ export * from "./ingest.js";
 export * from "./learning-cycle.js";
 export * from "./learning-insight.js";
 export * from "./learning-draft.js";
+export * from "./corrections.js";
+export * from "./learning-from-corrections.js";
 export * from "./learning-loop.js";
 export * from "./learnings.js";
 export * from "./link.js";

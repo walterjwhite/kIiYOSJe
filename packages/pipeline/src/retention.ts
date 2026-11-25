@@ -10,8 +10,8 @@
  */
 
 import type { Db } from "@mind/core";
-import { charters, events, logger, newId, retentionDays, signals } from "@mind/core";
-import { and, lt, notLike, sql } from "drizzle-orm";
+import { actions, charters, events, logger, newId, retentionDays, signals } from "@mind/core";
+import { and, isNotNull, lt, notLike, sql } from "drizzle-orm";
 
 const DEFAULT_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
@@ -91,6 +91,12 @@ export function runRetention(db: Db): void {
   }
 
   const charterCount = redactStaleCharters(db, cutoff, marker);
+
+  // The first draft kept for learning from corrections is message-derived text too.
+  db.update(actions)
+    .set({ originalBody: null })
+    .where(and(isNotNull(actions.originalBody), lt(actions.createdAt, cutoff)))
+    .run();
 
   if (count === 0 && charterCount === 0) {
     logger.info({ retentionDays: days }, "retention: nothing to redact");

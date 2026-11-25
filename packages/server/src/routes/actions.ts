@@ -363,10 +363,11 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
       return c.json({ error: "Malformed action payload" }, 500);
     }
 
+    const originalBody = action.originalBody ?? draft.body;
     draft.body = newBody;
 
     db.update(actions)
-      .set({ payload: JSON.stringify(draft) })
+      .set({ payload: JSON.stringify(draft), originalBody })
       .where(eq(actions.id, id))
       .run();
 

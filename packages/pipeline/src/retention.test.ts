@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
-import { charters, events, signals, thoughts } from "@mind/core";
+import { actions, charters, events, signals, thoughts } from "@mind/core";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
@@ -202,5 +202,49 @@ describe("charter retention", () => {
     runRetention(db);
 
     expect(db.select().from(events).all()).toHaveLength(0);
+  });
+});
+
+describe("runRetention: the first draft kept for learning from corrections", () => {
+  beforeEach(() => {
+    process.env["MIND_RETENTION_DAYS"] = String(RETENTION_DAYS);
+  });
+
+  afterEach(() => {
+    delete process.env["MIND_RETENTION_DAYS"];
+  });
+
+  const at = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const insertAction = (db: ReturnType<typeof openTestDb>, id: string, createdAt: string) =>
+    db
+      .insert(actions)
+      .values({
+        id,
+        kind: "reply",
+        payload: JSON.stringify({ body: "Edited text" }),
+        status: "sent",
+        adapter: "test",
+        originalBody: "What mind first drafted",
+        createdAt,
+      })
+      .run();
+
+  it("clears the original draft once it is past the window, and keeps the action", () => {
+    const db = openTestDb();
+    insertAction(db, "a-old", at(RETENTION_DAYS + 1));
+    insertAction(db, "a-new", at(1));
+
+    runRetention(db);
+
+    const rows = new Map(
+      db
+        .select()
+        .from(actions)
+        .all()
+        .map((a) => [a.id, a]),
+    );
+    expect(rows.get("a-old")?.originalBody).toBeNull();
+    expect(rows.get("a-old")?.status).toBe("sent");
+    expect(rows.get("a-new")?.originalBody).toBe("What mind first drafted");
   });
 });

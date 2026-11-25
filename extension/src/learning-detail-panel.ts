@@ -12,6 +12,18 @@ import { esc, SectionPanel } from "./webview-base.js";
  * Opens a drafted Direction as an unsaved YAML document for the operator to
  * review and save under directions/. Nothing is written for them.
  */
+/**
+ * Opens a drafted learning as an unsaved file at its path in the learnings folder, so Save writes it
+ * there. Nothing is written until the operator saves.
+ */
+export async function openDraftedLearning(file: { path: string; content: string }): Promise<void> {
+  const document = await vscode.workspace.openTextDocument(
+    vscode.Uri.parse(`untitled:${file.path}`),
+  );
+  const editor = await vscode.window.showTextDocument(document);
+  await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), file.content));
+}
+
 export async function openDraftedDirection(yaml: string): Promise<void> {
   const document = await vscode.workspace.openTextDocument({ content: yaml, language: "yaml" });
   await vscode.window.showTextDocument(document);
@@ -72,11 +84,14 @@ export class LearningDetailPanel extends SectionPanel {
 
   private async resolve(action: "accept" | "reject"): Promise<void> {
     try {
-      const result = await apiFetch<{ yamlChange?: string | null; directionYaml?: string | null }>(
-        `/proposals/${encodeURIComponent(this.id)}/${action}`,
-        { method: "POST" },
-      );
-      if (action === "accept" && result.directionYaml) {
+      const result = await apiFetch<{
+        yamlChange?: string | null;
+        directionYaml?: string | null;
+        learningFile?: { path: string; content: string } | null;
+      }>(`/proposals/${encodeURIComponent(this.id)}/${action}`, { method: "POST" });
+      if (action === "accept" && result.learningFile) {
+        await openDraftedLearning(result.learningFile);
+      } else if (action === "accept" && result.directionYaml) {
         await openDraftedDirection(result.directionYaml);
       } else if (action === "accept" && result.yamlChange) {
         vscode.window.showInformationMessage(`mind: ${result.yamlChange}`);

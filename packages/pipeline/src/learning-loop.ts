@@ -14,6 +14,8 @@
  *   narrow   — direction was overridden >20 % → raise confidenceMin
  *   widen    — direction was approved repeatedly (sent ≥ 3, override rate < 10 %) → lower confidenceMin or promote autonomy
  *   new      — ≥ 3 unmatched signals share a sender or topic pattern → propose a new direction
+ *   learning — ≥ 3 corrections for one Direction → a drafted learnings/*.md note
+ *              (learning-from-corrections.ts)
  */
 
 import type { Db } from "@mind/core";
@@ -21,7 +23,7 @@ import { actions, directions, events, logger, newId, signals } from "@mind/core"
 import { eq, inArray, sql } from "drizzle-orm";
 
 export interface DirectionProposal {
-  kind: "narrow" | "widen" | "new";
+  kind: "narrow" | "widen" | "new" | "learning";
   directionId: string | null; // null for 'new' proposals
   field: string;
   currentValue: unknown;
@@ -89,6 +91,8 @@ function newSender(p: DirectionProposal): string | null {
 export function proposalKey(p: DirectionProposal): string {
   const sender = newSender(p);
   if (sender !== null) return `new|person:${sender}`;
+  // One note per Direction: its wording changes every run, so the text cannot be the key.
+  if (p.kind === "learning") return `learning|${p.directionId ?? ""}`;
   return [p.kind, p.directionId ?? "", p.field, JSON.stringify(p.proposedValue)].join("|");
 }
 
@@ -101,7 +105,7 @@ function isNamedSender(p: DirectionProposal): boolean {
  * Keys that must not be proposed again: anything still pending, plus anything
  * resolved within the cooldown.
  */
-function suppressedKeys(
+export function suppressedProposalKeys(
   db: Db,
   now: Date,
   reproposeAfterDays: number,
@@ -253,7 +257,7 @@ export function collectProposals(db: Db, options: LearningLoopOptions = {}): Dir
   proposals.push(...unmatchedProposals);
 
   // Drop what is already pending or was resolved recently, and repeats within this run.
-  const seen = suppressedKeys(
+  const seen = suppressedProposalKeys(
     db,
     now,
     options.reproposeAfterDays ?? REPROPOSE_AFTER_DAYS,

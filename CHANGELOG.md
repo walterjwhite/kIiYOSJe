@@ -9,6 +9,13 @@ versions while the project is `0.x`).
 
 ### Added
 
+- The learning loop drafts a learning note from your corrections. When you have rewritten or discarded
+  three or more drafts, moved signals to another Direction, or pulled signals out of the digest for one Direction
+  in the last 30 days, the nightly or idle run asks your model for a short note. It appears in Learnings as a
+  suggestion; Accept opens it as an unsaved file in your learnings folder for you to edit, save, and commit.
+  Nothing is written for you. Migration `0021` keeps the first draft of an edited reply (`actions.original_body`) so
+  the loop can see what you changed; it is cleared after the retention window. A learning run now sends up to 8
+  short excerpts of these corrections to your model.
 - Forwarded messages and legal footers are handled before the AI reads a message. A forward keeps the
   note above it, then the forwarded sender's name, date and subject and the first 1,500 characters of its text
   (To, Cc, and addresses are dropped). A confidentiality or legal footer is removed, so its wording no longer

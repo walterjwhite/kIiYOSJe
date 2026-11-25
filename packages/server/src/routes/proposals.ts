@@ -11,7 +11,14 @@
  */
 
 import type { Db } from "@mind/core";
-import { DirectionConfigSchema, directions, events, learningSettings, newId } from "@mind/core";
+import {
+  DirectionConfigSchema,
+  directions,
+  events,
+  learningSettings,
+  learningsDir,
+  newId,
+} from "@mind/core";
 import type { DirectionProposal } from "@mind/pipeline";
 import {
   directionYaml,
@@ -19,6 +26,7 @@ import {
   lastLearningRun,
   runLearningCycle,
 } from "@mind/pipeline";
+import { basename, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 
@@ -38,6 +46,9 @@ const APPLICABLE_FIELDS = new Set(["confidenceMin", "autonomy"]);
 
 /** The hand edit that makes an accepted proposal permanent. Null when nothing is applicable. */
 function yamlChangeFor(p: DirectionProposal): string | null {
+  if (p.kind === "learning") {
+    return "Save the drafted note under learnings/ (it opens for you to edit and commit)";
+  }
   // A charter draft becomes a file when the operator accepts it and picks an
   // id; there is no one-line YAML edit to hand back from here.
   if (p.field === "direction") {
@@ -52,6 +63,26 @@ function yamlChangeFor(p: DirectionProposal): string | null {
     return `Create a new direction file with scope: { kind: person, value: "${String(p.proposedValue)}" }`;
   }
   return null;
+}
+
+/**
+ * A drafted learning as a file for the operator to review: its content and the path it should be
+ * saved at, inside the learnings folder. The name is reduced to a plain file name, so a stored
+ * suggestion cannot point the editor at a path elsewhere. Nothing is written here.
+ */
+function learningFileFor(
+  p: DirectionProposal,
+): { fileName: string; path: string; content: string } | null {
+  const v = p.proposedValue;
+  if (typeof v !== "object" || v === null) return null;
+  const { fileName, content } = v as { fileName?: unknown; content?: unknown };
+  if (typeof fileName !== "string" || typeof content !== "string") return null;
+  const base = basename(fileName)
+    .replace(/^\.+/, "")
+    .replace(/\.md$/i, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "-");
+  const safeName = `${base === "" ? "learning" : base}.md`;
+  return { fileName: safeName, path: join(learningsDir(), safeName), content };
 }
 
 function loadProposals(db: Db): StoredProposal[] {
@@ -218,6 +249,7 @@ export function proposalsRouter(db: Db) {
       ok: true,
       yamlChange,
       directionYaml: draft?.success ? directionYaml(draft.data) : null,
+      learningFile: p.kind === "learning" ? learningFileFor(p) : null,
     });
   });
 

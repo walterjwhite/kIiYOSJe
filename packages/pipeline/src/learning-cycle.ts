@@ -16,7 +16,13 @@ import { events, isWithinLearningWindow, learningSettings, logger, newId } from 
 import { desc, eq, sql } from "drizzle-orm";
 import { generateLearningInsight } from "./learning-insight.js";
 import type { DirectionProposal } from "./learning-loop.js";
-import { collectProposals, persistProposals, windowStart } from "./learning-loop.js";
+import {
+  collectProposals,
+  persistProposals,
+  suppressedProposalKeys,
+  windowStart,
+} from "./learning-loop.js";
+import { draftLearningsFromCorrections } from "./learning-from-corrections.js";
 import { draftDirectionFromHandling, gatherHandling, handlingSummary } from "./learning-draft.js";
 
 /**
@@ -107,12 +113,13 @@ async function runCycle(
   now: Date,
   started: number,
 ): Promise<{ proposals: DirectionProposal[]; insight: string | null }> {
-  const counted = collectProposals(db, {
-    now,
-    replaceNamedSender: true,
-    reproposeAfterDays: learningSettings().reproposeAfterDays,
+  const reproposeAfterDays = learningSettings().reproposeAfterDays;
+  const counted = collectProposals(db, { now, replaceNamedSender: true, reproposeAfterDays });
+  const drafted = await draftNewDirections(db, counted, now);
+  const notes = await draftLearningsFromCorrections(db, now, {
+    suppressed: suppressedProposalKeys(db, now, reproposeAfterDays, false),
   });
-  const proposals = await draftNewDirections(db, counted, now);
+  const proposals = [...drafted, ...notes];
   persistProposals(db, proposals);
   const insight = await generateLearningInsight(proposals);
   const at = now.toISOString();

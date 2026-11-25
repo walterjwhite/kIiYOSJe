@@ -260,3 +260,39 @@ describe("proposalDetailRows", () => {
     );
   });
 });
+
+describe("describeProposal for a drafted learning", () => {
+  const note: ProposalView = {
+    kind: "learning",
+    directionId: "work/vendors",
+    field: "learning",
+    currentValue: null,
+    proposedValue: {
+      fileName: "work-vendors-keep-replies-short.md",
+      title: "Keep replies short",
+      applies: "draft",
+      content: "---\ntitle: Keep replies short\napplies: draft\n---\nReply in one sentence.\n",
+    },
+    rationale: "You corrected mind 4 times.",
+    evidence: { total: 4, discarded: 1, sent: 0, overrideRate: 1 },
+    draftedBy: "model",
+  };
+
+  it("names the note, its scope, and shows its words without the front matter", () => {
+    const text = describeProposal(note);
+    expect(text.headline).toBe("New note: Keep replies short");
+    expect(text.change).toContain("the work/vendors Direction");
+    expect(text.draft).toEqual([["Note", "Reply in one sentence."]]);
+  });
+
+  it("says Accept opens an unsaved file and writes nothing", () => {
+    const { effect } = describeProposal(note);
+    expect(effect).toContain("unsaved file");
+    expect(effect).toContain("Nothing is written for you");
+  });
+
+  it("still describes a suggestion whose value is unreadable", () => {
+    const text = describeProposal({ ...note, proposedValue: 42 });
+    expect(text.headline).toBe("New learning note");
+  });
+});
