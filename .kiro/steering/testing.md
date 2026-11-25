@@ -25,7 +25,7 @@ fileMatchPattern: "**/*.test.ts"
 | Safety    | send gates, pause flag, empty draft, injection corpus                                   | `decide.test.ts`, `autosend.test.ts`, `guards.test.ts` |
 | API       | routes through `buildApp` with `MIND_TEST_TOKEN`                                        | `packages/server`                                      |
 | Migration | empty and populated upgrade, idempotent re-run                                          | `packages/core`                                        |
-| Eval      | labelled signals, stub model in CI, live model manual                                   | `packages/pipeline/eval`                               |
+| Eval      | labelled signals, stub model in CI, live model manual                                   | `packages/pipeline/eval` (data), `src/eval` (runner)   |
 | Extension | command wiring, CSP, escaping                                                           | `extension/test`                                       |
 
 ## Rules
@@ -41,6 +41,10 @@ fileMatchPattern: "**/*.test.ts"
 - Property-style tests for parsers and normalizers where input is open-ended
   (quote stripping, dedupe keys, deadline grounding).
 - Flaky test: fix or quarantine in a labelled issue within a day. No retry loops.
+- Vitest transforms imports, so a CommonJS package's named import can pass every test
+  and still fail when Node loads the compiled server. CI starts the built server and
+  checks `/health`; run `node packages/server/dist/main.js` once after adding a
+  dependency.
 
 ## Gates
 

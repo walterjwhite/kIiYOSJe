@@ -28,10 +28,10 @@
   - [x] 6.1 Body redaction after 30 days, configurable
   - [x] 6.2 Startup + daily `.backup()`, keep 14
 - [ ] 7. Adapter contract suite
-  - [ ] 7.1 Shared recorded fixture stream run against every adapter
+  - [ ] 7.1 Shared recorded fixture stream run against every adapter (open: no shared fixture stream across adapters)
   - [ ] 7.2 Live smoke test per adapter, recorded in `STATUS.md`
 - [ ] 8. Retrieval (deferred to P6)
-  - [ ] 8.1 FTS5 over signals and thoughts
+  - [ ] 8.1 FTS5 over signals and thoughts (open: no FTS5 in packages)
   - [ ] 8.2 Embeddings only if FTS5 proves insufficient
 - [x] 9. Long messages (Requirement 7)
   - [x] 9.1 `fit.ts`: condense, cut to a token budget, retry once at half size

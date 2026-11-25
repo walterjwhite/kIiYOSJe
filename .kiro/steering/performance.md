@@ -35,9 +35,11 @@ Model latency is outside these budgets but is bounded (below).
 
 ## Model calls
 
-- Concurrency cap (default 2), per-call timeout, bounded retry with exponential
-  backoff and jitter, and a circuit breaker. Defer, never drop, a signal when the
-  provider is unavailable.
+- Concurrency cap (default 2), per-call timeout (default 120 s), bounded retry with
+  exponential backoff and jitter (default 2), and a circuit breaker (5 failures in a
+  row, 60 s). Implemented in `resilience.ts` with `cockatiel`; the operator changes
+  them in Settings (`resilience.yml`). Defer, never drop, a signal when the provider
+  is unavailable (`deferral.ts`).
 - Dedupe and match before inference; never call the model for a duplicate or for
   a signal a Direction absorbs without needing classification.
 - Truncate and strip quoted history before building prompts. Track token counts.
@@ -51,7 +53,9 @@ Model latency is outside these budgets but is bounded (below).
 - Adapters poll with backoff and respect provider rate limits and `Retry-After`.
 - Hot-reload of config and directions is mtime-based; do not re-read unchanged files.
 - The extension asks the server for what it displays and caches nothing private.
-  Refresh is on review cadence, not a tight poll.
+  The extension holds one `kindsOnly` event stream and reloads a panel only when an
+  event it shows arrives, debounced, and only while the panel is visible. A page never
+  redraws under the operator's input.
 
 ## How to change performance-sensitive code
 

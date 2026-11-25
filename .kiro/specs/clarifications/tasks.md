@@ -14,6 +14,6 @@ model or a real mailbox. Conversations are in `conversations`.
 - [x] 6. Hook: a sent or discarded action updates its questions.
 - [x] 7. Extension: Questions tab on the goal page.
 - [x] 8. Docs: `privacy-data.md` row, `CHANGELOG.md`.
-- [ ] 9. Injection corpus cases for question suggestion (the delimiter test exists; the corpus does not yet).
-- [ ] 10. Mark questions answered from a reply (operator confirms) and show "3 open, 1 asked" on Details.
+- [ ] 9. Injection corpus cases for question suggestion (the delimiter test exists; the corpus does not yet). (open: clarify.test.ts has the delimiter test; no injection corpus for suggestions)
+- [ ] 10. Mark questions answered from a reply (operator confirms) and show "3 open, 1 asked" on Details. (open: no mark-answered-from-reply or "3 open, 1 asked" display found)
 - [x] 11. Conversations (see `conversations`).

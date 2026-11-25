@@ -19,6 +19,11 @@ egress needs, and let the operator delete or export everything.
 | Goal charter turns                   | SQLite                                | same as signals                      | Yes: operator answers for a linked goal are added to classifier and drafting prompts          |
 | Learning window                      | `learning.yml` in config             | operator-owned                       | No                                                                                            |
 | Sending switches                     | `sending.yml` in config              | operator-owned                       | No                                                                                            |
+| Sensitive topics                     | `sensitive.yml` in config             | operator-owned                       | Topic names go into the classifier prompt (names only, never the keywords)                    |
+| Model call settings                  | `resilience.yml` in config            | operator-owned                       | No                                                                                            |
+| Signals held for the model           | SQLite                                | until processed, then as signals     | Sent to the model provider when retried, like any signal                                      |
+| Focus, triage, and digest settings   | `focus.yml`, `triage.yml`, `digest.yml` in config | operator-owned                       | No, except the digest interests, which go to the model only as the instruction for a summary you request |
+| Filed signals                        | SQLite                                | same as signals until retention removes them | Same as any signal: classified before it is filed                                             |
 | Conversations                        | SQLite (`goal_conversations`), `clarify.yml` | same as signals; settings operator-owned | Yes, when a reply is not plain thanks: the reply text (up to 4,000 characters), the numbered questions still waiting, and any goal guidance go to the configured model to classify it |
 | Open questions on a goal             | SQLite (`goal_questions`)             | same as signals unless kept as audit | Yes, when you press Suggest more: the goal title and notes and about 2,000 characters of one linked signal go to the configured model. Questions you send go out as a reply you approve |
 | Adapter packs                        | `<config dir>/adapters/<id>/`, `adapters.yml` | until you remove them | Only if the pack sends it: a pack is code you installed, mind has not reviewed it and cannot see where it sends what it reads. It gets the messages it reads, the drafts it is asked to send, and its own credentials section, nothing else |
@@ -41,7 +46,8 @@ Keep this table current whenever a column, file, or adapter is added.
    retention is never sent. Never include credentials, other
    people's addresses beyond the thread, or attachments unless a Direction needs them.
 3. **No content in logs, errors, metrics, or issue reports.** Error messages the
-   operator may paste into a bug must be safe by construction.
+   operator may paste into a bug must be safe by construction. A model call's error
+   object carries the prompt, so it is logged as type, status, and code only.
 4. **Retention is enforced,** not advisory. The default is finite. Deleting a
    signal deletes derived content; audit rows keep ids and decisions only.
 5. **Operator controls:** `mind export`, `mind purge`, backup, and restore exist

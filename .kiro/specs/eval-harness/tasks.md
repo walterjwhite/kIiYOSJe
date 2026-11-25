@@ -10,4 +10,4 @@
 - [x] 8. Docs: README commands, `ai-quality.md` commands, `STATUS.md`, `CHANGELOG.md`, `learning-loop-metrics` task 9
 - [ ] 9. Live-model run on the default model, report recorded in the PR (manual, needs a running model). Not run.
 - [ ] 10. Add a fixture for each misclassification found in the live week
-- [ ] 11. Compare a run with and without a learning (`learnings-files` task 10)
+- [ ] 11. Compare a run with and without a learning (`learnings-files` task 10) (open: runner in packages/pipeline/src/eval has no learning on/off option)

@@ -18,5 +18,5 @@
 - [ ] 11a. Run `--live` to see whether the model gives the right category on the seven `liveCheck` fixtures. Filing depends on it.
 - [ ] 12. Meetings: event start time on the signal, "up next" in the Queue (not decided, see requirements)
 - [ ] 13. A model for resurfacing, only if the rules prove too blunt
-- [ ] 14. Policy steering and docs: `product.md` (focus, filing), `privacy-data.md` (`focus.yml`, `triage.yml`, `digest.yml`), `structure.md`. Add them to `.kiro/specs/steering-updates`.
+- [x] 14. Policy steering and docs: `product.md` (focus, filing), `privacy-data.md` (`focus.yml`, `triage.yml`, `digest.yml`), `structure.md`. Add them to `.kiro/specs/steering-updates`.
 - [ ] 15. Measure on the live week: how many filed signals the operator moved to the Queue (`signal.unfiled`). Each one is a wrong filing; raise the confidence if there are any.

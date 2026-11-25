@@ -7,6 +7,8 @@
 ```
 packages/core       schema, config, credentials, logger, typed HTTP helpers
 packages/pipeline   dedupe → normalize → match → classify → decide → record; charter elicitation
+                    eval/ holds labelled fixtures and eval Directions (data only);
+                    src/eval/ holds the runner
 packages/adapters   gmail, outlook (Graph), gmessages (Matrix), calendar
 packages/server     Hono app, routes, auth, startup
 packages/cli        `mind` client for the local API
@@ -25,6 +27,8 @@ scripts             repo checks with no build step (check-licenses.mjs)
 - Adapters implement one contract (`start`/`stop`/optional `send`) and are
   in-process modules. A broken source logs "not configured" and returns; it must
   never take the other sources down.
+- Routes for the focus set and digest: `GET /goals`, `GET /digest`, and the settings
+  routes `/admin/focus`, `/admin/triage`, `/admin/digest`.
 - The server is the single source of truth. The extension holds no private copy
   of shared state.
 - The operator's Direction YAML (`~/.config/kIiYOSJe/mind/directions/`, or

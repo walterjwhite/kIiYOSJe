@@ -1,7 +1,9 @@
 # Steering updates
 
-`steering.patch` brings the policy steering files in line with what is built. It is a
-draft: nothing in `.kiro/steering` has been changed. Review it, then apply it yourself:
+**Applied 2026-11-25**, with the additions below merged by hand. Kept for the record.
+
+`steering.patch` brought the policy steering files in line with what was built. It was a
+draft until applied. To reapply on a fresh checkout, review it, then:
 
 ```bash
 git apply --check .kiro/specs/steering-updates/steering.patch   # confirms it applies

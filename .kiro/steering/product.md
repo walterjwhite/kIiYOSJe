@@ -39,6 +39,15 @@ design should change, not the prompts.
   `MIND_SEND_ENABLED=true`, and no pause flag. Any one gate stops a send.
 - Human approval in the Queue is the only place a send is authorized.
 - An empty draft is never auto-sent.
+- A message that mentions one of the operator's sensitive topics (legal, financial,
+  health by default, editable in Settings), or that contains known injection
+  phrasing, is held for the operator: never absorbed, drafted, or sent.
+- When the model is unavailable, a signal is stored and retried. It is never guessed.
+- A signal the model is confident is an advert, news, or a newsletter, and that needs nothing
+  back, is filed to the digest instead of the Queue. Your own Directions come first, and
+  anything with a deadline or a question is never filed. The digest is pulled, never pushed.
+- Sending needs the Sending switch (or `MIND_SEND_ENABLED`). Moving mail to Trash has its own
+  switch and gates, and is bounded by the Direction's autonomy.
 - No badge counts, status-bar counters, or notifications. Absence is the feature.
   A status-bar indicator that reports whether a request is in flight is not a
   counter: it reports activity, not an amount, and only while the operator is

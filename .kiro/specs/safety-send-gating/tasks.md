@@ -4,12 +4,12 @@ Source of truth for open work is GitHub Issues (`safety-gate` label). Items belo
 are checked only when shipped and tested.
 
 - [x] 1. Gates and pause exist and are tested with a fake adapter (STATUS.md P4)
-- [ ] 2. One-gate-off matrix test (issue: "Prove each send gate blocks a send on its own")
-- [ ] 3. Gates re-checked at send time with a test that flips a gate in between
-- [ ] 4. `send_intent` table, idempotency key, and crash-recovery test (issue: "Make sends idempotent and recoverable")
-- [ ] 5. Injection corpus of at least 20 fixtures (issue: "Add a prompt-injection regression corpus")
-- [ ] 6. Model failure defers, never absorbs or sends (see model-bounds issue)
-- [ ] 7. Demo data cannot reach a real adapter (issue: "Demo data can never reach a real adapter")
-- [ ] 8. Audit rows carry gate results, model id, prompt version
-- [ ] 9. Approve-after-edit requires fresh approval
+- [ ] 2. One-gate-off matrix test (issue: "Prove each send gate blocks a send on its own") (partial: packages/pipeline/src/autosend.test.ts turns off autonomy, kill switch, MIND_SEND_ENABLED and the draft one at a time; missing: adapter-capability-off case and a single matrix test)
+- [ ] 3. Gates re-checked at send time with a test that flips a gate in between (open: no code re-checks gates at send time and no test flips a gate in between; POST /actions/:id/send only checks the kill switch and adapter.send)
+- [ ] 4. `send_intent` table, idempotency key, and crash-recovery test (issue: "Make sends idempotent and recoverable") (open: no send_intent table, idempotency key or crash-recovery test in packages/ or migrations 0000-0019)
+- [ ] 5. Injection corpus of at least 20 fixtures (issue: "Add a prompt-injection regression corpus") (partial: scanForInjection in packages/pipeline/src/injection.ts, injection.test.ts, conversation-injection.test.ts; fewer than 20 fixtures)
+- [x] 6. Model failure defers, never absorbs or sends (see model-bounds issue) (done: packages/pipeline/src/ingest.ts, deferred-retry.test.ts "stored, not absorbed, and not judged": no thought, no action, signal stays new)
+- [ ] 7. Demo data cannot reach a real adapter (issue: "Demo data can never reach a real adapter") (partial: liveAdaptersAllowed refuses live adapters on demo.db, packages/server/src/index.ts, index.test.ts; demo replay uses a no-op adapter in packages/demo-data/src/replay.ts but no test asserts it cannot reach a real one)
+- [ ] 8. Audit rows carry gate results, model id, prompt version (partial: ingest event records promptVersions and ai calls, packages/pipeline/src/ingest.ts; no gate results recorded or asserted)
+- [ ] 9. Approve-after-edit requires fresh approval (open: PATCH /actions/:id edits the draft and keeps it proposed; no code or test requires fresh approval)
 - [ ] 10. No real adapter can send yet; verify one end to end against a live account in observe, then send (blocked on live-account verification)

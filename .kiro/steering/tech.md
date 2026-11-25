@@ -21,6 +21,10 @@
 | Validation | `zod` — one schema for config, HTTP, and LLM structured output                                                      |
 | LLM        | Vercel AI SDK (`ai`, `@ai-sdk/*`), plus ACP over stdio for `kiro-cli`/`copilot`                                     |
 | Logging    | `pino` (JSON; redact paths in `logger.ts` censor tokens, keys, cookies, and auth headers; never log message bodies) |
+| Resilience | `cockatiel`: timeout, retry, circuit breaker, concurrency cap for model calls                                      |
+| Text       | `stemmer` (word forms), `chrono-node` (deadlines), `email-reply-parser` (quotes, signatures), `email-addresses` (headers) |
+| Calendar   | `node-ical` (TZID, recurrence)                                                                                      |
+| Injection  | `@stackone/defender`, pattern layer only                                                                            |
 | Tests      | `vitest`, headless                                                                                                  |
 | UI         | VS Code extension: tree views + webviews, no framework                                                              |
 
@@ -49,6 +53,7 @@ npm run lint     # tsc --build, then Biome on files changed vs origin/main
 npm run lint:all # Biome lint rules over the whole tree
 npm run format   # Biome formatter
 npm run license:check   # offline license audit of the lockfile
+node packages/pipeline/dist/eval/cli.js   # evaluation report (after npx tsc --build); --live for the model
 sh scripts/build-server.sh
 bash scripts/build-extension.sh
 ```
