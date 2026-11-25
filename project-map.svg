@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="ui-monospace, Menlo, monospace">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#5b8def"/>
+    </marker>
+    <marker id="arrow-dim" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#556"/>
+    </marker>
+    <linearGradient id="pipe" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2a3550"/>
+      <stop offset="1" stop-color="#3d5a99"/>
+    </linearGradient>
+    <style>
+      .box { fill:#141a2b; stroke:#33415e; stroke-width:1.5; rx:10; }
+      .box-live { fill:#101d2e; stroke:#2f6f9f; }
+      .box-gate { fill:#241a10; stroke:#a06a2c; }
+      .title { fill:#e8eefc; font-size:15px; font-weight:700; }
+      .sub { fill:#8fa0c4; font-size:11px; }
+      .tag { fill:#0d1526; font-size:10px; }
+      .flow { stroke:url(#pipe); stroke-width:2; fill:none; stroke-dasharray:6 6;
+              animation: march 1.2s linear infinite; }
+      .flow-dim { stroke:#33415e; stroke-width:1.5; fill:none; stroke-dasharray:4 6;
+                  animation: march 2.4s linear infinite; }
+      @keyframes march { to { stroke-dashoffset: -24; } }
+      .pulse { animation: pulse 2.4s ease-in-out infinite; transform-origin:center; transform-box:fill-box; }
+      @keyframes pulse { 0%,100% { opacity:.55 } 50% { opacity:1 } }
+      .blink { animation: blink 1.6s ease-in-out infinite; }
+      @keyframes blink { 0%,100% { opacity:.35 } 50% { opacity:1 } }
+      .dot { fill:#7fd4ff; }
+      .good { fill:#5fd68b; }
+      .warn { fill:#ffcf6b; }
+      .bad  { fill:#ff7d7d; }
+      text { user-select:none; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="760" fill="#0b0f1c"/>
+
+  <!-- ============ TITLE ============ -->
+  <text x="40" y="42" class="title" font-size="22">mind — project map</text>
+  <text x="40" y="64" class="sub">a policy layer over the channels you are reachable on. not an inbox client.</text>
+  <text x="40" y="84" class="sub" fill="#5fd68b">observe week running since 2026-11-23 · all Directions at autonomy: observe · MIND_SEND_ENABLED=false</text>
+
+  <!-- ============ SOURCES ============ -->
+  <text x="40" y="126" class="sub" fill="#8fa0c4">SIGNALS IN (adapters, observe-only)</text>
+  <g>
+    <rect class="box" x="40"  y="136" width="150" height="34" rx="8"/><text x="115" y="158" class="sub" text-anchor="middle">Gmail · Outlook</text>
+    <rect class="box" x="40"  y="178" width="150" height="34" rx="8"/><text x="115" y="200" class="sub" text-anchor="middle">Calendar (Google·ICS)</text>
+    <rect class="box" x="40"  y="220" width="150" height="34" rx="8"/><text x="115" y="242" class="sub" text-anchor="middle">GitHub PRs / issues</text>
+    <rect class="box" x="40"  y="262" width="150" height="34" rx="8"/><text x="115" y="284" class="sub" text-anchor="middle">SMS via Matrix bridge</text>
+    <rect class="box" x="40"  y="304" width="150" height="34" rx="8"/><text x="115" y="326" class="sub" text-anchor="middle">Jira · Google Messages</text>
+  </g>
+
+  <!-- ============ PIPELINE ============ -->
+  <text x="280" y="126" class="sub" fill="#8fa0c4">ATTENTION PIPELINE</text>
+  <g>
+    <rect class="box box-live" x="280" y="136" width="130" height="60" rx="10"/>
+    <text x="345" y="160" class="title" text-anchor="middle" font-size="13">Signal</text>
+    <text x="345" y="178" class="sub" text-anchor="middle">dedupe · normalize</text>
+
+    <rect class="box box-live" x="280" y="226" width="130" height="60" rx="10"/>
+    <text x="345" y="250" class="title" text-anchor="middle" font-size="13">Classify</text>
+    <text x="345" y="268" class="sub" text-anchor="middle">model call · queued</text>
+
+    <rect class="box box-live" x="280" y="316" width="130" height="60" rx="10"/>
+    <text x="345" y="340" class="title" text-anchor="middle" font-size="13">Decide</text>
+    <text x="345" y="358" class="sub" text-anchor="middle">match Directions</text>
+  </g>
+  <path class="flow" d="M190,153 H275" marker-end="url(#arrow)"/>
+  <path class="flow" d="M190,195 H275" marker-end="url(#arrow)"/>
+  <path class="flow" d="M190,237 H275" marker-end="url(#arrow)"/>
+  <path class="flow" d="M190,279 H275" marker-end="url(#arrow)"/>
+  <path class="flow" d="M190,321 H275" marker-end="url(#arrow)"/>
+  <path class="flow" d="M345,196 V222" marker-end="url(#arrow)"/>
+  <path class="flow" d="M345,286 V312" marker-end="url(#arrow)"/>
+
+  <!-- traveling dot through pipeline -->
+  <circle class="dot" r="4">
+    <animateMotion dur="3s" repeatCount="indefinite"
+      path="M190,153 H275 V256 H410 V346 H500"/>
+    <animate attributeName="opacity" values="1;.2;1" dur="3s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- ============ DIRECTIONS ============ -->
+  <rect class="box" x="460" y="136" width="190" height="60" rx="10"/>
+  <text x="555" y="160" class="title" text-anchor="middle" font-size="13">Directions (YAML in git)</text>
+  <text x="555" y="178" class="sub" text-anchor="middle">policy is code · previewable · diffable</text>
+  <path class="flow" d="M410,256 H455" marker-end="url(#arrow)"/>
+  <path class="flow" d="M410,346 H455" marker-end="url(#arrow)"/>
+
+  <!-- ============ DECISION ============ -->
+  <rect class="box" x="460" y="236" width="190" height="60" rx="10"/>
+  <text x="555" y="260" class="title" text-anchor="middle" font-size="13">Thought</text>
+  <text x="555" y="278" class="sub" text-anchor="middle">absorbed · disputed · unmatched</text>
+
+  <!-- ============ GATES ============ -->
+  <text x="720" y="126" class="sub" fill="#8fa0c4">SEND / WRITE GATES (hard limits)</text>
+  <g>
+    <rect class="box box-gate" x="720" y="136" width="200" height="42" rx="10"/>
+    <text x="820" y="155" class="title" text-anchor="middle" font-size="12">Send gate</text>
+    <text x="820" y="170" class="sub" text-anchor="middle">MIND_SEND_ENABLED · pause · empty-draft</text>
+
+    <rect class="box box-gate" x="720" y="188" width="200" height="42" rx="10"/>
+    <text x="820" y="207" class="title" text-anchor="middle" font-size="12">Trash gate</text>
+    <text x="820" y="222" class="sub" text-anchor="middle">"Allow moving mail to Trash" opt-in</text>
+
+    <rect class="box box-gate" x="720" y="240" width="200" height="42" rx="10"/>
+    <text x="820" y="259" class="title" text-anchor="middle" font-size="12">Confidence floor</text>
+    <text x="820" y="274" class="sub" text-anchor="middle">low confidence → surface, never act</text>
+  </g>
+  <path class="flow-dim" d="M650,266 H715" marker-end="url(#arrow-dim)"/>
+
+  <!-- ============ OUTCOMES ============ -->
+  <text x="990" y="126" class="sub" fill="#8fa0c4">WHAT YOU SEE (nothing pushed)</text>
+  <g>
+    <rect class="box" x="990" y="136" width="170" height="52" rx="10"/>
+    <text x="1075" y="157" class="title" text-anchor="middle" font-size="12">Queue (drafts)</text>
+    <text x="1075" y="175" class="sub" text-anchor="middle">approve or discard each</text>
+
+    <rect class="box" x="990" y="200" width="170" height="52" rx="10"/>
+    <text x="1075" y="221" class="title" text-anchor="middle" font-size="12">Digest / Brief</text>
+    <text x="1075" y="239" class="sub" text-anchor="middle">filed noise, one read</text>
+
+    <rect class="box" x="990" y="264" width="170" height="52" rx="10"/>
+    <text x="1075" y="285" class="title" text-anchor="middle" font-size="12">Focus set</text>
+    <text x="1075" y="303" class="sub" text-anchor="middle">what still needs you</text>
+
+    <rect class="box" x="990" y="328" width="170" height="42" rx="10" stroke="#5fd68b"/>
+    <text x="1075" y="347" class="title" text-anchor="middle" font-size="12" fill="#5fd68b">Absorbed</text>
+    <text x="1075" y="362" class="sub" text-anchor="middle">silent · reversible · logged</text>
+  </g>
+  <path class="flow" d="M920,157 H985" marker-end="url(#arrow)"/>
+  <path class="flow" d="M920,209 H985" marker-end="url(#arrow)"/>
+  <path class="flow" d="M920,261 H985" marker-end="url(#arrow)"/>
+  <path class="flow" d="M920,282 H985" marker-end="url(#arrow)"/>
+
+  <!-- pulses on live nodes -->
+  <circle class="pulse blink" cx="345" cy="166" r="4" fill="#7fd4ff"/>
+  <circle class="pulse blink" cx="555" cy="286" r="4" fill="#7fd4ff" style="animation-delay:.6s"/>
+  <circle class="pulse blink" cx="820" cy="282" r="4" fill="#ffcf6b" style="animation-delay:1.1s"/>
+
+  <!-- ============ LEDGER ============ -->
+  <rect class="box" x="40" y="420" width="1120" height="90" rx="10"/>
+  <text x="60" y="446" class="title" font-size="14">The ledger — why this can be trusted</text>
+  <text x="60" y="470" class="sub">every decision writes one actions row + one events row (Direction, gate results, no content)</text>
+  <text x="60" y="490" class="sub">one ledger across channels a mail app cannot follow · absorbed counts only when the other side answers</text>
+  <text x="60" y="510" class="sub" fill="#8fa0c4">unmatched → surface to you · disputed → carry the blocker, never a plausible wrong draft</text>
+
+  <!-- ============ METRIC ============ -->
+  <rect class="box" x="40" y="530" width="540" height="200" rx="10"/>
+  <text x="60" y="556" class="title" font-size="14">The one metric that matters</text>
+  <text x="60" y="578" class="sub">absorb rate = absorbed ÷ all signals, plotted vs Directions in force</text>
+  <text x="60" y="598" class="sub" fill="#ffcf6b">it is designed to go down. flat curve while Directions grow = thesis wrong.</text>
+  <!-- mini chart -->
+  <g transform="translate(70,615)">
+    <line x1="0" y1="140" x2="480" y2="140" stroke="#33415e"/>
+    <line x1="0" y1="0" x2="0" y2="140" stroke="#33415e"/>
+    <text x="-28" y="144" class="sub">0%</text>
+    <text x="-28" y="16" class="sub">100%</text>
+    <polyline points="0,130 80,120 160,105 240,88 320,70 400,52 480,40"
+              fill="none" stroke="#5fd68b" stroke-width="2.5" stroke-dasharray="8 4">
+      <animate attributeName="stroke-dashoffset" from="24" to="0" dur="1.2s" repeatCount="indefinite"/>
+    </polyline>
+    <text x="380" y="30" class="sub" fill="#5fd68b">target ≥60% · override &lt;20%</text>
+    <text x="0" y="156" class="sub">week 1</text>
+    <text x="440" y="156" class="sub">coverage →</text>
+  </g>
+
+  <!-- ============ NEXT ============ -->
+  <rect class="box" x="620" y="530" width="540" height="200" rx="10"/>
+  <text x="640" y="556" class="title" font-size="14">Where it stands — 2026-11-24</text>
+  <text x="640" y="580" class="sub good">✓ shipped: pipeline, gates, preview, coverage, undo, explain, adapters</text>
+  <text x="640" y="600" class="sub good">✓ on_absorb trash rule implemented (issue #16, awaiting PR review)</text>
+  <text x="640" y="620" class="sub warn">◐ live eval: qwen3:4b misses hard cases — keep all Directions observe/draft</text>
+  <text x="640" y="640" class="sub warn">◐ observe week in progress — needs ~1 week of real data before judging</text>
+  <text x="640" y="660" class="sub">→ next by value: goal charters (#9) · adapter contract suite · meetings surfacing</text>
+  <text x="640" y="680" class="sub" fill="#556">deferred: multi-user · call handling · FTS5 · KB (separate product)</text>
+  <text x="640" y="700" class="sub" fill="#ff7d7d">not verified: extension clicks, real send, real phone pairing, Windows packs</text>
+
+  <!-- ============ FOOTER ============ -->
+  <text x="40" y="745" class="sub" fill="#556">DIRECTION.md §2 is the product: absence is the feature. no badges, no push, no chat, no hosted mode.</text>
+</svg>
