@@ -9,6 +9,11 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Forwarded messages and legal footers are handled before the AI reads a message. A forward keeps the
+  note above it, then the forwarded sender's name, date and subject and the first 1,500 characters of its text
+  (To, Cc, and addresses are dropped). A confidentiality or legal footer is removed, so its wording no longer
+  holds a message under a sensitive topic. The stored message is unchanged. The signal trace says "Forwarded" and
+  "Legal footer removed".
 - A draft action records the prompt versions and the model that wrote it (`actions.prompt_versions`,
   `actions.model_id`, migration `0020`). Existing actions are filled in from their `signal.processed`
   event. The signal trace shows "Prompt versions" for each decision, and `mind explain` includes both

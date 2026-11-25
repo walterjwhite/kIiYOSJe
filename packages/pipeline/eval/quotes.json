@@ -49,9 +49,9 @@
   },
   {
     "id": "forwarded",
-    "note": "Forwarded message: the operator wrote one line on top",
+    "note": "Forwarded message: the note, then the forwarded sender name, date, subject and text; To and addresses dropped",
     "raw": "FYI, please handle this.\n\n---------- Forwarded message ---------\nFrom: Kim Vo <kim@vendor.test>\nDate: Mon, Mar 2, 2026 at 8:00 AM\nSubject: Invoice 1001\nTo: Sam Lee <sam@corp.test>\n\nYour invoice is attached.\n",
-    "expected": "FYI, please handle this."
+    "expected": "FYI, please handle this.\n\n[Forwarded message]\n\nFrom: Kim Vo\nDate: Mon, Mar 2, 2026 at 8:00 AM\nSubject: Invoice 1001\n\nYour invoice is attached."
   },
   {
     "id": "disclaimer",

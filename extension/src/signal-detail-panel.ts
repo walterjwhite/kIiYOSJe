@@ -615,6 +615,14 @@ export function renderEventDetail(kind: string, payload: Record<string, unknown>
     if (payload["answerBlocker"]) {
       parts.push(`<strong>Blocker:</strong> ${esc(String(payload["answerBlocker"]))}`);
     }
+    if (payload["forwarded"] === true) {
+      parts.push(
+        "<strong>Forwarded:</strong> yes, the forwarded text was read (first 1,500 characters)",
+      );
+    }
+    if (payload["disclaimer"] === true) {
+      parts.push("<strong>Legal footer:</strong> removed before the AI read the message");
+    }
     const versions = promptVersionsText(payload["promptVersions"]);
     if (versions) parts.push(`<strong>Prompt versions:</strong> ${esc(versions)}`);
     if (

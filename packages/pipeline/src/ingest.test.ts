@@ -591,6 +591,53 @@ describe("ingest: sensitive topics", () => {
     expect(event?.payload).not.toContain("surgery");
   });
 
+  it("is not held by the legal wording of a footer disclaimer, and records that one was cut", async () => {
+    const db = setup("absorb", 0.5);
+    const withFooter: NewSignal = {
+      ...signal,
+      externalId: "m-footer",
+      body: [
+        "Lunch on Thursday?",
+        "",
+        "PRIVILEGED NOTICE: this message may contain attorney-client privileged information.",
+        "If you are not the intended recipient, delete it.",
+      ].join("\n"),
+    };
+    const result = await ingest(db, withFooter, new AdapterRegistry(), overrides("Yes."));
+    expect(result.disposition).toBe("absorbed");
+    const event = db
+      .select()
+      .from(schema.events)
+      .all()
+      .find((e) => e.kind === "signal.processed");
+    const payload = JSON.parse(event?.payload ?? "{}") as {
+      disclaimer: boolean;
+      forwarded: boolean;
+    };
+    expect(payload).toMatchObject({ disclaimer: true, forwarded: false });
+    expect(event?.payload).not.toContain("attorney");
+  });
+
+  it("reads a forwarded message and records that it was forwarded", async () => {
+    const db = setup("absorb", 0.5);
+    const forwarded: NewSignal = {
+      ...signal,
+      externalId: "m-fwd",
+      body: "Please handle.\n\n---------- Forwarded message ---------\nFrom: Kim <kim@vendor.test>\nSubject: Invoice\n\nPlease pay it.",
+    };
+    await ingest(db, forwarded, new AdapterRegistry(), overrides("On it."));
+    const event = db
+      .select()
+      .from(schema.events)
+      .all()
+      .find((e) => e.kind === "signal.processed");
+    expect(JSON.parse(event?.payload ?? "{}")).toMatchObject({
+      forwarded: true,
+      disclaimer: false,
+    });
+    expect(event?.payload).not.toContain("vendor.test");
+  });
+
   it("follows the operator's list: a topic switched off no longer holds", async () => {
     writeSensitiveSettings({
       topics: [{ name: "health", keywords: ["surgery"], enabled: false }],

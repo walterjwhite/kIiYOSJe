@@ -8,8 +8,13 @@
  * dependencies), which understands Gmail, Apple Mail, and Outlook headers in
  * several languages, "-----Original Message-----", and signatures. On a
  * 15-case set of synthetic message shapes it matched 13 against 6 for the earlier
- * hand-written stripper and 9 for `planer` (`.kiro/specs/build-vs-buy`). It does
- * not remove a forwarded message or a legal disclaimer, so those stay.
+ * hand-written stripper and 9 for `planer` (`.kiro/specs/build-vs-buy`).
+ *
+ * A forwarded message is still read: the note above it, then the forwarded sender's
+ * name, date and subject, then at most MAX_FORWARDED_CHARS of its text. Legal
+ * disclaimers are removed. The result says whether either was found (`forwarded`,
+ * `disclaimer`), so a disclaimer's "confidential, legal" wording cannot trip a sensitive
+ * topic, and the trace can say what was cut. The stored signal body is never changed.
  *
  * Nothing is ever lost silently: when the parser leaves nothing visible, the
  * earlier line-based stripper decides, and if that also leaves nothing, the
@@ -22,6 +27,76 @@ export interface Normalized {
   body: string;
   deadlines: string[];
   commitments: string[];
+  /** The message forwards another one. */
+  forwarded: boolean;
+  /** A legal or confidentiality disclaimer was removed from the text. */
+  disclaimer: boolean;
+}
+
+/** How much of a forwarded message the classifier reads. */
+export const MAX_FORWARDED_CHARS = 1500;
+
+/** Gmail, Thunderbird, and Apple Mail forward markers. A quoted marker (starting ">") is not one. */
+const FORWARD_MARKER_RE =
+  /^[ \t]*(?:-{3,}\s*Forwarded message\s*-{3,}|Begin forwarded message:)[ \t]*$/im;
+
+/** Phrases that open the boilerplate legal and confidentiality paragraphs mail systems append. */
+const DISCLAIMER_RES: readonly RegExp[] = [
+  /\b(?:this|the) (?:e-?mail|message|communication)\b[^.]{0,80}\b(?:is|are|may be|may contain|contains)\s+(?:intended|confidential|privileged)/i,
+  /\bif you (?:are not the intended|have received this [^.]{0,40}in error|received this [^.]{0,40}in error)/i,
+  /\bintended (?:solely )?for the (?:use of the )?(?:individual|addressee|recipient|named)/i,
+  /\b(?:confidentiality|privilege[d]?|legal) (?:notice|disclaimer)\b/i,
+  /^\s*disclaimer\s*:/i,
+  /\bplease (?:consider|think of) the environment before printing\b/i,
+  /\bunauthori[sz]ed (?:use|review|disclosure|distribution|copying)\b/i,
+];
+
+/**
+ * Drops paragraphs that are boilerplate disclaimers. If nothing but disclaimer
+ * would be left, the text is returned as it was, so a message is never emptied.
+ */
+function stripDisclaimers(text: string): { text: string; found: boolean } {
+  const paragraphs = text.split(/\n\s*\n/);
+  const kept = paragraphs.filter((p) => !DISCLAIMER_RES.some((re) => re.test(p)));
+  if (kept.length === paragraphs.length || kept.join("").trim() === "") {
+    return { text, found: false };
+  }
+  return { text: kept.join("\n\n").trim(), found: true };
+}
+
+/** A name without the address: "Pat Example <pat@example.com>" becomes "Pat Example". */
+function displayName(value: string): string {
+  const name = value
+    .replace(/<[^>]*>/g, "")
+    .replace(/["']/g, "")
+    .trim();
+  return name === "" ? "(unknown sender)" : name;
+}
+
+/**
+ * The part after a forward marker: its From, Date, and Subject lines (not To or Cc,
+ * which carry other people's addresses) and its text, cut to MAX_FORWARDED_CHARS.
+ */
+function readForwarded(raw: string): { text: string; disclaimer: boolean } {
+  const lines = raw.split("\n").map((line) => line.replace(/^[ \t]*>[ >\t]*/, ""));
+  const header: string[] = [];
+  let i = 0;
+  // Skip blank lines between the marker and the header, then read "Name: value" lines.
+  while (i < lines.length && (lines[i] ?? "").trim() === "") i++;
+  for (; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    const m = /^(From|Date|Sent|Subject|To|Cc|Bcc|Reply-To):\s*(.*)$/i.exec(line);
+    if (!m) break;
+    const field = (m[1] ?? "").toLowerCase();
+    const value = m[2] ?? "";
+    if (field === "from") header.push(`From: ${displayName(value)}`);
+    else if (field === "date" || field === "sent") header.push(`Date: ${value.trim()}`);
+    else if (field === "subject") header.push(`Subject: ${value.trim()}`);
+  }
+  const content = lines.slice(i).join("\n").trim();
+  const stripped = stripDisclaimers(content);
+  const text = [...header, "", stripped.text.slice(0, MAX_FORWARDED_CHARS)].join("\n").trim();
+  return { text, disclaimer: stripped.found };
 }
 
 const QUOTE_LINE_RE = /^>/;
@@ -54,6 +129,34 @@ function stripQuoteLines(rawBody: string): string {
 }
 
 export function normalize(rawBody: string): Normalized {
+  const marker = FORWARD_MARKER_RE.exec(rawBody);
+  if (marker) {
+    const note = normalizeText(rawBody.slice(0, marker.index));
+    const forwarded = readForwarded(rawBody.slice(marker.index + marker[0].length));
+    const noteStripped = stripDisclaimers(note);
+    const body = [noteStripped.text, "[Forwarded message]", forwarded.text]
+      .filter((part) => part !== "")
+      .join("\n\n");
+    return {
+      body,
+      deadlines: [],
+      commitments: [],
+      forwarded: true,
+      disclaimer: noteStripped.found || forwarded.disclaimer,
+    };
+  }
+  const stripped = stripDisclaimers(normalizeText(rawBody));
+  return {
+    body: stripped.text,
+    deadlines: [],
+    commitments: [],
+    forwarded: false,
+    disclaimer: stripped.found,
+  };
+}
+
+/** Quoted earlier messages and signatures removed. */
+function normalizeText(rawBody: string): string {
   let body = "";
   try {
     body = new EmailReplyParser().read(rawBody).getVisibleText().trim();
@@ -63,5 +166,5 @@ export function normalize(rawBody: string): Normalized {
   }
   if (body === "") body = stripQuoteLines(rawBody);
   if (body === "") body = rawBody.trim();
-  return { body, deadlines: [], commitments: [] };
+  return body;
 }

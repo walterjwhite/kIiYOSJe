@@ -7,7 +7,7 @@
 - [x] 3b. `/health` reports the circuit state, calls running and queued, and signals held
 - [x] 4. Quote and signature stripping: `email-reply-parser` chosen on 15 synthetic cases (13 against 6 and 9)
 - [ ] 4a. Run the same comparison on a week of real mail shapes (redacted) before trusting the 13 of 15; the cases are synthetic
-- [ ] 4b. A forwarded message and a legal disclaimer are still kept; decide whether either should be stripped
+- [x] 4b. Forwarded message: read (note, then forwarded name, date, subject, first 1,500 characters), flagged `forwarded`. Legal disclaimer: removed, flagged `disclaimer`. Both flags are booleans on `signal.processed` (`normalize.ts`, `normalize-forward.test.ts`)
 - [x] 5. Deadline grounding with `chrono-node` against `receivedAt`
 - [x] 5a. Covered by ingest tests that fail without the grounding (a 2023 model date, and a date from the text). The evaluation set scores disposition, not dates, so it is not the place for it
 - [x] 6. Address parsing with `email-addresses` in the Gmail mapper (Outlook needs none)

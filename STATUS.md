@@ -77,7 +77,9 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
 2. **Synonyms** are not matched ("bill" for "invoice"). Word forms are; synonyms go in
    `matchPrompt` (`sensitive-topics`).
 3. **A message that escapes the data tags** is not detected; the gates hold (`eval-harness`).
-4. **Forwarded messages and legal disclaimers** are not stripped (`build-vs-buy` 4b).
+4. **Forwarded messages and legal disclaimers** are handled by phrase lists, tested on synthetic
+   shapes only. A disclaimer in an unusual wording stays in the text; a forward in Outlook's
+   header-only form (no marker line) is read as ordinary text (`build-vs-buy` 4b).
 5. **Adapter contract test suite** does not exist.
 6. **Meetings**: an event is not shown when preparation is due or it is imminent
    (`focus-and-triage` task 12).

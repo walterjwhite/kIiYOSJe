@@ -135,7 +135,11 @@ export async function ingest(
   }
 
   // ── 2. Normalize ─────────────────────────────────────────────────────────
-  const { body: normalizedBody } = normalize(signal.body);
+  const {
+    body: normalizedBody,
+    forwarded: wasForwarded,
+    disclaimer: hadDisclaimer,
+  } = normalize(signal.body);
 
   const now = new Date().toISOString();
 
@@ -755,6 +759,9 @@ export async function ingest(
         escalateBy,
         category: classifierOut.category ?? "other",
         promptVersions: { classify: CLASSIFY_PROMPT_VERSION, draft: DRAFT_PROMPT_VERSION },
+        // What normalize cut or marked. Booleans only: nothing from the text or the forwarded sender.
+        forwarded: wasForwarded,
+        disclaimer: hadDisclaimer,
         deadlineSource: deadline.source,
         deadlineDropped: deadline.droppedModelDate,
         sensitive,
