@@ -373,6 +373,9 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- The Signal screen showed a blank white box for "Show original HTML". Double quotes in
+  the email ended the frame's `srcdoc` attribute at the first one, so nothing rendered.
+  Quotes are now escaped; the frame is still sandboxed with no scripts.
 - Goal charter: when the model call fails, the error now says why, by class and status
   code only (for example `AI_APICallError 401`, or `ZodError` for an answer that was not
   valid), where it used to say only that the model could not be reached. The failure is

@@ -1,12 +1,13 @@
-import { jsonToHtml } from "./json-html.js";
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { statusIndicator } from "./status-indicator.js";
-import { extractLink } from "./link-extract.js";
 import { channelLabel } from "./format.js";
+import { htmlBodyFrame } from "./html-frame.js";
+import { jsonToHtml } from "./json-html.js";
+import { extractLink } from "./link-extract.js";
 import { acknowledgeSignal, openLinkAction } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
-import { SectionPanel, esc } from "./webview-base.js";
+import { statusIndicator } from "./status-indicator.js";
+import { esc, SectionPanel } from "./webview-base.js";
 
 interface Signal {
   id: string;
@@ -505,7 +506,7 @@ export class SignalDetailPanel extends SectionPanel {
             }
             ${
               showingHtml
-                ? `<iframe class="html-body-frame" sandbox="" srcdoc="${esc(signal.htmlBody ?? "")}"></iframe>`
+                ? htmlBodyFrame(signal.htmlBody ?? "")
                 : `<p class="card">${esc(signal.body)}</p>`
             }`
           : ""
