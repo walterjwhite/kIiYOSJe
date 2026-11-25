@@ -224,10 +224,12 @@ function setup() {
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: MIGRATIONS_DIR });
   // The registry has no adapters, so a send is impossible in this test.
-  return { db, app: buildApp(db, new AdapterRegistry()) };
+  const registry = new AdapterRegistry();
+  return { db, registry, app: buildApp(db, registry) };
 }
 
 let app: ReturnType<typeof setup>["app"];
+let registry: ReturnType<typeof setup>["registry"];
 let db: ReturnType<typeof setup>["db"];
 
 const DRAFT = {
@@ -263,6 +265,7 @@ beforeAll(() => {
   const started = setup();
   db = started.db;
   app = started.app;
+  registry = started.registry;
   // The extension's apiFetch talks HTTP; the real app is the server.
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -1204,6 +1207,92 @@ describe("Digest", () => {
     expect(row("dg-a")?.reviewedAt).not.toBeNull();
     expect(row("dg-b")?.reviewedAt).toBeNull();
     expect(host.state.html).toContain("Newsletter dg-b");
+  });
+});
+
+describe("Moved to Trash belongs in the Digest, not the Queue", () => {
+  const seedMoved = (id: string, subject: string, hoursAgo: number) => {
+    db.insert(signals)
+      .values({
+        id: `${id}-sig`,
+        adapter: "gmail",
+        externalId: `gm-${id}`,
+        sender: "notifications@github.test",
+        recipients: "[]",
+        kind: "email",
+        subject,
+        body: "Body",
+        receivedAt: new Date().toISOString(),
+        disposition: "promoted",
+        reviewedAt: new Date().toISOString(),
+        dedupeKey: `message-id:octo/app/pull/${id}@github.com`,
+      })
+      .run();
+    db.insert(actions)
+      .values({
+        id: `${id}-act`,
+        signalId: `${id}-sig`,
+        kind: "trash",
+        payload: JSON.stringify({ key: "pr:octo/app#9", state: "merged", rule: "pr_closed" }),
+        status: "trashed",
+        adapter: "gmail",
+        sentAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(),
+      })
+      .run();
+  };
+
+  it("keeps mail already moved out of the Queue", async () => {
+    seedMoved("mv-queue", "Moved away quietly (PR #9)", 1);
+    QueuePanel.show();
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    expect(host.state.html).not.toContain("Moved to Trash");
+    expect(host.state.html).not.toContain("Moved away quietly");
+    expect(host.state.html).not.toContain('data-action="resolutionRestore"');
+  });
+
+  it("lists mail moved in the last day in the Digest, with Restore, and nothing older", async () => {
+    seedMoved("mv-fresh", "Fresh move (PR #9)", 2);
+    seedMoved("mv-old", "Old move (PR #9)", 30);
+    DigestPanel.show();
+    await waitFor(() => host.state.html.includes("Fresh move (PR #9)"), "the moved mail");
+    expect(host.state.html).toContain("Moved to Trash");
+    expect(host.state.html).toContain("Pull request merged");
+    expect(host.state.html).toContain('data-action="restore" data-id="mv-fresh-act"');
+    expect(host.state.html).not.toContain("Old move (PR #9)");
+    // Moved mail is not "waiting": the Digest is not shown as empty because of it.
+    expect(host.state.html).not.toContain("Nothing waiting");
+  });
+
+  it("restores a move from the Digest, and it leaves the list", async () => {
+    const untrashed: string[] = [];
+    registry.register({
+      id: "gmail",
+      capabilities: { canSend: false, canStream: false, canTrash: true },
+      async start() {},
+      async stop() {},
+      async trash() {},
+      async untrash(externalId: string) {
+        untrashed.push(externalId);
+      },
+    });
+    try {
+      seedMoved("mv-restore", "Restore me (PR #9)", 1);
+      DigestPanel.show();
+      await waitFor(() => host.state.html.includes("Restore me (PR #9)"), "the moved mail");
+      send({ command: "restore", id: "mv-restore-act" });
+      await waitFor(() => !host.state.html.includes("Restore me (PR #9)"), "it left the list");
+      expect(untrashed).toEqual(["gm-mv-restore"]);
+      expect(
+        db
+          .select()
+          .from(actions)
+          .all()
+          .find((a) => a.id === "mv-restore-act")?.status,
+      ).toBe("restored");
+    } finally {
+      registry.unregister("gmail");
+    }
   });
 });
 

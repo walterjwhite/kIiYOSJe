@@ -28,7 +28,7 @@ The pipeline decides; the adapters only read state and perform a requested write
 | `trash(id)`, `untrash(id)`  | `packages/adapters/src/gmail/client.ts`                | `POST users/me/messages/{id}/trash` and `/untrash`; `canTrash: true`                                                                                               |
 | `decideResolution(...)`     | `packages/pipeline/src/resolve.ts`                     | pure; returns `observe` / `acknowledge` / `propose-trash` / `trash` / `blocked(gate)`                                                                              |
 | tick                        | `packages/server/src/pr-resolution.ts`                 | started with the other jobs in `startServer()`; skipped when no GitHub adapter                                                                                     |
-| Queue action                | extension Queue + `/actions`                           | "Move to Trash" for `propose-trash`; "Restore from Trash" after a move                                                                                             |
+| Queue action                | extension Queue + `/actions`                           | "Move to Trash" for `propose-trash`; "Restore" for mail moved in the last day is in the Digest, not the Queue                                                                                             |
 
 ## Gates (Requirement 4)
 

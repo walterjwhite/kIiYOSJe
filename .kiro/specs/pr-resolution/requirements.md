@@ -84,7 +84,7 @@ to repeat.
 1. Every resolution SHALL write one `actions` row and one `events` row
    (`signal.resolved`): the signal id, the key, the PR or issue state, the rule, and what
    was done or would have been done. No subject, body, or address.
-2. A signal moved to Trash SHALL offer "Restore from Trash" while Gmail still has
+2. A signal moved to Trash SHALL offer "Restore" in the Digest (not the Queue: it is news, not a decision) while Gmail still has
    it (Gmail's `untrash`), and acknowledging SHALL be undoable as it is today.
 3. `/health` SHALL report the PR check as part of the GitHub adapter's state.
 

@@ -94,7 +94,7 @@ The Direction absorbs the email without drafting a reply, then the same autonomy
 and Trash gates apply as above. It acts only on absorbed email: a low-confidence
 match, a sensitive topic, a possible injection, a calendar event, and a signal
 that belongs to a Thought are left alone. Trash is not permanent: Gmail keeps it
-30 days and the Queue offers "Restore from Trash". The rule applies once per
+30 days, and the Digest lists mail moved in the last day with a Restore button. The rule applies once per
 email, when the pass first sees it (every five minutes), so changing the
 Direction's autonomy later does not revisit mail already seen. See
 `directions/work/promotions.yaml`.

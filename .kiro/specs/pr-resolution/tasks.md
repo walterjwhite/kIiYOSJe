@@ -6,7 +6,7 @@
 - [x] 4. Gmail `trash()` and `untrash()`, `canTrash: true`; no new scope
 - [x] 5. `decideResolution()`: autonomy bounds and the six gates, each named when it fails
 - [x] 6. Server tick: candidates, states, decisions, one `actions` and one `events` row each, intent before the call
-- [x] 7. Queue: "Move to Trash" for proposals, "Restore from Trash" after a move
+- [x] 7. Queue: "Move to Trash" for proposals, "Restore" after a move, in the Digest
 - [x] 8. Sample Directions: `resolve` on `work/github-prs.yaml`; new `work/github-notifications.yaml` at `observe`
 - [x] 8a. Settings "Sending": "Let Directions send replies on their own" and "Allow moving mail to Trash", off by default, env wins when set, master token only, confirm on enable, event on change (approved by the operator)
 - [x] 9. Docs: README (the settings, `MIND_MAILBOX_WRITE_ENABLED`, the rule), `LIVE.md`, `.env.example`, `privacy-data.md`, CHANGELOG

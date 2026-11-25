@@ -1,8 +1,9 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { ago } from "./format.js";
-import { QueuePanel } from "./queue-panel.js";
 import { acknowledgeSignal } from "./queue-actions.js";
+import { QueuePanel } from "./queue-panel.js";
+import { type Resolution, recentMoves, resolutionWhat } from "./resolutions.js";
 import { esc, SectionPanel } from "./webview-base.js";
 
 interface DigestItem {
@@ -34,10 +35,14 @@ const CATEGORY_LABEL: Record<string, string> = {
  * newsletters that needed nothing. Opened when the operator chooses, typically
  * at the end of the day. Items matching the operator's interests come first,
  * muted ones last, and nothing is removed. Reading the digest marks it read.
+ *
+ * It also lists mail mind moved to Trash in the last day, with Restore. That is
+ * news, not a decision, so it waits here instead of in the Queue.
  */
 export class DigestPanel extends SectionPanel {
   private static current: DigestPanel | undefined;
   private digest: Digest = { forYou: [], news: [], adverts: [], total: 0 };
+  private moved: Resolution[] = [];
   private loadError: string | undefined;
   private busy = false;
 
@@ -53,7 +58,10 @@ export class DigestPanel extends SectionPanel {
   private constructor() {
     super("mind.digest", "Digest — mind");
     // Reload when the server records something shown here (live-events.ts).
-    this.followEvents(["signal.processed", "signal.unfiled", "digest."], () => void this.load());
+    this.followEvents(
+      ["signal.processed", "signal.unfiled", "digest.", "signal.trashed", "signal.trash_restored"],
+      () => void this.load(),
+    );
     this.load();
   }
 
@@ -69,6 +77,7 @@ export class DigestPanel extends SectionPanel {
     else if (m.command === "open" && m.id) {
       void vscode.commands.executeCommand("mind.signal.open", m.id);
     } else if (m.command === "unfile" && m.id) void this.unfile(m.id);
+    else if (m.command === "restore" && m.id) void this.restore(m.id);
     else if (m.command === "ack" && m.id) void this.ack(m.id);
   }
 
@@ -82,6 +91,17 @@ export class DigestPanel extends SectionPanel {
     await this.load();
   }
 
+  /** Takes a message mind moved to Trash back out. Only a move listed here can be restored. */
+  private async restore(id: string): Promise<void> {
+    if (!this.moved.some((r) => r.id === id)) return;
+    try {
+      await apiFetch(`/resolutions/${encodeURIComponent(id)}/restore`, { method: "POST" });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not restore it. ${String(err).slice(0, 300)}`);
+    }
+    await this.load();
+  }
+
   private async load(): Promise<void> {
     try {
       this.digest = await apiFetch<Digest>("/digest");
@@ -89,6 +109,11 @@ export class DigestPanel extends SectionPanel {
     } catch (err) {
       this.loadError = String(err);
     }
+    // The moved-mail list is a courtesy: if it cannot be read, the rest still shows.
+    this.moved = recentMoves(
+      await apiFetch<Resolution[]>("/resolutions").catch(() => []),
+      Date.now(),
+    );
     this.render();
   }
 
@@ -153,6 +178,16 @@ export class DigestPanel extends SectionPanel {
     </div>`;
   }
 
+  private movedCard(r: Resolution): string {
+    return `<div class="card">
+      <div><strong>${esc(r.subject ?? "(no subject)")}</strong></div>
+      <div class="meta">${esc([r.sender, resolutionWhat(r), r.movedAt ? `moved ${ago(r.movedAt)}` : ""].filter(Boolean).join(" · "))}</div>
+      <div class="toolbar" style="margin: 6px 0 0;">
+        <button data-action="restore" data-id="${esc(r.id)}" title="Take it back out of Trash. Gmail keeps Trash for 30 days.">Restore</button>
+      </div>
+    </div>`;
+  }
+
   private render(): void {
     if (this.loadError) {
       this.panel.webview.html = this.shell(
@@ -177,7 +212,7 @@ export class DigestPanel extends SectionPanel {
         <button data-action="markRead"${d.total === 0 ? " disabled" : ""}>Mark all read</button>
       </div>
       ${
-        d.total === 0
+        d.total === 0 && this.moved.length === 0
           ? '<p class="empty">Nothing waiting. Anything filed will appear here.</p>'
           : [
               section(
@@ -187,6 +222,9 @@ export class DigestPanel extends SectionPanel {
               ),
               section("News and newsletters", "Everything else that is not an advert.", d.news),
               section("Adverts", "", d.adverts),
+              this.moved.length === 0
+                ? ""
+                : `<h2>Moved to Trash</h2><p class="sub">Notification emails whose pull request or issue closed, moved in the last day. Restore brings one back; Gmail keeps Trash for 30 days.</p>${this.moved.map((r) => this.movedCard(r)).join("")}`,
             ].join("")
       }`;
     this.panel.webview.html = this.shell("Digest", body);

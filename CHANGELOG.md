@@ -293,6 +293,10 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- "Moved to Trash today" is now in the Digest instead of the Queue. Mail mind already moved
+  is news you can read when you like, so it no longer sits among the things that need a
+  decision. The Digest lists what was moved in the last day, with Restore. A move waiting
+  for your approval ("Ready to move to Trash") stays in the Queue.
 - Screens use the whole panel width instead of stopping at 960 px, so the goal details
   page no longer sits in a narrow column. Running text keeps a readable line length (80
   characters); tables, cards and editors fill the space. On a wide panel the goal's Details

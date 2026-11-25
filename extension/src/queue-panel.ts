@@ -1,13 +1,15 @@
 import * as vscode from "vscode";
 import { apiFetch, apiFetchBytes } from "./api-client.js";
-import { GoalDetailPanel } from "./goal-detail-panel.js";
-import { confirmAndDeleteGoal } from "./goal-delete.js";
+import { pickDay } from "./date-choices.js";
 import { ago, channelLabel, timingLabel } from "./format.js";
+import { goalDateIso } from "./goal-dates.js";
+import { confirmAndDeleteGoal } from "./goal-delete.js";
+import { GoalDetailPanel } from "./goal-detail-panel.js";
 import {
   canMoveUnder,
-  type Goal,
   focusModeView,
   focusView,
+  type Goal,
   goalFlags,
   goalTree,
   itemsForGoal,
@@ -22,8 +24,6 @@ import {
   interruptionsToShow,
   isBreak,
 } from "./interruptions.js";
-import { pickDay } from "./date-choices.js";
-import { goalDateIso } from "./goal-dates.js";
 import { type QueueItem, runItemAction } from "./queue-actions.js";
 import { itemSearchText } from "./queue-search.js";
 import {
@@ -38,6 +38,7 @@ import {
   VIEWS,
   viewCounts,
 } from "./queue-view.js";
+import { pendingMoves, type Resolution, resolutionWhat } from "./resolutions.js";
 import { esc, SectionPanel, toggleSwitch } from "./webview-base.js";
 
 /**
@@ -56,21 +57,6 @@ const GOAL_ICONS = {
   delete:
     '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.5 7v4M9.5 7v4"/></svg>',
 } as const;
-
-/** One row of GET /resolutions. */
-interface Resolution {
-  id: string;
-  signalId: string;
-  status: "trash_pending" | "trashed";
-  key: string | null;
-  state: string | null;
-  sender: string;
-  subject: string | null;
-  movedAt: string | null;
-}
-
-/** Moved mail is offered back for a day; after that it is still in Gmail's Trash for 30. */
-const RESTORE_OFFER_MS = 24 * 3_600_000;
 
 const QUEUE_STYLE = `
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
@@ -639,9 +625,7 @@ export class QueuePanel extends SectionPanel {
     } else if (m.command === "addToFocus" && m.item) {
       void this.addToFocus(m.item);
     } else if (
-      (m.command === "resolutionTrash" ||
-        m.command === "resolutionKeep" ||
-        m.command === "resolutionRestore") &&
+      (m.command === "resolutionTrash" || m.command === "resolutionKeep") &&
       typeof m.id === "string"
     ) {
       void this.resolve(m.command, m.id);
@@ -1210,20 +1194,15 @@ export class QueuePanel extends SectionPanel {
 
   /**
    * Notification emails whose pull request or issue closed, waiting for you to
-   * approve the move to Trash (a Direction at `draft`), and ones moved in the
-   * last day, with Restore. Nothing here shows a count.
+   * approve the move to Trash (a Direction at `draft`). That is a decision, so it
+   * is here. Mail already moved is news, not a decision: it is in the Digest.
+   * Nothing here shows a count.
    */
   private resolutionBox(): string {
-    const now = Date.now();
-    const pending = this.resolutions.filter((r) => r.status === "trash_pending");
-    const moved = this.resolutions.filter(
-      (r) => r.status === "trashed" && r.movedAt && now - Date.parse(r.movedAt) < RESTORE_OFFER_MS,
-    );
-    if (pending.length === 0 && moved.length === 0) return "";
-    const what = (r: Resolution) =>
-      `${r.key?.startsWith("issue:") ? "Issue" : "Pull request"} ${r.state === "merged" ? "merged" : "closed"}`;
+    const pending = pendingMoves(this.resolutions);
+    if (pending.length === 0) return "";
     const row = (r: Resolution, buttons: string) => `<div class="card resolution">
-        <div class="item-line"><span class="who">${esc(r.sender)}</span><span class="meta">${esc(what(r))}</span></div>
+        <div class="item-line"><span class="who">${esc(r.sender)}</span><span class="meta">${esc(resolutionWhat(r))}</span></div>
         <div class="summary-line">${esc(r.subject ?? "(no subject)")}</div>
         <div class="goal-actions">${buttons}</div>
       </div>`;
@@ -1241,28 +1220,12 @@ export class QueuePanel extends SectionPanel {
               .join("")}`
           : ""
       }
-      ${
-        moved.length
-          ? `<h4 class="col-sub">Moved to Trash today</h4>${moved
-              .map((r) =>
-                row(
-                  r,
-                  `<button data-action="resolutionRestore" data-id="${esc(r.id)}">Restore</button>`,
-                ),
-              )
-              .join("")}`
-          : ""
-      }
     </div>`;
   }
 
-  private async resolve(
-    command: "resolutionTrash" | "resolutionKeep" | "resolutionRestore",
-    id: string,
-  ): Promise<void> {
+  private async resolve(command: "resolutionTrash" | "resolutionKeep", id: string): Promise<void> {
     if (!this.resolutions.some((r) => r.id === id)) return;
-    const verb =
-      command === "resolutionTrash" ? "trash" : command === "resolutionKeep" ? "keep" : "restore";
+    const verb = command === "resolutionTrash" ? "trash" : "keep";
     try {
       await apiFetch(`/resolutions/${encodeURIComponent(id)}/${verb}`, { method: "POST" });
     } catch (err) {
