@@ -9,6 +9,15 @@ versions while the project is `0.x`).
 
 ### Added
 
+- A Direction can move the email it absorbs to Trash: `resolve: [{ when: on_absorb, do:
+  trash }]` (or `acknowledge`). Use it for mail you always delete, such as an advert from
+  one sender. A Direction with this rule absorbs the email without drafting or sending a
+  reply. The same autonomy bounds and Trash gates apply as for the GitHub rules (`observe`
+  records, `draft` asks in the Queue, `send` acts only with "Allow moving mail to Trash"
+  on and mind not paused), and it acts only on absorbed email that is not held and not part
+  of a Thought. It needs no GitHub adapter. Migration `0019` adds `directions.resolve_rules`,
+  a copy of the file's rules that ingest reads; the Direction file stays the source of truth.
+  New sample `directions/work/promotions.yaml`.
 - Conversations after you Ask the open questions on a goal. Replies from the person you
   asked are followed in that thread. Plain thanks or a goodbye ends the conversation with
   nothing sent. An answer is recorded, and the agent proposes either the next message for

@@ -35,7 +35,11 @@ Restraint is the strategy, not a limitation:
 
 - **No chat interface.** Prompting is the attention cost being removed.
 - **No inbox reorganisation** — no labels, no archive, no unread counts.
-  Inbox Zero does that better than this ever will.
+  Inbox Zero does that better than this ever will. One exception, written by the
+  operator and nothing else: a Direction's `resolve` rule may move mail to Trash
+  (reversible for 30 days, behind its own gate), for mail the operator says they
+  always delete or whose pull request has closed. Mind never sorts, labels, or
+  archives on its own judgement.
 - **No badges, counters, or push.** Absence is the feature.
 - **No hosted mode.** One process, one SQLite file, on the machine that owns the
   data — even once several people use it. Multi-user is wanted (§2.1); a hosted

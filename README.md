@@ -81,6 +81,24 @@ bounds the rule: `observe` records, `draft` asks in the Queue, `send` acts. Movi
 mail to Trash also needs Settings → Sending → "Allow moving mail to Trash", and
 stops while paused. See `directions/work/github-notifications.yaml`.
 
+To delete mail you always delete, such as an advert from one sender, write a
+Direction with `posture: absorb` and an `on_absorb` rule:
+
+```yaml
+resolve:
+  - when: on_absorb # as soon as this Direction absorbs an email
+    do: trash # or acknowledge
+```
+
+The Direction absorbs the email without drafting a reply, then the same autonomy
+and Trash gates apply as above. It acts only on absorbed email: a low-confidence
+match, a sensitive topic, a possible injection, a calendar event, and a signal
+that belongs to a Thought are left alone. Trash is not permanent: Gmail keeps it
+30 days and the Queue offers "Restore from Trash". The rule applies once per
+email, when the pass first sees it (every five minutes), so changing the
+Direction's autonomy later does not revisit mail already seen. See
+`directions/work/promotions.yaml`.
+
 By default nothing is sent anywhere: drafts wait in the review queue until
 you approve them. Autonomous sending is off until you explicitly opt in
 (see PLAN.md §7).

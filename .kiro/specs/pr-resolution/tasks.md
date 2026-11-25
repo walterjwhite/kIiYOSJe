@@ -10,5 +10,6 @@
 - [x] 8. Sample Directions: `resolve` on `work/github-prs.yaml`; new `work/github-notifications.yaml` at `observe`
 - [x] 8a. Settings "Sending": "Let Directions send replies on their own" and "Allow moving mail to Trash", off by default, env wins when set, master token only, confirm on enable, event on change (approved by the operator)
 - [x] 9. Docs: README (the settings, `MIND_MAILBOX_WRITE_ENABLED`, the rule), `LIVE.md`, `.env.example`, `privacy-data.md`, CHANGELOG
+- [x] 11. `on_absorb` (issue #16): schema value, `absorbRuleFor`, absorb pass without a GitHub adapter, no reply drafted for the Direction, migration 0019 `directions.resolve_rules`, sample `work/promotions.yaml`, README, CHANGELOG, DIRECTION.md §2
 - [ ] 9a. `security.md` (policy steering): add the Trash write to the assets and threat tables. Protected path; listed in `.kiro/specs/steering-updates/README.md`, not applied
 - [ ] 10. Live check against a real PR, a real issue, and their notification emails (manual, unverified until run)

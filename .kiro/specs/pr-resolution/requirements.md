@@ -95,6 +95,30 @@ to repeat.
 2. Without a GitHub token, PR state is unknown and nothing resolves; other
    adapters are unaffected.
 
+## Requirement 7 — Trash what a Direction absorbs (`on_absorb`)
+
+Issue #16. An operator who always deletes a class of email (an advert from one
+sender) writes a Direction for it and says what happens once it absorbs.
+
+1. A rule MAY have `when: on_absorb`. It applies to a signal the Direction matched,
+   whose disposition is `absorbed`, that is not a calendar event, and that does not
+   belong to a Thought. It needs no GitHub adapter and no key.
+2. The Direction's `autonomy` and the gates in Requirement 4 apply unchanged:
+   `observe` records, `draft` acknowledges and proposes "Move to Trash", `send`
+   moves the email only when every gate passes. Held signals (sensitive topic,
+   injection tripwire, a reply waiting) get nothing automatic.
+3. The model SHALL NOT trigger the move. The signal reached `absorbed` through the
+   Direction's match, its `confidenceMin` plus the operator's margin, and the
+   sensitive and injection checks; a signal that failed any of them is not absorbed
+   and is not touched.
+4. A Direction with an `on_absorb` rule SHALL absorb without drafting or sending a
+   reply: the rule is the response. No model call is made for a draft.
+5. Records and undo are as in Requirement 5. The event carries `rule: on_absorb`,
+   `key: null`, and no GitHub state.
+6. Like the GitHub rules, a signal is resolved once, when the pass first sees it
+   (within the 30-day window). Changing a Direction's autonomy later does not
+   revisit signals already recorded.
+
 ## Not decided
 
 - Whether a reopened PR or issue should bring its signals back. Today the adapter does not

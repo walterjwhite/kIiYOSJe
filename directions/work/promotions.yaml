@@ -1,0 +1,23 @@
+# Advertising email from one sender you always delete.
+#
+# Sample: copy it to ~/.config/kIiYOSJe/mind/directions/work/ and change the sender.
+#
+# The Direction absorbs the email, writes no reply, and the `on_absorb` rule
+# moves it to Gmail's Trash. Gmail keeps Trash for 30 days, and Restore brings an
+# email back. At `autonomy: observe` it only records what it would have done; at
+# `draft` it asks you in the Queue; at `send` it moves the email itself, and only
+# while Settings → Sending → "Allow moving mail to Trash" is on and mind is not
+# paused. A message about a sensitive topic, a possible injection, or one that
+# belongs to a Thought is never moved.
+name: promotions
+scope:
+  kind: person
+  value: offers@shop.example.com
+posture: absorb
+autonomy: observe
+confidenceMin: 0.8
+standard: |
+  Advertising from this sender needs nothing from me.
+resolve:
+  - when: on_absorb
+    do: trash # or acknowledge

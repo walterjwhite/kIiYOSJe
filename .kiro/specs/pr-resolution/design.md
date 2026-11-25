@@ -63,6 +63,22 @@ resolve:
     do: trash
 ```
 
+## `on_absorb` (issue #16)
+
+`runResolution` splits a Direction's rules. The GitHub rules go through the flow
+above. `on_absorb` rules go through `runAbsorbPass`, which needs no GitHub adapter:
+candidates are signals of that Direction with `disposition = absorbed`, kind not
+`event`, no `thought_id`, received in the last 30 days, and no `resolve` or `trash`
+action yet. Each goes through the same `resolveOne` and `decideResolution`, with
+`key` and `state` null.
+
+Ingest must not draft a reply for such a signal (a draft is a model call, makes a
+reply wait, which holds the move, and at `send` could be sent to the advert's
+sender). The rules live in the files, so the loader copies them to
+`directions.resolve_rules` (migration 0019) and ingest checks it with
+`hasAbsorbRule`. A value that does not parse counts as no rule. The pass itself
+still reads the files.
+
 ## Privacy and records
 
 The tick reads ids and keys only. Events carry the signal id, PR key, state, rule,
