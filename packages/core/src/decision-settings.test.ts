@@ -26,11 +26,11 @@ afterEach(() => {
 
 describe("decision settings", () => {
   it("defaults to a 0.05 confidence margin", () => {
-    expect(decisionSettings()).toEqual({ confidenceMargin: 0.05 });
+    expect(decisionSettings()).toEqual({ confidenceMargin: 0.05, injectionModelCheck: true });
   });
 
   it("saves and reads back, and falls back to the default for a bad file", () => {
-    writeDecisionSettings({ confidenceMargin: 0.1 });
+    writeDecisionSettings({ confidenceMargin: 0.1, injectionModelCheck: true });
     expect(decisionSettings().confidenceMargin).toBe(0.1);
     writeFileSync(decisionSettingsPath(), JSON.stringify({ confidenceMargin: 0.9 }));
     expect(decisionSettings().confidenceMargin).toBe(0.05);
@@ -47,11 +47,17 @@ describe("decision settings", () => {
 
 describe("effectiveConfidenceMin", () => {
   it("adds the margin to a Direction's threshold", () => {
-    expect(effectiveConfidenceMin(0.7, { confidenceMargin: 0.05 })).toBeCloseTo(0.75);
-    expect(effectiveConfidenceMin(0.7, { confidenceMargin: 0 })).toBe(0.7);
+    expect(
+      effectiveConfidenceMin(0.7, { confidenceMargin: 0.05, injectionModelCheck: true }),
+    ).toBeCloseTo(0.75);
+    expect(effectiveConfidenceMin(0.7, { confidenceMargin: 0, injectionModelCheck: true })).toBe(
+      0.7,
+    );
   });
 
   it("never asks for more than full confidence", () => {
-    expect(effectiveConfidenceMin(0.98, { confidenceMargin: 0.05 })).toBe(1);
+    expect(
+      effectiveConfidenceMin(0.98, { confidenceMargin: 0.05, injectionModelCheck: true }),
+    ).toBe(1);
   });
 });

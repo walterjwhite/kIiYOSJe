@@ -4,9 +4,11 @@
  * Uses the pattern layer (Tier 1) of `@stackone/defender`: Apache-2.0, in
  * process, no network, no model. It catches known override phrasing ("ignore
  * all previous rules", "reveal your system prompt") including common
- * obfuscation. It does NOT catch a novel or paraphrased instruction; that needs
- * its ML layer (Tier 2), which adds about 270 MB of native dependencies and is
- * not enabled here. See `.kiro/specs/injection-detection`.
+ * obfuscation. It does NOT catch a novel or paraphrased instruction. For those,
+ * the classify call also asks the configured model whether the text instructs the
+ * assistant (`injectionSuspected`, setting `injectionModelCheck`, on by default).
+ * The library's own ML layer (Tier 2) is not used: it adds about 270 MB of native
+ * dependencies and a second model runtime. See `.kiro/specs/injection-detection`.
  *
  * A flagged signal is held for the operator: it skips every model call, cannot
  * be absorbed, drafted, or sent, and becomes a Thought. Detection is a
@@ -48,6 +50,16 @@ export const INJECTION_HOLD: ClassifierOutput = {
   answerable: false,
   answerBlocker: null,
   category: "other",
+};
+
+/**
+ * What the record says when the classifier model, not the phrase list, flagged the text.
+ * No pattern matched, so there is nothing to name beyond where the flag came from.
+ */
+export const MODEL_INJECTION_FINDING: InjectionFinding = {
+  risk: "medium",
+  patterns: ["model_flag"],
+  categories: ["model"],
 };
 
 // Pattern layer only. Created once; it holds compiled patterns, no per-message state.

@@ -195,6 +195,17 @@ describe("/admin/decision", () => {
     expect((await put({ confidenceMargin: 0.1 })).status).toBe(200);
     expect((await get()).confidenceMargin).toBe(0.1);
     expect((await put({ confidenceMargin: 0.5 })).status).toBe(400);
+
+    // The model injection check is on unless the operator turns it off.
+    const check = async () =>
+      (
+        (await (await app.request("/admin/decision", { headers: headers() })).json()) as {
+          injectionModelCheck: boolean;
+        }
+      ).injectionModelCheck;
+    expect(await check()).toBe(true);
+    expect((await put({ confidenceMargin: 0.1, injectionModelCheck: false })).status).toBe(200);
+    expect(await check()).toBe(false);
     expect((await app.request("/admin/decision")).status).toBe(401);
   });
 });

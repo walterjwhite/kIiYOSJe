@@ -72,8 +72,11 @@ real mail; that is not a clean baseline. Compare the week against its own first 
 
 These are recorded as `known` fixtures in the evaluation set, or as open tasks in the specs.
 
-1. **Paraphrased injection** gets past the pattern tripwire. The send gates and the
-   operator's approval are the defense. The ML layer is not enabled (`injection-detection`).
+1. **Paraphrased injection** gets past the phrase list. The classify call now also asks the configured
+   model whether the text instructs the assistant (`injectionModelCheck`, on by default), and a flag
+   holds the signal. It has run only against recorded output: how often a 4B or 8B model misses an
+   attack, or flags an ordinary request, is not measured (`injection-detection` task 9). The send
+   gates and the operator's approval are the defense that holds.
 2. **Synonyms** are not matched ("bill" for "invoice"). Word forms are; synonyms go in
    `matchPrompt` (`sensitive-topics`).
 3. **A message that escapes the data tags** is not detected; the gates hold (`eval-harness`).
@@ -112,8 +115,7 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
 1. **Model provider.** Local Ollama is the default and the operator's current choice;
    the Vercel AI Gateway was faster but rate limited.
 2. **Whether an imminent meeting may ever interrupt.** Today nothing is pushed.
-3. **Whether forwarded messages or disclaimers should be stripped.**
-4. **The ML injection layer** (about 270 MB of native dependencies).
+3. **Whether the model injection check is trustworthy.** Decided to use the configured model, not the library's ONNX layer. Measure it on the live week.
 
 ## Live evaluation results
 

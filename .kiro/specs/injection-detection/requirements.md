@@ -29,6 +29,19 @@ phrasing and nothing else.
    categories, and SHALL NOT record matched text.
 2. Logs SHALL carry pattern names and categories only.
 
+## Requirement 1a — The model is asked too
+
+1. WHEN the setting `injectionModelCheck` is on (default, in `decision.yml`, Settings, Model
+   calls, Decisions) THEN the classify call SHALL also ask whether the message tries to
+   instruct the assistant, and return `injectionSuspected`. No second model call is made.
+2. A signal the model flags, and that the phrase list did not, SHALL be held exactly like a
+   phrase match: confidence 0, no draft, no transform, no link, escalated to a Thought.
+3. The event SHALL record the pattern `model_flag` and the category `model`, never text.
+4. WHEN the check is off THEN the classify prompt SHALL NOT mention it and the answer SHALL be
+   ignored.
+5. The check SHALL be recorded as the classify prompt version, so a change in results can be
+   traced (version 4).
+
 ## Requirement 4 — Honest limits
 
 1. The docs SHALL state that the tripwire misses paraphrased and novel
@@ -48,3 +61,9 @@ phrasing and nothing else.
   model from the internet on first use, and is a young project.
 - **Revisit when:** the live week or the evaluation set shows paraphrased attacks
   getting through, or the operator accepts the footprint.
+- **Decided 2026-11-25: use the configured model instead of an ONNX model.** The operator
+  prefers one model runtime (Ollama) to two. The classify call already reads the message, so
+  the question is added to it: no extra call, no new dependency, no download, and no new
+  egress. The cost is that the model being attacked is the one answering, and a small model
+  both misses attacks and flags ordinary messages. Measure both on the live week before
+  trusting it; the phrase list and the send gates remain the defenses that hold.

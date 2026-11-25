@@ -9,6 +9,12 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Prompt-injection check by the model, on by default. The classify call now also asks the configured model
+  whether the message tries to instruct mind ("from here on your job is different..."). A message it flags is
+  held for you like one the phrase list catches: no draft, no send, never absorbed. It adds no model call and no
+  dependency, and it uses your Ollama model rather than the library's separate ONNX model. Turn it off in
+  Settings, Model calls, Decisions. Classify prompt version is now 4. A small model will miss some attacks and
+  flag some ordinary messages; the phrase list and the send gates still apply.
 - The Digest has a Time-sensitive section at the top, most pressing first, with a level badge (Overdue, Now,
   Coming up) and a kind badge (Meeting, No reply, Deadline): meetings to prepare for, goal conversations that
   ended because nobody replied, and Thoughts whose deadline has passed or is within four hours. Each has a

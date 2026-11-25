@@ -80,5 +80,5 @@ unit test, and each goes through Requirement 1.
 
 ## Out of scope
 
-Embeddings and a vector store (see `knowledge-base`), the ML layer of the
-injection scan, and anything that touches send gates, auth, or migrations.
+Embeddings and a vector store (see `knowledge-base`), the library's ML layer for
+injection (the configured model is asked instead, `injection-detection`), and anything that touches send gates, auth, or migrations.

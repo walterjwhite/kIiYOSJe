@@ -222,6 +222,12 @@ export const ClassifierOutputSchema = z.object({
    * `other`, which is never filed to the digest.
    */
   category: CategorySchema.optional(),
+  /**
+   * True when the message text tries to instruct the assistant (override its rules, reveal its
+   * prompt, send something, act for someone else). Only asked when the injection check is on.
+   * A flagged message is held for the operator whatever else the model says.
+   */
+  injectionSuspected: z.boolean().optional(),
 });
 
 // HTTP request/response schemas

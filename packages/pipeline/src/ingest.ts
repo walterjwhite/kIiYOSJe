@@ -25,6 +25,7 @@ import {
   actions,
   aiConfigured,
   autolinkSettings,
+  decisionSettings,
   effectiveConfidenceMin,
   events,
   globalSendEnabled,
@@ -57,7 +58,12 @@ import { dedupeKey, isDuplicate } from "./dedupe.js";
 import { deferSignal, MAX_DEFER_ATTEMPTS } from "./deferral.js";
 import { draft } from "./draft.js";
 import { computeEscalateBy } from "./escalation.js";
-import { INJECTION_HOLD, scanForInjection } from "./injection.js";
+import {
+  INJECTION_HOLD,
+  type InjectionFinding,
+  MODEL_INJECTION_FINDING,
+  scanForInjection,
+} from "./injection.js";
 import { learningsForPrompt } from "./learnings.js";
 import type { LinkOutput } from "./link.js";
 import { chooseLink, LINK_PROMPT_VERSION, proposeLink } from "./link.js";
@@ -198,7 +204,8 @@ export async function ingest(
   };
   // Known injection phrasing is held for the operator before any model sees it.
   // No model call, no draft, no send: the signal becomes a Thought.
-  const injection = scanForInjection(signal.subject, normalizedBody);
+  let injection: InjectionFinding | null = scanForInjection(signal.subject, normalizedBody);
+  const checkInjection = decisionSettings().injectionModelCheck;
   if (injection) {
     aiSkipped["classify"] = "possible prompt injection, held for review";
     log.warn(
@@ -223,8 +230,20 @@ export async function ingest(
           .topics.filter((t) => t.enabled)
           .map((t) => t.name),
         charter: charterText,
+        checkInjection,
         onTrace: (t) => aiCalls.push(t),
       }));
+    // The model, asked in the same call, suspects the text is instructing the assistant. Held
+    // like a phrase match: confidence 0 means decide() escalates it, and no draft is made.
+    if (!injection && checkInjection && modelOut.injectionSuspected === true) {
+      injection = MODEL_INJECTION_FINDING;
+      modelOut = INJECTION_HOLD;
+      aiSkipped["draft"] = "possible prompt injection, held for review";
+      log.warn(
+        { patterns: injection.patterns, categories: injection.categories },
+        "possible prompt injection (model), held for review",
+      );
+    }
   } catch (err) {
     if (!(err instanceof ModelDeferral)) throw err;
     const attempt = overrides?.resume?.attempt ?? 0;

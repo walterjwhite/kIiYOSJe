@@ -7,4 +7,6 @@
 - [x] 5. DISCLOSURES and CHANGELOG
 - [x] 6. Update `security.md` and `testing.md` to name the tripwire. Drafted as `.kiro/specs/steering-updates/steering.patch`; apply it
 - [ ] 7. Measure false holds on a week of real mail and record the rate
-- [ ] 8. Decide on the ML layer once the miss rate is known
+- [x] 8. Decide on the ML layer: the library's ONNX layer is not used; the classify call asks the configured model instead (`injectionSuspected`, requirement 1a, prompt version 4)
+- [ ] 9. Measure on a live model: the two `liveCheck` fixtures (`injection-paraphrase-flagged-by-model`, `injection-ordinary-request-not-flagged`) and the false-hold rate on a week of real mail
+- [x] 10. Evaluation fixtures for a flagged paraphrase and an ordinary request that must not be flagged (recorded output; the live run is task 9)
