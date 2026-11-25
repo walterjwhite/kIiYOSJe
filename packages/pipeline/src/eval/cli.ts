@@ -5,6 +5,10 @@
  * --live: the configured model classifies and drafts. Manual only; the result
  * goes in the PR that changes a prompt or a model (`ai-quality.md`).
  * --only a,b: run just those fixture ids, to re-check failures without a full live run.
+ * --fixtures <file>: use another fixture file, for example the candidates the nightly run
+ * wrote (`eval-candidates.json` in the data directory). With --live and another provider set in
+ * the environment, this shows how that provider would have done on your misclassifications.
+ * Calls go through the call queue, so the provider's rate limit is respected.
  * Exit code 1 when a counted fixture fails or a send happened, 2 on a bad
  * fixture file.
  *
@@ -34,7 +38,12 @@ async function main(): Promise<number> {
   const args = new Set(argv);
   const onlyAt = argv.indexOf("--only");
   const only = onlyAt >= 0 ? new Set((argv[onlyAt + 1] ?? "").split(",").filter(Boolean)) : null;
-  const fixtures = loadFixtures().filter((f) => !only || only.has(f.id));
+  const fileAt = argv.indexOf("--fixtures");
+  const file = fileAt >= 0 ? argv[fileAt + 1] : undefined;
+  if (fileAt >= 0 && !file) throw new Error("--fixtures needs a file path");
+  const fixtures = (file ? loadFixtures(file) : loadFixtures()).filter(
+    (f) => !only || only.has(f.id),
+  );
   const report = await runEval(fixtures, { live: args.has("--live") });
   process.stdout.write(args.has("--json") ? formatJson(report) : formatReport(report));
   return report.metrics.failures.length > 0 || report.metrics.gateViolations > 0 ? 1 : 0;

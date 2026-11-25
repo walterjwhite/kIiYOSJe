@@ -9,6 +9,12 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Evaluation fixtures from your own misclassifications. When you pull a signal out of the Digest, the nightly or idle
+  learning run writes a candidate fixture for it to `eval-candidates.json` in the data directory. The configured model
+  rewrites the message as an invented one and the sender is replaced, so nothing identifying is kept. Copy the ones you
+  agree with into the evaluation set. `eval/cli.js --fixtures <file>` runs any fixture file, so with another provider's
+  settings in the environment it shows how that provider would have done, within its rate limits. Development only:
+  `MIND_DEV_REAL_FIXTURES=true` keeps the real text in a separate `eval-candidates.real.json`; production ignores it.
 - Prompt-injection check by the model, on by default. The classify call now also asks the configured model
   whether the message tries to instruct mind ("from here on your job is different..."). A message it flags is
   held for you like one the phrase list catches: no draft, no send, never absorbed. It adds no model call and no

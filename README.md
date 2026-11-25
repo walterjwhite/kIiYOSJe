@@ -381,6 +381,24 @@ checks the pipeline's plumbing and its rules. It says nothing about model qualit
 until a `--live` run is attached to a change. Fixtures live in
 `packages/pipeline/eval/`.
 
+**Fixtures from your own misclassifications.** Each time you pull a signal out of the
+Digest with "Move to Queue", the nightly and idle learning run writes a candidate fixture
+for it to `eval-candidates.json` in the data directory (mode 600). The configured model
+rewrites the message as an invented one first, and the sender is replaced, so no real name,
+address, or number is kept; with no model, no candidate is made. Review the file and copy the
+ones you agree with into `packages/pipeline/eval/fixtures.json`, after replacing the recorded
+answer (the model's wrong one) with the right one. To see how another provider would have done,
+after the fact and within its rate limits (calls go through the call queue):
+
+```bash
+MIND_AI_PROVIDER=openai-compatible MIND_AI_BASE_URL=... MIND_AI_API_KEY=... MIND_CLASSIFY_MODEL=... \
+  node packages/pipeline/dist/eval/cli.js --live --fixtures ~/.data/kIiYOSJe/mind/eval-candidates.json
+```
+
+For development only, `MIND_DEV_REAL_FIXTURES=true` keeps the real subject and text instead, in a
+separate `eval-candidates.real.json`. That file holds your mail: never copy or commit it. The
+setting is ignored, with a warning, when `NODE_ENV=production`.
+
 ## License
 
 BSD-3-Clause. See [LICENSE](LICENSE).

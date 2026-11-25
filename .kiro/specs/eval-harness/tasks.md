@@ -9,5 +9,6 @@
 - [x] 7. CI guard test asserting the floors (`src/eval/eval.test.ts`)
 - [x] 8. Docs: README commands, `ai-quality.md` commands, `STATUS.md`, `CHANGELOG.md`, `learning-loop-metrics` task 9
 - [ ] 9. Live-model run on the default model, report recorded in the PR (manual, needs a running model). Not run.
-- [ ] 10. Add a fixture for each misclassification found in the live week
+- [x] 10. Candidate fixtures are written automatically for each signal pulled out of the digest (`eval-candidates.ts`, nightly and idle, invented text unless `MIND_DEV_REAL_FIXTURES` in development; `eval/cli.ts --fixtures`). Other kinds of misclassification (a wrongly absorbed signal the operator reopens) need `correction` events (`learning-loop-metrics` task 5) and are not covered.
+- [ ] 10a. Review the first real candidates and promote the ones you agree with into `fixtures.json`
 - [ ] 11. Compare a run with and without a learning (`learnings-files` task 10) (open: runner in packages/pipeline/src/eval has no learning on/off option)

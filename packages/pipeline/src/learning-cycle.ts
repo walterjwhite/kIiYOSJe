@@ -22,6 +22,7 @@ import {
   suppressedProposalKeys,
   windowStart,
 } from "./learning-loop.js";
+import { writeEvalCandidates } from "./eval-candidates.js";
 import { draftLearningsFromCorrections } from "./learning-from-corrections.js";
 import { draftDirectionFromHandling, gatherHandling, handlingSummary } from "./learning-draft.js";
 
@@ -120,6 +121,16 @@ async function runCycle(
     suppressed: suppressedProposalKeys(db, now, reproposeAfterDays, false),
   });
   const proposals = [...drafted, ...notes];
+  // A fixture candidate for each signal you pulled out of the digest. A failure here must not
+  // stop the run: it is a side product.
+  try {
+    await writeEvalCandidates(db);
+  } catch (err) {
+    logger.warn(
+      { error: err instanceof Error ? err.message : "unknown" },
+      "eval candidates: skipped",
+    );
+  }
   persistProposals(db, proposals);
   const insight = await generateLearningInsight(proposals);
   const at = now.toISOString();
