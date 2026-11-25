@@ -64,10 +64,11 @@ export const SignalActionSchema = z.discriminatedUnion("kind", [
 
 /**
  * What happens to a Direction's signals when the GitHub pull request or issue
- * they belong to closes (pr-resolution spec). `trash` also acknowledges.
+ * they belong to closes (pr-resolution spec), or, for `on_absorb`, once the
+ * Direction has absorbed an email. `trash` also acknowledges.
  */
 export const ResolveRuleSchema = z.object({
-  when: z.enum(["pr_closed", "pr_merged", "issue_closed"]),
+  when: z.enum(["pr_closed", "pr_merged", "issue_closed", "on_absorb"]),
   do: z.enum(["acknowledge", "trash"]),
 });
 export type ResolveRule = z.infer<typeof ResolveRuleSchema>;

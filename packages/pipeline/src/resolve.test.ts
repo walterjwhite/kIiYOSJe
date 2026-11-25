@@ -1,6 +1,6 @@
 import { DirectionConfigSchema } from "@mind/core";
 import { describe, expect, it } from "vitest";
-import { decideResolution, ruleFor } from "./resolve.js";
+import { absorbRuleFor, decideResolution, ruleFor } from "./resolve.js";
 
 describe("resolve rules in a Direction", () => {
   const base = {
@@ -102,5 +102,38 @@ describe("decideResolution", () => {
     expect(decideResolution({ ...ok, autonomy: "observe", held: true })).toEqual({
       outcome: "observe",
     });
+  });
+});
+
+describe("on_absorb rules", () => {
+  const base = {
+    name: "n",
+    scope: { kind: "person", value: "promo@example.test" },
+    posture: "absorb",
+    autonomy: "observe",
+    standard: "s",
+  };
+  it("are accepted in a Direction", () => {
+    const ok = DirectionConfigSchema.safeParse({
+      ...base,
+      resolve: [{ when: "on_absorb", do: "trash" }],
+    });
+    expect(ok.success).toBe(true);
+  });
+  it("absorbRuleFor takes the first on_absorb rule and ignores the GitHub ones", () => {
+    expect(
+      absorbRuleFor([
+        { when: "pr_closed", do: "trash" },
+        { when: "on_absorb", do: "acknowledge" },
+        { when: "on_absorb", do: "trash" },
+      ]),
+    ).toEqual({ when: "on_absorb", do: "acknowledge" });
+    expect(absorbRuleFor([{ when: "pr_closed", do: "trash" }])).toBeNull();
+    expect(absorbRuleFor([])).toBeNull();
+  });
+  it("never fit a pull request or an issue", () => {
+    const rules = [{ when: "on_absorb" as const, do: "trash" as const }];
+    expect(ruleFor(rules, "pr", "closed")).toBeNull();
+    expect(ruleFor(rules, "issue", "closed")).toBeNull();
   });
 });

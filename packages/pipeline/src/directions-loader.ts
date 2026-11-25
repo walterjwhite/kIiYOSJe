@@ -10,18 +10,17 @@
 import {
   existsSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
+  readFileSync,
   renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { parse as parseYaml, parseDocument, stringify as stringifyYaml } from "yaml";
+import type { Db, DirectionConfig, ResolveRule } from "@mind/core";
+import { DirectionConfigSchema, directions, logger } from "@mind/core";
 import { eq } from "drizzle-orm";
-import type { Db } from "@mind/core";
-import { directions, DirectionConfigSchema, logger } from "@mind/core";
-import type { DirectionConfig, ResolveRule } from "@mind/core";
+import { parseDocument, parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 export function loadDirections(db: Db, dirRoot: string): void {
   const files = collectYaml(dirRoot);
@@ -69,6 +68,8 @@ function upsertDirection(db: Db, id: string, cfg: DirectionConfig): void {
   const guardsJson = cfg.guards ? JSON.stringify(cfg.guards) : null;
   const signalActionsJson =
     cfg.signalActions && cfg.signalActions.length > 0 ? JSON.stringify(cfg.signalActions) : null;
+  const resolveRulesJson =
+    cfg.resolve && cfg.resolve.length > 0 ? JSON.stringify(cfg.resolve) : null;
 
   if (!existing) {
     db.insert(directions)
@@ -86,6 +87,7 @@ function upsertDirection(db: Db, id: string, cfg: DirectionConfig): void {
         responsePrompt: cfg.responsePrompt ?? null,
         transformPrompt: cfg.transformPrompt ?? null,
         signalActions: signalActionsJson,
+        resolveRules: resolveRulesJson,
         enabled: true,
         version: 1,
       })
@@ -105,6 +107,7 @@ function upsertDirection(db: Db, id: string, cfg: DirectionConfig): void {
         responsePrompt: cfg.responsePrompt ?? null,
         transformPrompt: cfg.transformPrompt ?? null,
         signalActions: signalActionsJson,
+        resolveRules: resolveRulesJson,
         version: existing.version + 1,
         updatedAt: now,
       })

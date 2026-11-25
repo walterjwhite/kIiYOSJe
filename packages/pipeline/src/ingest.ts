@@ -25,6 +25,7 @@ import {
   actions,
   aiConfigured,
   autolinkSettings,
+  effectiveConfidenceMin,
   events,
   globalSendEnabled,
   isOpenCommitment,
@@ -32,26 +33,25 @@ import {
   newCommitment,
   newId,
   operatorAddresses,
-  triageSettings,
   parseCommitment,
   sameCommitmentText,
   sensitiveSettings,
-  effectiveConfidenceMin,
   serializeCommitment,
   signals,
   supersedeCommitment,
   thoughts,
+  triageSettings,
   verifyCommitment,
 } from "@mind/core";
 import { and, desc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { AdapterRegistry } from "./adapter-registry.js";
 import { charterTextForThread } from "./charter-context.js";
+import { unclassified } from "./classifier-stub.js";
 import type { ClassifierOutput } from "./classify.js";
 import { classify } from "./classify.js";
-import { unclassified } from "./classifier-stub.js";
+import { handleConversationReply } from "./conversation.js";
 import { groundDeadline, isPlausibleDate } from "./deadlines.js";
 import { decide } from "./decide.js";
-import { handleConversationReply } from "./conversation.js";
 import { dedupeKey, isDuplicate } from "./dedupe.js";
 import { deferSignal, MAX_DEFER_ATTEMPTS } from "./deferral.js";
 import { draft } from "./draft.js";
@@ -67,9 +67,10 @@ import type { ModelTrace } from "./model.js";
 import { normalize } from "./normalize.js";
 import { CLASSIFY_PROMPT_VERSION, DRAFT_PROMPT_VERSION } from "./prompt-versions.js";
 import { ModelDeferral } from "./resilience.js";
+import { hasAbsorbRule } from "./resolve.js";
 import { findSensitiveTopics } from "./sensitive.js";
-import { shouldFile } from "./triage.js";
 import { transform } from "./transform.js";
+import { shouldFile } from "./triage.js";
 
 export interface IngestOverrides {
   /** Skip the real classifier call and use this result instead. For tests and demo data. */
@@ -526,7 +527,15 @@ export async function ingest(
   // A calendar event is not a message: there is no one to reply to, and the
   // operator has usually already answered the invitation in another client.
   // Absorbing one records it and stops: no draft, no Queue entry.
-  if (match && disposition === "absorbed" && signal.kind !== "event") {
+  // A Direction with an `on_absorb` rule answers with that rule (the resolution
+  // pass), not with a reply: no draft, no model call, and nothing sent to an
+  // advert's sender.
+  if (
+    match &&
+    disposition === "absorbed" &&
+    signal.kind !== "event" &&
+    !hasAbsorbRule(match.direction.resolveRules)
+  ) {
     const dir = match.direction;
     const draftLearnings = learningsForPrompt("draft", dir.id);
     learningIds.draft = draftLearnings.ids;

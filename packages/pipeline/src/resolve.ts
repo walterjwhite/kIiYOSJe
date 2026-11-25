@@ -10,7 +10,8 @@
  * topic, injection tripwire, a reply draft waiting) gets nothing automatic.
  */
 
-import type { DirectionAutonomy, ResolveRule } from "@mind/core";
+import { type DirectionAutonomy, type ResolveRule, ResolveRuleSchema } from "@mind/core";
+import { z } from "zod";
 
 export type GitHubState = "open" | "closed" | "merged" | "unknown";
 
@@ -26,6 +27,28 @@ export function ruleFor(
         (r.when === "pr_merged" && state === "merged")
       : r.when === "issue_closed" && state === "closed";
   return rules.find(fits) ?? null;
+}
+
+/**
+ * The Direction's `on_absorb` rule, if it has one: what to do with an email the
+ * Direction has absorbed. The first one written wins.
+ */
+export function absorbRuleFor(rules: readonly ResolveRule[]): ResolveRule | null {
+  return rules.find((r) => r.when === "on_absorb") ?? null;
+}
+
+/**
+ * True when a stored `resolve_rules` value (the JSON copy on the directions
+ * row) holds an `on_absorb` rule. A value that does not parse counts as none.
+ */
+export function hasAbsorbRule(stored: string | null | undefined): boolean {
+  if (!stored) return false;
+  try {
+    const parsed = z.array(ResolveRuleSchema).safeParse(JSON.parse(stored));
+    return parsed.success && absorbRuleFor(parsed.data) !== null;
+  } catch {
+    return false;
+  }
 }
 
 export interface ResolutionInput {

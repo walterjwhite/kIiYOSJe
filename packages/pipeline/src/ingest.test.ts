@@ -1,25 +1,25 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { eq } from "drizzle-orm";
+import type { NewSignal } from "@mind/core";
 import * as schema from "@mind/core";
 import {
   directions,
-  writeDecisionSettings,
   parseCommitment,
+  writeDecisionSettings,
   writeSensitiveSettings,
   writeTriageSettings,
 } from "@mind/core";
-import type { NewSignal } from "@mind/core";
-import type { ClassifierOutput } from "./classify.js";
+import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AdapterRegistry } from "./adapter-registry.js";
+import type { ClassifierOutput } from "./classify.js";
 import { ensureFallbackDirection } from "./fallback-direction.js";
-import { ingest, markThreadAwaitingReply, type IngestOverrides } from "./ingest.js";
+import { type IngestOverrides, ingest, markThreadAwaitingReply } from "./ingest.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(__dirname, "..", "..", "core", "migrations");
@@ -808,5 +808,44 @@ describe("ingest: filing adverts, news, and newsletters to the digest", () => {
       noCategory as ClassifierOutput,
     );
     expect(result.disposition).not.toBe("filed");
+  });
+});
+
+describe("ingest: on_absorb rule", () => {
+  it("absorbs without drafting or sending a reply when the Direction will trash the email", async () => {
+    const db = setup("absorb");
+    db.update(directions)
+      .set({ resolveRules: JSON.stringify([{ when: "on_absorb", do: "trash" }]) })
+      .where(eq(directions.id, "work/alice"))
+      .run();
+    const result = await ingest(
+      db,
+      signal,
+      new AdapterRegistry(),
+      overrides("This draft must never be used."),
+    );
+    expect(result.disposition).toBe("absorbed");
+    expect(result.actionId).toBeNull();
+    expect(db.select().from(schema.actions).all()).toHaveLength(0);
+  });
+
+  it("still drafts when the Direction has only GitHub rules", async () => {
+    const db = setup("absorb");
+    db.update(directions)
+      .set({ resolveRules: JSON.stringify([{ when: "pr_closed", do: "trash" }]) })
+      .where(eq(directions.id, "work/alice"))
+      .run();
+    await ingest(db, signal, new AdapterRegistry(), overrides("On it."));
+    expect(db.select().from(schema.actions).get()?.status).toBe("proposed");
+  });
+
+  it("ignores a resolve_rules value that does not parse", async () => {
+    const db = setup("absorb");
+    db.update(directions)
+      .set({ resolveRules: "not json" })
+      .where(eq(directions.id, "work/alice"))
+      .run();
+    await ingest(db, signal, new AdapterRegistry(), overrides("On it."));
+    expect(db.select().from(schema.actions).get()?.status).toBe("proposed");
   });
 });

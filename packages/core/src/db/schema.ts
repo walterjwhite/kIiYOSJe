@@ -28,6 +28,10 @@ export const directions = sqliteTable("directions", {
   // JSON array of SignalAction: buttons the extension shows on matched
   // signals (acknowledge, open a link found in the message). Null for none.
   signalActions: text("signal_actions"),
+  // JSON array of ResolveRule, copied from the Direction file when it loads.
+  // Only ingest reads it (to skip drafting a reply for an `on_absorb` rule);
+  // the resolution pass reads the files. Null for none.
+  resolveRules: text("resolve_rules"),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   version: integer("version").notNull().default(1),
   createdAt: text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),

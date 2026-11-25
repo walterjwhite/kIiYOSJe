@@ -18,23 +18,23 @@
 
 import {
   actions,
+  type Db,
+  type DirectionAutonomy,
   directions,
   events,
   isPaused,
   logger,
   mailboxWriteEnabled,
   newId,
-  type Db,
-  type DirectionAutonomy,
   type ResolveRule,
   signals,
 } from "@mind/core";
-import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { acknowledgeSignal } from "./acknowledge.js";
 import type { AdapterRegistry } from "./adapter-registry.js";
 import { githubKey } from "./github-key.js";
 import { describeModelError } from "./resilience.js";
-import { decideResolution, type GitHubState, ruleFor } from "./resolve.js";
+import { absorbRuleFor, decideResolution, type GitHubState, ruleFor } from "./resolve.js";
 
 const log = logger.child({ module: "pr-resolution" });
 
@@ -121,9 +121,10 @@ function record(
 }
 
 /**
- * One pass: find signals matched by a Direction with `resolve` rules, ask GitHub
- * about their pull requests and issues, and apply the rules. `rules` comes from
- * the Direction files (directions-loader.ts `loadResolveRules`).
+ * One pass: apply the `resolve` rules of every Direction. `rules` comes from the
+ * Direction files (directions-loader.ts `loadResolveRules`). The GitHub rules
+ * ask GitHub about each signal's pull request or issue; `on_absorb` rules need
+ * no GitHub adapter and act on emails a Direction has already absorbed.
  */
 export async function runResolution(
   db: Db,
@@ -131,12 +132,89 @@ export async function runResolution(
   rules: ReadonlyMap<string, readonly ResolveRule[]>,
   now: Date = new Date(),
 ): Promise<ResolutionPass> {
+  const githubRules = new Map<string, readonly ResolveRule[]>();
+  const absorbRules = new Map<string, ResolveRule>();
+  for (const [id, list] of rules) {
+    const forGitHub = list.filter((r) => r.when !== "on_absorb");
+    if (forGitHub.length > 0) githubRules.set(id, forGitHub);
+    const onAbsorb = absorbRuleFor(list);
+    if (onAbsorb) absorbRules.set(id, onAbsorb);
+  }
+  const github = await runGitHubPass(db, adapters, githubRules, now);
+  const absorbed = await runAbsorbPass(db, adapters, absorbRules, now);
+  lastPass = { ...github, resolved: github.resolved + absorbed };
+  return lastPass;
+}
+
+/**
+ * Emails a Direction with an `on_absorb` rule has absorbed: acknowledge them
+ * and, within the Direction's autonomy and the Trash gates, move them to Trash.
+ * Only absorbed email qualifies. A signal that belongs to a Thought needs the
+ * operator, and a calendar event is not mail, so neither is touched. The model
+ * has no part in this: the Direction's own disposition was the decision.
+ */
+async function runAbsorbPass(
+  db: Db,
+  adapters: AdapterRegistry,
+  rules: ReadonlyMap<string, ResolveRule>,
+  now: Date,
+): Promise<number> {
+  if (rules.size === 0) return 0;
+  const since = new Date(now.getTime() - WINDOW_DAYS * 86_400_000).toISOString();
+  const candidates = db
+    .select()
+    .from(signals)
+    .where(
+      and(
+        isNotNull(signals.directionId),
+        inArray(signals.directionId, [...rules.keys()]),
+        eq(signals.disposition, "absorbed"),
+        ne(signals.kind, "event"),
+        isNull(signals.thoughtId),
+        gte(signals.receivedAt, since),
+      ),
+    )
+    .orderBy(desc(signals.receivedAt))
+    .limit(MAX_CANDIDATES)
+    .all();
+  if (candidates.length === 0) return 0;
+  const done = new Set(
+    db
+      .select({ signalId: actions.signalId })
+      .from(actions)
+      .where(
+        and(
+          inArray(
+            actions.signalId,
+            candidates.map((s) => s.id),
+          ),
+          inArray(actions.kind, RESOLUTION_KINDS),
+        ),
+      )
+      .all()
+      .map((r) => r.signalId),
+  );
+  let resolved = 0;
+  for (const signal of candidates) {
+    const rule = signal.directionId ? rules.get(signal.directionId) : undefined;
+    if (!rule || done.has(signal.id)) continue;
+    await resolveOne(db, adapters, signal, null, null, rule);
+    resolved++;
+  }
+  log.info({ resolved }, "pr-resolution: on_absorb pass");
+  return resolved;
+}
+
+/** Signals whose GitHub pull request or issue has closed. */
+async function runGitHubPass(
+  db: Db,
+  adapters: AdapterRegistry,
+  rules: ReadonlyMap<string, readonly ResolveRule[]>,
+  now: Date,
+): Promise<ResolutionPass> {
   const at = now.toISOString();
   const githubs = adapters.all().filter((a) => typeof a.githubStates === "function");
-  if (githubs.length === 0 || rules.size === 0) {
-    lastPass = { checked: 0, resolved: 0, at };
-    return lastPass;
-  }
+  if (githubs.length === 0 || rules.size === 0) return { checked: 0, resolved: 0, at };
 
   const since = new Date(now.getTime() - WINDOW_DAYS * 86_400_000).toISOString();
   const candidates = db
@@ -184,10 +262,7 @@ export async function runResolution(
     byKey.set(key.key, entry);
   }
   const keys = [...byKey.keys()].slice(0, MAX_KEYS_PER_PASS);
-  if (keys.length === 0) {
-    lastPass = { checked: 0, resolved: 0, at };
-    return lastPass;
-  }
+  if (keys.length === 0) return { checked: 0, resolved: 0, at };
 
   // Each GitHub account in turn answers what the ones before could not read:
   // a work repository may be visible only to the work token.
@@ -221,25 +296,24 @@ export async function runResolution(
       resolved++;
     }
   }
-  lastPass = {
+  log.info(
+    { checked: keys.length, resolved, durationMs: Date.now() - now.getTime() },
+    "pr-resolution: pass",
+  );
+  return {
     checked: keys.length,
     resolved,
     at,
     ...(failed ? { error: "state check failed" } : {}),
   };
-  log.info(
-    { checked: keys.length, resolved, durationMs: Date.now() - now.getTime() },
-    "pr-resolution: pass",
-  );
-  return lastPass;
 }
 
 async function resolveOne(
   db: Db,
   adapters: AdapterRegistry,
   signal: typeof signals.$inferSelect,
-  key: string,
-  state: GitHubState,
+  key: string | null,
+  state: GitHubState | null,
   rule: ResolveRule,
 ): Promise<void> {
   const dir = signal.directionId
@@ -275,19 +349,19 @@ async function resolveOne(
       record(db, signal, kind, "held", detail);
       return;
     case "acknowledge":
-      acknowledgeSignal(db, signal.id, "system", { resolvedBy: key });
+      acknowledgeSignal(db, signal.id, "system", { resolvedBy: key ?? rule.when });
       record(db, signal, "resolve", "resolved", detail);
       return;
     case "propose-trash":
-      acknowledgeSignal(db, signal.id, "system", { resolvedBy: key });
+      acknowledgeSignal(db, signal.id, "system", { resolvedBy: key ?? rule.when });
       record(db, signal, "trash", "trash_pending", detail);
       return;
     case "blocked":
-      acknowledgeSignal(db, signal.id, "system", { resolvedBy: key });
+      acknowledgeSignal(db, signal.id, "system", { resolvedBy: key ?? rule.when });
       record(db, signal, "trash", "trash_blocked", detail);
       return;
     case "trash": {
-      acknowledgeSignal(db, signal.id, "system", { resolvedBy: key });
+      acknowledgeSignal(db, signal.id, "system", { resolvedBy: key ?? rule.when });
       // Intent first, then the call.
       const actionId = record(db, signal, "trash", "trash_pending", detail);
       await moveToTrash(db, adapters, actionId, false);

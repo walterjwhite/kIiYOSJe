@@ -3,6 +3,8 @@
  * Plain TypeScript — no runtime dependencies.
  */
 
+import type { ResolveRule } from "./schemas.js";
+
 // ── Enums ────────────────────────────────────────────────────────────────────
 
 export const DirectionPosture = {
@@ -261,4 +263,6 @@ export interface DirectionConfig {
   transformPrompt?: string | undefined;
   /** Buttons the extension shows on matched signals. Validated by SignalActionSchema. */
   signalActions?: SignalAction[] | undefined;
+  /** What to do when a pull request or issue closes, or when an email is absorbed. Validated by ResolveRuleSchema. */
+  resolve?: ResolveRule[] | undefined;
 }

@@ -1,14 +1,13 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
 import { directions } from "@mind/core";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { describe, expect, it } from "vitest";
 import { loadDirections } from "./directions-loader.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -145,5 +144,24 @@ guidance: Not this one.
 
     const rows = db.select().from(directions).all();
     expect(rows[0]?.standard).toBe("Use this one.");
+  });
+});
+
+describe("loadDirections: resolve rules", () => {
+  it("stores the resolve rules, and clears them when the file drops them", () => {
+    const db = openTestDb();
+    const root = makeTempDir();
+    writeFileSync(
+      join(root, "promo.yaml"),
+      `${VALID_YAML}\nresolve:\n  - when: on_absorb\n    do: trash\n`,
+    );
+    loadDirections(db, root);
+    expect(JSON.parse(db.select().from(directions).get()?.resolveRules ?? "null")).toEqual([
+      { when: "on_absorb", do: "trash" },
+    ]);
+
+    writeFileSync(join(root, "promo.yaml"), VALID_YAML);
+    loadDirections(db, root);
+    expect(db.select().from(directions).get()?.resolveRules).toBeNull();
   });
 });

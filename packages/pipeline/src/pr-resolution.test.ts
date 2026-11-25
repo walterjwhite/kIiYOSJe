@@ -343,3 +343,133 @@ describe("loadResolveRules", () => {
     ]);
   });
 });
+
+describe("runResolution: on_absorb", () => {
+  const ABSORB = new Map<string, ResolveRule[]>([
+    ["work/github-notifications", [{ when: "on_absorb", do: "trash" }]],
+  ]);
+  const absorbed = (db: Db, id: string, over: Partial<typeof schema.signals.$inferInsert> = {}) =>
+    mail(db, id, `promo/${id}@example.test`, { disposition: "absorbed", ...over });
+  // No GitHub adapter is registered: the rule must not depend on one.
+  const gmailOnly = (gm: FakeGmail): AdapterRegistry => {
+    const r = new AdapterRegistry();
+    r.register(gm);
+    return r;
+  };
+
+  it("at send: moves an absorbed email to Trash, once, and records why", async () => {
+    const db = setup("send");
+    absorbed(db, "s1");
+    const gm = new FakeGmail();
+    await runResolution(db, gmailOnly(gm), ABSORB);
+    expect(gm.trashed).toEqual(["gm-s1"]);
+    expect(reviewed(db, "s1")).not.toBeNull();
+    expect(rows(db, "s1").map((a) => [a.kind, a.status])).toEqual([["trash", "trashed"]]);
+    expect(resolvedEvents(db)).toEqual([
+      expect.objectContaining({
+        signalId: "s1",
+        key: null,
+        rule: "on_absorb",
+        outcome: "trash",
+        directionId: "work/github-notifications",
+      }),
+    ]);
+    await runResolution(db, gmailOnly(gm), ABSORB);
+    expect(gm.trashed).toEqual(["gm-s1"]);
+  });
+
+  it("at observe: records what it would do and changes nothing", async () => {
+    const db = setup("observe");
+    absorbed(db, "s1");
+    const gm = new FakeGmail();
+    await runResolution(db, gmailOnly(gm), ABSORB);
+    expect(gm.trashed).toEqual([]);
+    expect(reviewed(db, "s1")).toBeNull();
+    expect(rows(db, "s1").map((a) => [a.kind, a.status])).toEqual([["trash", "observed"]]);
+    expect(resolvedEvents(db)[0]).toMatchObject({ outcome: "observe", would: "trash" });
+  });
+
+  it("at draft: waits for approval, then trashes on approve and can restore", async () => {
+    const db = setup("draft");
+    absorbed(db, "s1");
+    const gm = new FakeGmail();
+    const reg = gmailOnly(gm);
+    await runResolution(db, reg, ABSORB);
+    expect(gm.trashed).toEqual([]);
+    const pending = rows(db, "s1")[0];
+    expect(pending?.status).toBe("trash_pending");
+    expect(await approveTrash(db, reg, pending?.id ?? "")).toEqual({ ok: true, status: "trashed" });
+    expect(gm.trashed).toEqual(["gm-s1"]);
+    expect(await restoreTrash(db, reg, pending?.id ?? "")).toEqual({
+      ok: true,
+      status: "restored",
+    });
+    expect(gm.restored).toEqual(["gm-s1"]);
+  });
+
+  it("names the gate when the mailbox-write switch is off, and moves nothing", async () => {
+    process.env["MIND_MAILBOX_WRITE_ENABLED"] = "false";
+    const db = setup("send");
+    absorbed(db, "s1");
+    const gm = new FakeGmail();
+    await runResolution(db, gmailOnly(gm), ABSORB);
+    expect(gm.trashed).toEqual([]);
+    expect(resolvedEvents(db)[0]).toMatchObject({
+      outcome: "blocked",
+      gate: "mailbox_write_disabled",
+    });
+  });
+
+  it("leaves alone anything not absorbed, anything in a Thought, and calendar events", async () => {
+    const db = setup("send");
+    absorbed(db, "promoted", { disposition: "promoted" });
+    absorbed(db, "escalated", { disposition: "escalated" });
+    absorbed(db, "filed", { disposition: "filed" });
+    absorbed(db, "event", { kind: "event" });
+    db.insert(schema.thoughts)
+      .values({ id: "t1", title: "t", state: "active", directionId: "work/github-notifications" })
+      .run();
+    absorbed(db, "linked", { thoughtId: "t1" });
+    const gm = new FakeGmail();
+    await runResolution(db, gmailOnly(gm), ABSORB);
+    expect(gm.trashed).toEqual([]);
+    expect(resolvedEvents(db)).toEqual([]);
+  });
+
+  it("holds a signal with a sensitive topic or a reply waiting", async () => {
+    const db = setup("send");
+    absorbed(db, "s1");
+    absorbed(db, "s2");
+    db.insert(schema.events)
+      .values({
+        id: "e1",
+        actor: "system",
+        kind: "signal.processed",
+        payload: JSON.stringify({ signalId: "s1", sensitive: ["legal"] }),
+      })
+      .run();
+    db.insert(schema.actions)
+      .values({
+        id: "a2",
+        signalId: "s2",
+        kind: "reply",
+        payload: "{}",
+        status: "proposed",
+        adapter: "gmail",
+      })
+      .run();
+    const gm = new FakeGmail();
+    await runResolution(db, gmailOnly(gm), ABSORB);
+    expect(gm.trashed).toEqual([]);
+    expect(resolvedEvents(db).map((e) => e["outcome"])).toEqual(["held", "held"]);
+  });
+
+  it("does not move mail from an adapter that cannot trash", async () => {
+    const db = setup("send");
+    absorbed(db, "s1", { adapter: "chat" });
+    const gm = new FakeGmail();
+    await runResolution(db, gmailOnly(gm), ABSORB);
+    expect(gm.trashed).toEqual([]);
+    expect(resolvedEvents(db)[0]).toMatchObject({ gate: "adapter_cannot_trash" });
+  });
+});

@@ -134,6 +134,13 @@
       "when": 1795390000000,
       "tag": "0018_goal_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1795480000000,
+      "tag": "0019_direction_resolve_rules",
+      "breakpoints": true
     }
   ]
 }
