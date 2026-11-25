@@ -110,6 +110,8 @@ const SCRIPT = `
   var picks = document.querySelectorAll('.sig-pick');
   var all = document.getElementById('sig-all');
   var ack = document.getElementById('sig-ack');
+  var unlink = document.getElementById('sig-unlink');
+  var move = document.getElementById('sig-move');
   var count = document.getElementById('sig-count');
   function picked() {
     return Array.prototype.filter.call(picks, function (p) { return p.checked; });
@@ -117,6 +119,8 @@ const SCRIPT = `
   function sync() {
     var n = picked().length;
     if (ack) ack.disabled = n === 0;
+    if (unlink) unlink.disabled = n === 0;
+    if (move) move.disabled = n === 0;
     if (count) count.textContent = n === 0 ? '' : n + ' selected';
     if (all) all.checked = picks.length > 0 && n === picks.length;
   }
@@ -125,8 +129,17 @@ const SCRIPT = `
     picks.forEach(function (p) { p.checked = all.checked; });
     sync();
   });
+  function pickedIds() {
+    return picked().map(function (p) { return p.getAttribute('data-id'); });
+  }
   if (ack) ack.addEventListener('click', function () {
-    post({ command: 'ackSignals', ids: picked().map(function (p) { return p.getAttribute('data-id'); }) });
+    post({ command: 'ackSignals', ids: pickedIds() });
+  });
+  if (unlink) unlink.addEventListener('click', function () {
+    post({ command: 'unlinkSignals', ids: pickedIds() });
+  });
+  if (move) move.addEventListener('click', function () {
+    post({ command: 'moveSignals', ids: pickedIds() });
   });
 })();
 `;
@@ -231,6 +244,10 @@ export class GoalDetailPanel extends SectionPanel {
       void this.deleteGoal();
     } else if (m.command === "ackSignals" && Array.isArray(m.ids)) {
       void this.ackSignals(m.ids.filter((i): i is string => typeof i === "string"));
+    } else if (m.command === "unlinkSignals" && Array.isArray(m.ids)) {
+      void this.unlinkSignals(m.ids.filter((i): i is string => typeof i === "string"));
+    } else if (m.command === "moveSignals" && Array.isArray(m.ids)) {
+      void this.moveSignals(m.ids.filter((i): i is string => typeof i === "string"));
     } else if (m.command === "descriptionDraft" && typeof m.text === "string") {
       this.descriptionDraft = m.text === (this.goal?.body ?? "") ? null : m.text;
     } else if (m.command === "saveDescription" && typeof m.text === "string") {
@@ -468,10 +485,85 @@ export class GoalDetailPanel extends SectionPanel {
     this.panel.dispose();
   }
 
+  /** The ids that are really linked to this goal. A page can only act on what it lists. */
+  private linkedIds(ids: string[]): string[] {
+    const mine = new Set(this.signals.map((s) => s.id));
+    return ids.filter((id) => mine.has(id));
+  }
+
+  /**
+   * Takes the picked signals off this goal, for a signal linked here by mistake.
+   * The signals stay; only the link goes, and each unlink is recorded.
+   */
+  private async unlinkSignals(ids: string[]): Promise<void> {
+    const picked = this.linkedIds(ids);
+    let failed = 0;
+    for (const id of picked) {
+      try {
+        await apiFetch(`/signals/${encodeURIComponent(id)}/thought`, { method: "DELETE" });
+      } catch {
+        failed += 1;
+      }
+    }
+    this.reportBulk("unlink", picked.length, failed);
+    await this.afterLinkChange();
+  }
+
+  /** Moves the picked signals to another goal chosen from the list of the other goals. */
+  private async moveSignals(ids: string[]): Promise<void> {
+    const picked = this.linkedIds(ids);
+    if (picked.length === 0) return;
+    const titles = new Map(this.goals.map((g) => [g.id, g.title]));
+    const targets = this.goals
+      .filter((g) => g.id !== this.goalId)
+      .map((g) => ({
+        label: g.title,
+        ...(g.parentId && titles.has(g.parentId)
+          ? { description: `sub-goal of ${titles.get(g.parentId)}` }
+          : {}),
+        id: g.id,
+      }));
+    if (targets.length === 0) {
+      vscode.window.showInformationMessage(
+        "mind: there is no other goal to move these signals to.",
+      );
+      return;
+    }
+    const target = await vscode.window.showQuickPick(targets, {
+      placeHolder: `Move ${picked.length} signal${picked.length === 1 ? "" : "s"} to which goal?`,
+    });
+    if (!target) return;
+    let failed = 0;
+    for (const id of picked) {
+      try {
+        await apiFetch(`/signals/${encodeURIComponent(id)}/thought`, {
+          method: "PUT",
+          body: JSON.stringify({ thoughtId: target.id }),
+        });
+      } catch {
+        failed += 1;
+      }
+    }
+    this.reportBulk("move", picked.length, failed);
+    await this.afterLinkChange();
+  }
+
+  private reportBulk(what: "unlink" | "move", total: number, failed: number): void {
+    if (failed > 0) {
+      vscode.window.showErrorMessage(`mind: could not ${what} ${failed} of ${total} signals.`);
+    }
+  }
+
+  /** The Queue and every open goal page list these signals, so all of them redraw. */
+  private async afterLinkChange(): Promise<void> {
+    QueuePanel.refreshIfOpen();
+    GoalDetailPanel.refreshIfOpen();
+    await this.load();
+  }
+
   /** Acknowledges the picked signals. Only signals linked to this goal are touched. */
   private async ackSignals(ids: string[]): Promise<void> {
-    const mine = new Set(this.signals.map((s) => s.id));
-    const picked = ids.filter((id) => mine.has(id));
+    const picked = this.linkedIds(ids);
     let failed = 0;
     for (const id of picked) {
       try {
@@ -725,6 +817,8 @@ export class GoalDetailPanel extends SectionPanel {
       ? `<div class="toolbar">
           <label><input type="checkbox" id="sig-all"> Select all</label>
           <button id="sig-ack" disabled title="Mark the selected signals handled: seen, nothing more to do. Any proposed reply is dismissed.">Acknowledge selected</button>
+          <button id="sig-unlink" disabled title="Take the selected signals off this goal. The signals are kept.">Unlink selected</button>
+          <button id="sig-move" disabled title="Attach the selected signals to a different goal instead.">Move to another goal…</button>
           <span class="meta" id="sig-count" role="status"></span>
         </div>
         <table><thead><tr><th></th><th>Channel</th><th>From</th><th>Subject</th><th>Status</th><th>Received</th></tr></thead><tbody>${rows}</tbody></table>`

@@ -74,6 +74,11 @@ versions while the project is `0.x`).
   goal page. It asks first, and names the sub-goals that will be deleted with it. Signals
   linked to the goal are not deleted; they are unlinked and stay in the Queue
   (`DELETE /goals/:id`).
+- Goal page, Signals tab: **Unlink selected** and **Move to another goal…** next to
+  Acknowledge selected, for signals attached to the wrong goal. Unlinking keeps the signal
+  and records the unlink; moving asks which of the other goals to attach the signals to.
+  Both use the existing `DELETE` and `PUT /signals/:id/thought`, so the correction counts in
+  the link-quality figures like any manual change.
 - Goal page, Signals tab: a checkbox on each signal, Select all, and Acknowledge selected,
   so several signals can be handled in one step. Handled signals show "handled".
 - Digest: each signal has its own Acknowledge button, in addition to Mark all read.

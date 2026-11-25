@@ -51,6 +51,7 @@ const host = vi.hoisted(() => {
     onMessage: undefined as ((msg: unknown) => void) | undefined,
     nextWarning: undefined as string | undefined,
     quickPicks: [] as string[][],
+    nextPick: undefined as string | undefined,
     posts: [] as unknown[],
     commands: [] as string[],
     fileTabs: [] as Array<{ fsPath: string; toString(): string }>,
@@ -122,7 +123,10 @@ const host = vi.hoisted(() => {
           options?: { canPickMany?: boolean },
         ) => {
           state.quickPicks.push(items.map((i) => i.label));
-          return options?.canPickMany ? items.filter((i) => i.picked === true) : items[0];
+          if (options?.canPickMany) return items.filter((i) => i.picked === true);
+          const wanted = state.nextPick;
+          state.nextPick = undefined;
+          return wanted === undefined ? items[0] : items.find((i) => i.label === wanted);
         },
         showInformationMessage: async (message: string) => {
           state.infos.push(message);
@@ -1372,6 +1376,99 @@ describe("goal details: signals and deleting", () => {
     send({ command: "ackSignals", ids: ["scope-in", "scope-out"] });
     await waitFor(() => reviewed("scope-in") != null, "acknowledged");
     expect(reviewed("scope-out")).toBeNull();
+  });
+
+  const linkedTo = (id: string) =>
+    db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === id)?.thoughtId ?? null;
+  const unlinkEvents = () =>
+    db
+      .select()
+      .from(events)
+      .all()
+      .filter((e) => e.kind === "signal.thought_unlinked");
+
+  it("offers Unlink selected and Move to another goal on the Signals tab", async () => {
+    db.insert(thoughts).values({ id: "btn-goal", title: "Button goal", state: "goal" }).run();
+    seedSignal("btn-a", "btn-goal");
+    GoalDetailPanel.show("btn-goal", { tab: "signals" });
+    await waitFor(() => host.state.html.includes('data-id="btn-a"'), "the signal");
+    expect(host.state.html).toContain('id="sig-unlink"');
+    expect(host.state.html).toContain('id="sig-move"');
+    expect(host.state.html).toContain("Unlink selected");
+    expect(host.state.html).toContain("Move to another goal");
+  });
+
+  it("unlinks the picked signals, leaves the rest, and records each unlink", async () => {
+    db.insert(thoughts).values({ id: "un-goal", title: "Unlink goal", state: "goal" }).run();
+    for (const id of ["un-a", "un-b", "un-c"]) seedSignal(id, "un-goal");
+    GoalDetailPanel.show("un-goal", { tab: "signals" });
+    await waitFor(() => host.state.html.includes('data-id="un-a"'), "the signals");
+
+    send({ command: "unlinkSignals", ids: ["un-a", "un-b"] });
+    await waitFor(() => linkedTo("un-a") === null && linkedTo("un-b") === null, "unlinked");
+    expect(linkedTo("un-c")).toBe("un-goal");
+    const recorded = unlinkEvents().map((e) => JSON.parse(e.payload) as Record<string, unknown>);
+    expect(recorded.map((p) => p["signalId"]).sort()).toEqual(["un-a", "un-b"]);
+    expect(recorded.every((p) => p["previousThoughtId"] === "un-goal")).toBe(true);
+    // The signals stay: only the link goes.
+    expect(
+      db
+        .select()
+        .from(signals)
+        .all()
+        .some((s) => s.id === "un-a"),
+    ).toBe(true);
+    await waitFor(() => !host.state.html.includes('data-id="un-a"'), "the list refreshed");
+  });
+
+  it("will not unlink or move a signal that belongs to another goal", async () => {
+    db.insert(thoughts)
+      .values([
+        { id: "own-goal", title: "Own goal", state: "goal" },
+        { id: "other-own", title: "Somewhere else", state: "goal" },
+      ])
+      .run();
+    seedSignal("own-in", "own-goal");
+    seedSignal("own-elsewhere", "other-own");
+    GoalDetailPanel.show("own-goal", { tab: "signals" });
+    await waitFor(() => host.state.html.includes('data-id="own-in"'), "the signal");
+
+    send({ command: "unlinkSignals", ids: ["own-in", "own-elsewhere"] });
+    await waitFor(() => linkedTo("own-in") === null, "unlinked");
+    expect(linkedTo("own-elsewhere")).toBe("other-own");
+  });
+
+  it("moves the picked signals to the goal you choose, listing only the other goals", async () => {
+    db.insert(thoughts)
+      .values([
+        { id: "mv-from", title: "Wrong goal", state: "goal" },
+        { id: "mv-to", title: "Right goal", state: "goal" },
+      ])
+      .run();
+    for (const id of ["mv-a", "mv-b"]) seedSignal(id, "mv-from");
+    GoalDetailPanel.show("mv-from", { tab: "signals" });
+    await waitFor(() => host.state.html.includes('data-id="mv-a"'), "the signals");
+
+    host.state.quickPicks = [];
+    host.state.nextPick = "Right goal";
+    send({ command: "moveSignals", ids: ["mv-a"] });
+    await waitFor(() => linkedTo("mv-a") === "mv-to", "moved");
+    expect(linkedTo("mv-b")).toBe("mv-from");
+    const picks = host.state.quickPicks.at(-1) ?? [];
+    expect(picks).toContain("Right goal");
+    expect(picks).not.toContain("Wrong goal");
+    const moved = db
+      .select()
+      .from(events)
+      .all()
+      .filter((e) => e.kind === "signal.thought_linked" && e.payload.includes('"mv-a"'))
+      .map((e) => JSON.parse(e.payload) as Record<string, unknown>);
+    expect(moved).toHaveLength(1);
+    expect(moved[0]).toMatchObject({ thoughtId: "mv-to", previousThoughtId: "mv-from" });
   });
 
   it("deletes the goal and its sub-goals after confirming, and unlinks the signals", async () => {
