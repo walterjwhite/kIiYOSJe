@@ -64,8 +64,8 @@ interface SignalRow {
 }
 
 const COVERAGE_STYLE = `
-  .cov-wrap { position: relative; margin: 4px 0 6px; overflow-x: auto; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
-  .cov { width: 100%; min-width: 560px; height: auto; display: block; }
+  .cov-wrap { position: relative; margin: 4px 0 6px; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
+  .cov { width: 100%; height: auto; display: block; }
   .cov-grid { stroke: var(--vscode-editor-foreground); opacity: 0.12; stroke-width: 1; }
   .cov-axis, .cov-week, .cov-target-label { fill: var(--vscode-descriptionForeground); font-size: 11px; }
   .cov-target { stroke: var(--vscode-descriptionForeground); stroke-dasharray: 4 4; opacity: 0.55; }

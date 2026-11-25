@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FLOW_STYLE, FLOW_VIEWBOX_WIDTH } from "../src/flow-script.js";
-import { TRACE_STYLE, TRACE_VIEWBOX } from "../src/trace-script.js";
+import { TRACE_SCRIPT, TRACE_STYLE, TRACE_VIEWBOX } from "../src/trace-script.js";
+
+const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 
 /** The rule block for a selector, e.g. "#graph-wrap". */
 function rule(css: string, selector: string): string {
@@ -21,10 +26,27 @@ describe("diagrams are drawn at their own size", () => {
     expect(rule(FLOW_STYLE, "#flow-wrap")).toContain(`max-width: ${FLOW_VIEWBOX_WIDTH}px`);
   });
 
-  it("lets a narrow panel scroll the graph sideways instead of shrinking its text", () => {
-    expect(rule(TRACE_STYLE, "#graph-wrap")).toContain("overflow-x: auto");
-    expect(rule(TRACE_STYLE, "#graph")).toMatch(/min-width: \d+px/);
-    expect(rule(FLOW_STYLE, "#flow-wrap")).toContain("overflow-x: auto");
-    expect(rule(FLOW_STYLE, "#flow")).toMatch(/min-width: \d+px/);
+  // A frame that scrolls also scrolls up and down, so anything that pokes out
+  // of it (a hover box) makes scrollbars appear.
+  it("does not turn the diagram frames into scroll areas", () => {
+    expect(rule(TRACE_STYLE, "#graph-wrap")).not.toContain("overflow");
+    expect(rule(FLOW_STYLE, "#flow-wrap")).not.toContain("overflow");
+  });
+});
+
+describe("the Model Trace graph has no hover boxes", () => {
+  it("draws no tooltip element, style, or handler", () => {
+    const panel = readFileSync(join(SRC, "model-trace-panel.ts"), "utf8");
+    expect(panel).not.toContain('id="tip"');
+    expect(TRACE_STYLE).not.toContain("#tip");
+    expect(TRACE_SCRIPT).not.toContain("showTip");
+    expect(TRACE_SCRIPT).not.toContain("getElementById('tip')");
+  });
+
+  it("still lets you click a node, a line, or a model to filter the calls", () => {
+    expect(() => new Function(TRACE_SCRIPT)).not.toThrow();
+    expect(TRACE_SCRIPT).toContain("setFilter({ type: 'op'");
+    expect(TRACE_SCRIPT).toContain("setFilter({ type: 'model'");
+    expect(TRACE_SCRIPT).toContain("setFilter({ type: 'dest'");
   });
 });

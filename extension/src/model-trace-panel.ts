@@ -214,7 +214,6 @@ export class ModelTracePanel extends SectionPanel {
       <div id="stats" class="stats"></div>
       <div id="graph-wrap">
         <svg id="graph" viewBox="0 0 ${TRACE_VIEWBOX.width} ${TRACE_VIEWBOX.height}" role="img" aria-label="Model call flow graph"></svg>
-        <div id="tip"></div>
       </div>
       <div id="ping" class="meta"></div>
       <div id="running"></div>

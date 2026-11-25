@@ -19,11 +19,8 @@ export const TRACE_STYLE = `
   .stat.bad { border-left-color: var(--mind-red); }
   .stat.bad .n { color: var(--mind-red); }
   .stat.good { border-left-color: var(--mind-green); }
-  #graph-wrap { position: relative; margin: 8px 0; max-width: ${TRACE_VIEWBOX.width}px; overflow-x: auto; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
-  #graph { width: 100%; min-width: 720px; height: auto; display: block; }
-  #tip { position: absolute; pointer-events: none; display: none; white-space: pre; z-index: 5; padding: 6px 10px; border-radius: 4px;
-         background: var(--vscode-editorHoverWidget-background, #252526); color: var(--vscode-editorHoverWidget-foreground, inherit);
-         border: 1px solid var(--vscode-editorHoverWidget-border, #454545); font-size: 0.9em; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+  #graph-wrap { position: relative; margin: 8px 0; max-width: ${TRACE_VIEWBOX.width}px; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
+  #graph { width: 100%; height: auto; display: block; }
   .node { cursor: pointer; }
   .node rect { fill: var(--vscode-editor-background); stroke: var(--vscode-widget-border, #666); stroke-width: 1.5; transition: stroke 120ms, stroke-width 120ms; }
   .node:hover rect, .node.sel rect { stroke: var(--mind-accent); stroke-width: 3; }
@@ -75,8 +72,6 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
   var MODEL_CENTER = 500;
   var CHAR_PX = 7.4; // width of one bold 13px character, for sizing boxes to their text
   var graph = document.getElementById('graph');
-  var tip = document.getElementById('tip');
-  var wrap = document.getElementById('graph-wrap');
 
   function mk(name, attrs, parent) {
     var e = document.createElementNS(NS, name);
@@ -91,19 +86,6 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
   }
   function fmtMs(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms) + ' ms'; }
   function callKey(c) { return c.at + '|' + c.signalId + '|' + c.operation + '|' + c.durationMs; }
-
-  function showTip(e, lines) {
-    tip.textContent = lines.join('\\n');
-    tip.style.display = 'block';
-    var r = wrap.getBoundingClientRect();
-    tip.style.left = Math.min(e.clientX - r.left + 14, r.width - 220) + 'px';
-    tip.style.top = (e.clientY - r.top + 14) + 'px';
-  }
-  function hideTip() { tip.style.display = 'none'; }
-  function hover(target, linesFn) {
-    target.addEventListener('mousemove', function (e) { showTip(e, linesFn()); });
-    target.addEventListener('mouseleave', hideTip);
-  }
 
   function modelLines(m) {
     return [
@@ -158,12 +140,6 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     for (var i = 0; i < data.ops.length; i++) if (data.ops[i].operation === op) return data.ops[i];
     return null;
   }
-  function skippedFor(op) {
-    var n = 0;
-    for (var k in data.summary.skipped) if (k.indexOf(op + ':') === 0) n += data.summary.skipped[k];
-    return n;
-  }
-
   function drawGraph() {
     while (graph.firstChild) graph.removeChild(graph.firstChild);
     var s = data.summary;
@@ -198,9 +174,6 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
         'data-edge': e.operation + '>' + e.modelKey
       }, edgesG);
       p.style.animationDuration = Math.max(0.5, Math.min(6, e.avgMs / 1000)) + 's';
-      hover(p, function () {
-        return [e.operation + ' \\u2192 ' + e.modelKey.split('|')[1], e.count + ' calls, ' + e.errors + ' failed', 'avg ' + fmtMs(e.avgMs)];
-      });
       p.addEventListener('click', function () { setFilter({ type: 'op', value: e.operation }); });
     });
 
@@ -215,19 +188,6 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       if (st.id === 'signal') sub = s.signals + ' processed';
       else if (st.op) sub = o ? o.count + ' calls \\u00b7 ' + fmtMs(o.avgMs) : 'no calls';
       if (sub) txt(g, st.x, SY + 13, 't2', sub);
-      hover(g, function () {
-        var lines = [st.label];
-        if (st.op) {
-          lines.push(o ? o.count + ' calls, ' + o.errors + ' failed' : 'no model calls');
-          if (o) lines.push('avg ' + fmtMs(o.avgMs) + ', max ' + fmtMs(o.maxMs));
-          var k = skippedFor(st.id);
-          if (k) lines.push('skipped on ' + k + ' signals');
-          lines.push('click to filter calls');
-        } else if (st.id === 'signal') lines.push(s.signals + ' signals processed', s.withoutModel + ' with no model call', 'click to list them');
-        else if (st.id === 'match') lines.push('Direction matching runs locally, no model', 'click to list matched signals');
-        else lines.push(s.signals + ' signals reached a decision', 'click to list them');
-        return lines;
-      });
       g.addEventListener('click', function () { setFilter({ type: st.op ? 'op' : 'node', value: st.id }); });
     });
 
@@ -246,10 +206,6 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       txt(g, x, MY - 6, 't1', lines[0]);
       txt(g, x, MY + 11, 't2', lines[1]);
       txt(g, x, MY + 25, 't2', lines[2]);
-      hover(g, function () {
-        return [m.provider + ' ' + m.model, m.endpoint || '(agent, no endpoint)', m.count + ' calls, ' + m.errors + ' failed',
-          'avg ' + fmtMs(m.avgMs), m.inputTokens + ' tokens in, ' + m.outputTokens + ' out', 'click to filter calls'];
-      });
       g.addEventListener('click', function () { setFilter({ type: 'model', value: m.key }); });
     });
 
@@ -291,9 +247,6 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       var title = isGoal ? d.label.replace(/^Goal \\u00b7 /, '') : d.label;
       txt(g, DX, y - 2, 't1', clip(title, Math.floor((DW - 16) / CHAR_PX)));
       txt(g, DX, y + 12, 't2', (isGoal ? 'goal \\u00b7 ' : '') + d.count + (d.count === 1 ? ' signal' : ' signals'));
-      hover(g, function () {
-        return [d.label, d.count + (d.count === 1 ? ' signal' : ' signals') + ' ended here', 'click to list them'];
-      });
       g.addEventListener('click', function () { setFilter({ type: 'dest', value: d.key, members: d.members }); });
     });
   }
