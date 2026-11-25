@@ -9,7 +9,7 @@ import {
   summarize,
   type TraceSummary,
 } from "./trace-model.js";
-import { TRACE_SCRIPT, TRACE_STYLE } from "./trace-script.js";
+import { TRACE_SCRIPT, TRACE_STYLE, TRACE_VIEWBOX } from "./trace-script.js";
 import { esc, SectionPanel } from "./webview-base.js";
 
 type TraceRange = "1h" | "4h" | "12h" | "today" | "7d" | "30d";
@@ -213,7 +213,7 @@ export class ModelTracePanel extends SectionPanel {
       <div id="verdict"><strong></strong></div>
       <div id="stats" class="stats"></div>
       <div id="graph-wrap">
-        <svg id="graph" viewBox="0 0 1000 340" role="img" aria-label="Model call flow graph"></svg>
+        <svg id="graph" viewBox="0 0 ${TRACE_VIEWBOX.width} ${TRACE_VIEWBOX.height}" role="img" aria-label="Model call flow graph"></svg>
         <div id="tip"></div>
       </div>
       <div id="ping" class="meta"></div>

@@ -297,6 +297,9 @@ versions while the project is `0.x`).
   page no longer sits in a narrow column. Running text keeps a readable line length (80
   characters); tables, cards and editors fill the space. On a wide panel the goal's Details
   and Description sit side by side, and stack on a narrow one.
+  The Model Trace graph and the Analytics diagrams are drawn at their own size (labels
+  stay at 13 and 11 px) and stop growing at 1000, 900 and the chart's own width; below
+  about 700 px they scroll sideways instead of shrinking their text.
 - A lighter, more consistent look on every screen that uses the shared page style: one
   border, radius and gutter; bordered tables with an accent-tinted header and quiet
   row labels; cards on a soft surface; a gradient accent bar on the title and a short

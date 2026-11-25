@@ -8,9 +8,12 @@
  * when a node or a line is clicked.
  */
 
+/** The diagram is drawn in these units, with 11 px and 12 px labels: shown at most 1:1. */
+export const FLOW_VIEWBOX_WIDTH = 900;
+
 export const FLOW_STYLE = `
-  #flow-wrap { position: relative; margin: 8px 0 16px; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
-  #flow { width: 100%; height: auto; display: block; }
+  #flow-wrap { position: relative; margin: 8px 0 16px; max-width: ${FLOW_VIEWBOX_WIDTH}px; overflow-x: auto; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
+  #flow { width: 100%; min-width: 640px; height: auto; display: block; }
   #flow-tip { position: absolute; pointer-events: none; display: none; white-space: pre; z-index: 5; padding: 6px 10px; border-radius: 4px;
               background: var(--vscode-editorHoverWidget-background, #252526); color: var(--vscode-editorHoverWidget-foreground, inherit);
               border: 1px solid var(--vscode-editorHoverWidget-border, #454545); font-size: 0.9em; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
@@ -49,7 +52,7 @@ export const FLOW_SCRIPT = `
   var NS = 'http://www.w3.org/2000/svg';
   var tip = document.getElementById('flow-tip');
   var wrap = document.getElementById('flow-wrap');
-  var W = 900, TOP = 34, GAP = 10, NODE_W = 14, MIN_H = 18;
+  var W = ${FLOW_VIEWBOX_WIDTH}, TOP = 34, GAP = 10, NODE_W = 14, MIN_H = 18;
   var COLX = [170, 440, 710];
 
   function mk(name, attrs, parent) {

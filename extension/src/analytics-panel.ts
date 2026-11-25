@@ -8,7 +8,7 @@ import {
   shortWeek,
 } from "./coverage-model.js";
 import { buildFlow, type FlowGraph, type FlowRow } from "./flow-model.js";
-import { FLOW_SCRIPT, FLOW_STYLE } from "./flow-script.js";
+import { FLOW_SCRIPT, FLOW_STYLE, FLOW_VIEWBOX_WIDTH } from "./flow-script.js";
 import { formatDate } from "./format.js";
 import { esc, SectionPanel } from "./webview-base.js";
 
@@ -64,8 +64,8 @@ interface SignalRow {
 }
 
 const COVERAGE_STYLE = `
-  .cov-wrap { position: relative; margin: 4px 0 6px; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
-  .cov { width: 100%; height: auto; display: block; }
+  .cov-wrap { position: relative; margin: 4px 0 6px; overflow-x: auto; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
+  .cov { width: 100%; min-width: 560px; height: auto; display: block; }
   .cov-grid { stroke: var(--vscode-editor-foreground); opacity: 0.12; stroke-width: 1; }
   .cov-axis, .cov-week, .cov-target-label { fill: var(--vscode-descriptionForeground); font-size: 11px; }
   .cov-target { stroke: var(--vscode-descriptionForeground); stroke-dasharray: 4 4; opacity: 0.55; }
@@ -288,7 +288,7 @@ export class AnalyticsPanel extends SectionPanel {
         <span class="sw sw-dirs"></span>Directions in force
         <span class="sw sw-un"></span>absorbed, never answered
       </p>
-      <div class="cov-wrap">
+      <div class="cov-wrap" style="max-width: ${width}px">
         <svg class="cov" viewBox="0 0 ${width} ${height}" role="img"
              aria-label="Weekly absorb rate against Directions in force">
           ${grid}
@@ -384,7 +384,7 @@ export class AnalyticsPanel extends SectionPanel {
 
       <h2>Flow</h2>
       <div id="flow-wrap">
-        <svg id="flow" viewBox="0 0 900 240" role="img" aria-label="Signals by channel, direction and outcome"></svg>
+        <svg id="flow" viewBox="0 0 ${FLOW_VIEWBOX_WIDTH} 240" role="img" aria-label="Signals by channel, direction and outcome"></svg>
         <div id="flow-tip"></div>
       </div>
       <script type="application/json" id="flow-data">${flowJson}</script>

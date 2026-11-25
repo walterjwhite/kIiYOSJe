@@ -9,6 +9,9 @@
 
 import { TIMESTAMP_SCRIPT } from "./timestamp-script.js";
 
+/** The graph is drawn in these units, with 13 px and 11 px labels: shown at most 1:1. */
+export const TRACE_VIEWBOX = { width: 1000, height: 340 } as const;
+
 export const TRACE_STYLE = `
   .stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
   .stat { padding: 8px 14px; border-radius: 6px; background: var(--mind-row-alt); border-left: 3px solid var(--mind-accent); min-width: 90px; }
@@ -16,8 +19,8 @@ export const TRACE_STYLE = `
   .stat.bad { border-left-color: var(--mind-red); }
   .stat.bad .n { color: var(--mind-red); }
   .stat.good { border-left-color: var(--mind-green); }
-  #graph-wrap { position: relative; margin: 8px 0; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
-  #graph { width: 100%; height: auto; display: block; }
+  #graph-wrap { position: relative; margin: 8px 0; max-width: ${TRACE_VIEWBOX.width}px; overflow-x: auto; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
+  #graph { width: 100%; min-width: 720px; height: auto; display: block; }
   #tip { position: absolute; pointer-events: none; display: none; white-space: pre; z-index: 5; padding: 6px 10px; border-radius: 4px;
          background: var(--vscode-editorHoverWidget-background, #252526); color: var(--vscode-editorHoverWidget-foreground, inherit);
          border: 1px solid var(--vscode-editorHoverWidget-border, #454545); font-size: 0.9em; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
@@ -263,7 +266,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     var dests = shownDestinations();
     if (dests.length === 0) return;
     var total = dests.length * DSPACE - (DSPACE - DW);
-    var x0 = Math.max(10, Math.min(MODEL_CENTER - total / 2, 1000 - 10 - total));
+    var x0 = Math.max(10, Math.min(MODEL_CENTER - total / 2, ${TRACE_VIEWBOX.width} - 10 - total));
     var busX = x0 + total / 2;
     sources.forEach(function (src) {
       mk('path', {
