@@ -81,8 +81,10 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
 5. **Adapter contract test suite** does not exist.
 6. **Meetings**: an event is not shown when preparation is due or it is imminent
    (`focus-and-triage` task 12).
-7. **`ai-quality.md` asks for prompt versions on the `actions` row**; they are on the
-   `signal.processed` event. Moving them needs a migration.
+7. **Prompt versions on conversation and question drafts.** Migration `0020` added
+   `actions.prompt_versions` and `actions.model_id`, and the pipeline's drafts fill them (older
+   rows were backfilled from `signal.processed` events). Drafts made by conversations and
+   question suggestions still leave them null.
 8. **Policy steering** is behind the code. A patch is drafted in
    `.kiro/specs/steering-updates/` for the maintainer to apply.
 9. **`npm audit`** of production dependencies is clean at the high level; the moderate

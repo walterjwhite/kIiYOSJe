@@ -229,6 +229,10 @@ export const actions = sqliteTable(
     adapter: text("adapter").notNull(),
     /** Account the reply will be sent from; mirrors signals.account. */
     account: text("account"),
+    /** JSON `{ classify, draft }`: the prompt versions in force when the draft was made. Null when no model was involved. */
+    promptVersions: text("prompt_versions"),
+    /** The model that wrote the draft (an id, never content). Null when no model wrote it. */
+    modelId: text("model_id"),
     createdAt: text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
     sentAt: text("sent_at"),
   },

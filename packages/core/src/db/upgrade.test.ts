@@ -21,6 +21,7 @@ import * as schema from "../index.js";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(__dirname, "..", "..", "migrations");
 const LAST_PRE_COMMITMENT_MIGRATION = 4;
+const LAST_PRE_ACTION_VERSIONS_MIGRATION = 19;
 
 const tempDirs: string[] = [];
 
@@ -127,6 +128,75 @@ describe("migration upgrade on a populated database", () => {
       awaiting_reply_at: null,
     });
 
+    sqlite.close();
+  });
+  it("adds prompt_versions and model_id to actions and backfills them from signal.processed events", () => {
+    const sqlite = new Database(":memory:");
+    sqlite.pragma("foreign_keys = ON");
+    const db = drizzle(sqlite, { schema });
+    migrate(db, {
+      migrationsFolder: partialMigrationsDir(LAST_PRE_ACTION_VERSIONS_MIGRATION),
+    });
+
+    const processed = (actionId: string | null, calls: unknown[]) =>
+      JSON.stringify({
+        actionId,
+        promptVersions: { classify: 3, draft: 2 },
+        ai: { calls },
+      });
+    sqlite.exec(`
+      INSERT INTO signals
+        (id, adapter, external_id, sender, recipients, kind, body, received_at, disposition, dedupe_key)
+      VALUES
+        ('s1', 'gmail', 'e1', 'a@example.com', '[]', 'email', 'hello',
+         '2026-11-01T00:00:00.000Z', 'new', 'gmail:e1'),
+        ('s2', 'gmail', 'e2', 'a@example.com', '[]', 'email', 'hello again',
+         '2026-11-01T00:00:00.000Z', 'new', 'gmail:e2');
+      INSERT INTO actions (id, signal_id, kind, payload, status, adapter)
+      VALUES ('a1', 's1', 'reply', '{}', 'proposed', 'gmail'),
+             ('a2', 's2', 'reply', '{}', 'proposed', 'gmail');
+    `);
+    const insertEvent = sqlite.prepare(
+      "INSERT INTO events (id, actor, kind, payload) VALUES (?, 'system', ?, ?)",
+    );
+    insertEvent.run(
+      "e1",
+      "signal.processed",
+      processed("a1", [
+        { operation: "classify", model: "classify-model", ok: true },
+        { operation: "draft", model: "draft-model", ok: true },
+      ]),
+    );
+    // A signal.processed event for a signal that made no action, and another kind of event.
+    insertEvent.run("e2", "signal.processed", processed(null, []));
+    insertEvent.run("e3", "action.sent", JSON.stringify({ actionId: "a2" }));
+
+    migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+
+    expect(columnNames(sqlite, "actions")).toEqual(
+      expect.arrayContaining(["prompt_versions", "model_id"]),
+    );
+    const rows = sqlite
+      .prepare("SELECT id, status, prompt_versions, model_id FROM actions ORDER BY id")
+      .all() as Array<{
+      id: string;
+      status: string;
+      prompt_versions: string | null;
+      model_id: string | null;
+    }>;
+    expect(rows[0]).toEqual({
+      id: "a1",
+      status: "proposed",
+      prompt_versions: '{"classify":3,"draft":2}',
+      model_id: "draft-model",
+    });
+    // No signal.processed event names this action: both stay null, row untouched.
+    expect(rows[1]).toEqual({
+      id: "a2",
+      status: "proposed",
+      prompt_versions: null,
+      model_id: null,
+    });
     sqlite.close();
   });
 });

@@ -98,6 +98,15 @@ export interface IngestResult {
   reason: string;
 }
 
+/** The model that wrote the draft, from the model calls made for this signal. Null if none did. */
+export function draftModelId(calls: readonly ModelTrace[]): string | null {
+  for (let i = calls.length - 1; i >= 0; i--) {
+    const call = calls[i];
+    if (call?.operation === "draft" && call.ok) return call.model;
+  }
+  return null;
+}
+
 export async function ingest(
   db: Db,
   signal: NewSignal,
@@ -588,6 +597,11 @@ export async function ingest(
           status: "proposed",
           adapter: signal.adapter,
           account: signal.account ?? null,
+          promptVersions: JSON.stringify({
+            classify: CLASSIFY_PROMPT_VERSION,
+            draft: DRAFT_PROMPT_VERSION,
+          }),
+          modelId: draftModelId(aiCalls),
         })
         .run();
 

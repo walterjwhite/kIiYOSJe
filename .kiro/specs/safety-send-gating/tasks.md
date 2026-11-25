@@ -10,6 +10,6 @@ are checked only when shipped and tested.
 - [ ] 5. Injection corpus of at least 20 fixtures (issue: "Add a prompt-injection regression corpus") (partial: scanForInjection in packages/pipeline/src/injection.ts, injection.test.ts, conversation-injection.test.ts; fewer than 20 fixtures)
 - [x] 6. Model failure defers, never absorbs or sends (see model-bounds issue) (done: packages/pipeline/src/ingest.ts, deferred-retry.test.ts "stored, not absorbed, and not judged": no thought, no action, signal stays new)
 - [ ] 7. Demo data cannot reach a real adapter (issue: "Demo data can never reach a real adapter") (partial: liveAdaptersAllowed refuses live adapters on demo.db, packages/server/src/index.ts, index.test.ts; demo replay uses a no-op adapter in packages/demo-data/src/replay.ts but no test asserts it cannot reach a real one)
-- [ ] 8. Audit rows carry gate results, model id, prompt version (partial: ingest event records promptVersions and ai calls, packages/pipeline/src/ingest.ts; no gate results recorded or asserted)
+- [ ] 8. Audit rows carry gate results, model id, prompt version (partial: prompt versions and model id are now on the action row, migration 0020, and shown in the signal trace; no gate results recorded or asserted)
 - [ ] 9. Approve-after-edit requires fresh approval (open: PATCH /actions/:id edits the draft and keeps it proposed; no code or test requires fresh approval)
 - [ ] 10. No real adapter can send yet; verify one end to end against a live account in observe, then send (blocked on live-account verification)

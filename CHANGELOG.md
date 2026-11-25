@@ -9,6 +9,10 @@ versions while the project is `0.x`).
 
 ### Added
 
+- A draft action records the prompt versions and the model that wrote it (`actions.prompt_versions`,
+  `actions.model_id`, migration `0020`). Existing actions are filled in from their `signal.processed`
+  event. The signal trace shows "Prompt versions" for each decision, and `mind explain` includes both
+  columns. The migration is additive and keeps every row.
 - The learning loop's 30-day "do not suggest again" cooldown is a setting. Change it in
   Settings, Learning loop, or as `reproposeAfterDays` in `learning.yml` (1 to 365, default 30).
 - Model Trace shows what the model is doing right now. While a call is in flight, the

@@ -141,6 +141,13 @@
       "when": 1795480000000,
       "tag": "0019_direction_resolve_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1795570000000,
+      "tag": "0020_action_prompt_versions",
+      "breakpoints": true
     }
   ]
 }

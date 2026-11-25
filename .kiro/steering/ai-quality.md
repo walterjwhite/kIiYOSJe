@@ -41,7 +41,8 @@ date and model.
 
 - Prompts are versioned constants (`prompt-versions.ts`, and `LINK_PROMPT_VERSION`
   in `link.ts`). Each `signal.processed` event records them as `promptVersions`; the
-  `actions` row does not store them yet.
+  `actions` row stores them too (`prompt_versions`, with `model_id` for the drafting model),
+  for drafts made by the pipeline. Rows made without a model call hold null.
 - A prompt or model change ships with eval results before and after. A drop in
   surface recall or a rise in false-absorb blocks the change.
 - Pin the default model name in config docs; Ollama default is

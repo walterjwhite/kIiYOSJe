@@ -1,3 +1,4 @@
+import { promptVersionsText } from "./prompt-versions-text.js";
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { channelLabel, formatTimestamp } from "./format.js";
@@ -614,6 +615,8 @@ export function renderEventDetail(kind: string, payload: Record<string, unknown>
     if (payload["answerBlocker"]) {
       parts.push(`<strong>Blocker:</strong> ${esc(String(payload["answerBlocker"]))}`);
     }
+    const versions = promptVersionsText(payload["promptVersions"]);
+    if (versions) parts.push(`<strong>Prompt versions:</strong> ${esc(versions)}`);
     if (
       Array.isArray(payload["sensitiveTopics"]) &&
       (payload["sensitiveTopics"] as unknown[]).length > 0

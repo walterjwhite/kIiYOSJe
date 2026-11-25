@@ -19,7 +19,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AdapterRegistry } from "./adapter-registry.js";
 import type { ClassifierOutput } from "./classify.js";
 import { ensureFallbackDirection } from "./fallback-direction.js";
-import { type IngestOverrides, ingest, markThreadAwaitingReply } from "./ingest.js";
+import { draftModelId, type IngestOverrides, ingest, markThreadAwaitingReply } from "./ingest.js";
+import type { ModelTrace } from "./model.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(__dirname, "..", "..", "core", "migrations");
@@ -182,6 +183,26 @@ describe("ingest", () => {
     const action = db.select().from(schema.actions).get();
     expect(action?.status).toBe("proposed");
     expect(JSON.parse(action?.payload ?? "{}").body).toBe("On it.");
+  });
+
+  it("records the prompt versions on the action, and no model when the draft was supplied", async () => {
+    const db = setup("absorb");
+    await ingest(db, signal, new AdapterRegistry(), overrides("On it."));
+
+    const action = db.select().from(schema.actions).get();
+    expect(JSON.parse(action?.promptVersions ?? "{}")).toEqual({ classify: 3, draft: 2 });
+    expect(action?.modelId).toBeNull();
+  });
+
+  it("names the model that wrote the draft, not the one that classified", () => {
+    const call = (operation: ModelTrace["operation"], model: string, ok = true) =>
+      ({ operation, model, ok }) as ModelTrace;
+    expect(draftModelId([])).toBeNull();
+    expect(draftModelId([call("classify", "small")])).toBeNull();
+    expect(
+      draftModelId([call("classify", "small"), call("draft", "big", false), call("draft", "big")]),
+    ).toBe("big");
+    expect(draftModelId([call("draft", "big", false)])).toBeNull();
   });
 
   it("absorbs a calendar event without drafting a reply or queueing anything", async () => {
