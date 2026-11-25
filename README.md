@@ -242,7 +242,7 @@ names `demo.db`.
 - `config/notifications.yml` — notification quiet period
 - `config/display.yml` — which signal fields the extension shows
 - `config/autolink.yml` — automatic goal linking: `enabled`, `threshold`
-- `config/learning.yml` — the nightly window for the learning loop: `windowStart`, `windowEnd` (24-hour `HH:MM`, local time; default `00:00` to `04:00`). Also in Settings
+- `config/learning.yml` — the nightly window for the learning loop: `windowStart`, `windowEnd` (24-hour `HH:MM`, local time; default `00:00` to `04:00`), and `reproposeAfterDays` (1 to 365, default 30: how long an accepted or rejected suggestion keeps an identical one from coming back). Also in Settings
 - `config/audio.yml` — voice, speed, tone, speaker, Piper command, voice download
 - `config/sending.yml` — the Sending switches in Settings: `sendEnabled` (Directions at `autonomy: send` may send on their own) and `mailboxWriteEnabled` (mind may move mail to Trash). Both off by default; `MIND_SEND_ENABLED` and `MIND_MAILBOX_WRITE_ENABLED`, when set to `true` or `false`, win and lock the switch
 - `config/directions/` — your Directions (see above)

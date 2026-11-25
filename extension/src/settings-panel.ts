@@ -102,6 +102,7 @@ interface LearningSettings {
   idleMinutes: number;
   minNewDecisions: number;
   minGapMinutes: number;
+  reproposeAfterDays: number;
 }
 
 interface ClarifySettings {
@@ -160,7 +161,8 @@ const SETTINGS_SCRIPT = `
       idleEnabled: document.getElementById('li-enabled').checked,
       idleMinutes: Number(val('li-idle')),
       minNewDecisions: Number(val('li-decisions')),
-      minGapMinutes: Number(val('li-gap'))
+      minGapMinutes: Number(val('li-gap')),
+      reproposeAfterDays: Number(val('li-cooldown'))
     });
   });
   var clarify = document.getElementById('save-clarify');
@@ -325,6 +327,7 @@ export class SettingsPanel extends SectionPanel {
       idleMinutes?: number;
       minNewDecisions?: number;
       minGapMinutes?: number;
+      reproposeAfterDays?: number;
       topics?: { name?: string; keywords?: string; enabled?: boolean }[];
       timeoutSeconds?: number;
       retries?: number;
@@ -379,6 +382,7 @@ export class SettingsPanel extends SectionPanel {
           idleMinutes: Number(m.idleMinutes),
           minNewDecisions: Number(m.minNewDecisions),
           minGapMinutes: Number(m.minGapMinutes),
+          reproposeAfterDays: Number(m.reproposeAfterDays),
         },
         "Learning settings saved.",
         (v) => (this.learning = v),
@@ -727,8 +731,10 @@ export class SettingsPanel extends SectionPanel {
         <input id="li-decisions" type="number" min="1" max="1000" step="1" value="${w.minNewDecisions}" />
         <label for="li-gap">At least this many minutes apart</label>
         <input id="li-gap" type="number" min="5" max="1440" step="1" value="${w.minGapMinutes}" />
+        <label for="li-cooldown">Don't repeat a suggestion for (days)</label>
+        <input id="li-cooldown" type="number" min="1" max="365" step="1" value="${w.reproposeAfterDays}" />
         <span></span>
-        <div class="sub">A decision is a reply you approve, a draft you discard, or a signal you move to another Direction. Idle means no signal was processed and nothing was decided for the idle time.</div>
+        <div class="sub">After you accept or reject a suggestion, an identical one is held back for this many days. The default is 30. A decision is a reply you approve, a draft you discard, or a signal you move to another Direction. Idle means no signal was processed and nothing was decided for the idle time.</div>
         <span></span>
         <div><button id="save-learning">Save learning settings</button></div>
       </div>

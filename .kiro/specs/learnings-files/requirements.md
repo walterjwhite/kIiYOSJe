@@ -71,8 +71,9 @@ Implements requirement 4.4 of `learning-loop-metrics`.
 1. A suggestion SHALL NOT be stored when an identical one (same kind, Direction,
    field and proposed value) is still pending.
 2. A suggestion SHALL NOT be stored when an identical one was accepted or
-   rejected within the last 30 days.
-3. After 30 days an identical suggestion MAY be stored again if the data still
+   rejected within the cooldown (`reproposeAfterDays` in `learning.yml`, 30 days by
+   default, 1 to 365, set in Settings under Learning loop).
+3. After the cooldown an identical suggestion MAY be stored again if the data still
    supports it.
 
 ## Requirement 5 — Suggestions are readable

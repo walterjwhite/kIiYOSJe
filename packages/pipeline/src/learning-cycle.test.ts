@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
@@ -126,6 +128,30 @@ describe("proposal de-duplication", () => {
     expect(runLearningLoop(db, { reproposeAfterDays: 1 })).toHaveLength(1);
   });
 
+  it("reads the cooldown from learning.yml when a cycle runs", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mind-learning-"));
+    const previous = process.env["MIND_CONFIG_DIR"];
+    process.env["MIND_CONFIG_DIR"] = dir;
+    try {
+      const db = openTestDb();
+      seedNarrowCase(db);
+      runLearningLoop(db);
+      const first = proposalEvents(db)[0];
+      resolve(db, first?.id ?? "", "rejected", new Date(Date.now() - 2 * 86_400_000).toISOString());
+
+      // Default 30 days: a rejection two days ago still suppresses the proposal.
+      expect((await runLearningCycle(db, "manual")).proposals).toHaveLength(0);
+
+      // A one-day cooldown lets it come back.
+      writeFileSync(join(dir, "learning.yml"), "reproposeAfterDays: 1\n");
+      expect((await runLearningCycle(db, "manual")).proposals).toHaveLength(1);
+    } finally {
+      if (previous === undefined) delete process.env["MIND_CONFIG_DIR"];
+      else process.env["MIND_CONFIG_DIR"] = previous;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("does not re-propose an accepted proposal within the cooldown", () => {
     const db = openTestDb();
     seedNarrowCase(db);
@@ -172,6 +198,7 @@ describe("idleRunDue", () => {
     idleMinutes: 10,
     minNewDecisions: 3,
     minGapMinutes: 60,
+    reproposeAfterDays: 30,
   };
   const now = new Date("2026-03-01T12:00:00.000Z");
   const minsAgo = (m: number) => new Date(now.getTime() - m * 60_000).toISOString();

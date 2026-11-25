@@ -107,7 +107,11 @@ async function runCycle(
   now: Date,
   started: number,
 ): Promise<{ proposals: DirectionProposal[]; insight: string | null }> {
-  const counted = collectProposals(db, { now, replaceNamedSender: true });
+  const counted = collectProposals(db, {
+    now,
+    replaceNamedSender: true,
+    reproposeAfterDays: learningSettings().reproposeAfterDays,
+  });
   const proposals = await draftNewDirections(db, counted, now);
   persistProposals(db, proposals);
   const insight = await generateLearningInsight(proposals);

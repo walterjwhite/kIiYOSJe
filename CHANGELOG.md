@@ -9,6 +9,8 @@ versions while the project is `0.x`).
 
 ### Added
 
+- The learning loop's 30-day "do not suggest again" cooldown is a setting. Change it in
+  Settings, Learning loop, or as `reproposeAfterDays` in `learning.yml` (1 to 365, default 30).
 - Model Trace shows what the model is doing right now. While a call is in flight, the
   "Running now" list names the signal it is working on and ticks its elapsed time live,
   and the panel refreshes itself every few seconds until the call finishes. Clicking a

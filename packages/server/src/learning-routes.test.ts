@@ -51,6 +51,7 @@ describe("/admin/learning (nightly window)", () => {
       idleMinutes: 10,
       minNewDecisions: 5,
       minGapMinutes: 60,
+      reproposeAfterDays: 30,
     });
 
     const put = await app.request("/admin/learning", {

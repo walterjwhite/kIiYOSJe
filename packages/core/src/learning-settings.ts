@@ -30,6 +30,11 @@ export const LearningSettingsSchema = z.object({
   minNewDecisions: z.number().int().min(1).max(1000).default(5),
   /** Least minutes between any two runs started by the idle trigger. */
   minGapMinutes: z.number().int().min(5).max(1440).default(60),
+  /**
+   * Days a proposal you accepted or rejected keeps an identical one from coming back.
+   * The 30-day default avoids asking the same question every night.
+   */
+  reproposeAfterDays: z.number().int().min(1).max(365).default(30),
 });
 export type LearningSettings = z.output<typeof LearningSettingsSchema>;
 export type LearningSettingsInput = z.input<typeof LearningSettingsSchema>;
@@ -41,6 +46,7 @@ export const DEFAULT_LEARNING_SETTINGS: LearningSettings = {
   idleMinutes: 10,
   minNewDecisions: 5,
   minGapMinutes: 60,
+  reproposeAfterDays: 30,
 };
 
 export function learningSettingsPath(): string {

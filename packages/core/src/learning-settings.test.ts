@@ -28,6 +28,23 @@ describe("isWithinLearningWindow", () => {
   });
 });
 
+describe("LearningSettingsSchema cooldown", () => {
+  const base = { windowStart: "00:00", windowEnd: "04:00" };
+  it("defaults the cooldown to 30 days", () => {
+    expect(DEFAULT_LEARNING_SETTINGS.reproposeAfterDays).toBe(30);
+    expect(LearningSettingsSchema.parse(base).reproposeAfterDays).toBe(30);
+  });
+  it("accepts 1 to 365 whole days and rejects the rest", () => {
+    const ok = (reproposeAfterDays: number) =>
+      LearningSettingsSchema.safeParse({ ...base, reproposeAfterDays }).success;
+    expect(ok(1)).toBe(true);
+    expect(ok(365)).toBe(true);
+    expect(ok(0)).toBe(false);
+    expect(ok(366)).toBe(false);
+    expect(ok(2.5)).toBe(false);
+  });
+});
+
 describe("LearningSettingsSchema", () => {
   it("rejects times that are not 24-hour HH:MM", () => {
     const parse = (windowStart: string) =>

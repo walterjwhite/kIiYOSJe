@@ -11,7 +11,7 @@
 - [x] 9. Docs: `learnings/README.md`, README, `.env.example`, `privacy-data.md`, `structure.md`, CHANGELOG
 - [ ] 10. Eval: run the labelled set with and without a sample learning before recommending learnings to others (`ai-quality.md`). Not run: the harness is not built (see `learning-loop-metrics` task 9).
 - [ ] 11. Live-model check that a learning changes a classification or a draft. Unit tests show the text reaches the prompt, not that a model follows it.
-- [ ] 12. Make the 30-day cooldown operator-configurable
+- [x] 12. Make the 30-day cooldown operator-configurable (`reproposeAfterDays` in `learning.yml`; Settings, Learning loop; `learning-settings.test.ts`, `learning-cycle.test.ts`)
 - [ ] 13. Draft a learning from the operator's corrections, for the operator to edit and commit
 - [x] 15. Learnings view shows when each suggestion was made and answered, when each file was last saved, and the date of each AI explanation; clicking a suggestion opens its details (`GET /proposals/:id`, `learning-detail-panel.ts`): the change, counts, the run that made it with its AI explanation, and the Direction as it is now
 - [x] 14. Idle trigger with `idleEnabled`, `idleMinutes`, `minNewDecisions`, `minGapMinutes` settings; run runtime recorded; one run at a time (`learning-cycle.ts`, `learning-settings.ts`, Settings view)

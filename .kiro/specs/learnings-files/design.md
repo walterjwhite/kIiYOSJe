@@ -63,9 +63,9 @@ runs with a different `TZ` than the operator, the window follows the server.
 (`kind|directionId|field|proposedValue`) is in the suppression set: keys of
 pending proposals, plus keys of proposals resolved within `REPROPOSE_AFTER_DAYS`
 (30). Keys are read from the existing `direction.proposal` and
-`direction.proposal.resolved` events, so nothing new is stored. The 30 days is a
-constant with an option for tests and callers; making it operator-configurable is
-open (see tasks).
+`direction.proposal.resolved` events, so nothing new is stored. The cooldown is the
+`reproposeAfterDays` setting in `learning.yml` (default 30, 1 to 365), read by each learning
+run; `REPROPOSE_AFTER_DAYS` is only the fallback for callers that pass nothing.
 
 ## Readable suggestions
 
