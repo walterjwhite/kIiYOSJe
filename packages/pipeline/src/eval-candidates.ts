@@ -20,7 +20,7 @@
  *     with the right one first.
  *
  * To see how another provider would have done, after the fact and under the call queue's
- * rate limits: set that provider's environment and run
+ * rate limits: point MIND_CONFIG_DIR at a folder whose ai.yml names that provider and run
  * `node packages/pipeline/dist/eval/cli.js --live --fixtures <file>`.
  *
  * Spec: .kiro/specs/eval-harness (task 10).

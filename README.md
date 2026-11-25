@@ -388,12 +388,24 @@ rewrites the message as an invented one first, and the sender is replaced, so no
 address, or number is kept; with no model, no candidate is made. Review the file and copy the
 ones you agree with into `packages/pipeline/eval/fixtures.json`, after replacing the recorded
 answer (the model's wrong one) with the right one. To see how another provider would have done,
-after the fact and within its rate limits (calls go through the call queue):
+after the fact and within its rate limits (calls go through the call queue), point the run at a
+second config folder whose `ai.yml` names that provider. `ai.yml` wins over environment variables,
+so the folder is the reliable switch:
 
 ```bash
-MIND_AI_PROVIDER=openai-compatible MIND_AI_BASE_URL=... MIND_AI_API_KEY=... MIND_CLASSIFY_MODEL=... \
-  node packages/pipeline/dist/eval/cli.js --live --fixtures ~/.data/kIiYOSJe/mind/eval-candidates.json
+mkdir -p /tmp/mind-other && cat > /tmp/mind-other/ai.yml <<'EOF'
+provider: openai-compatible
+baseURL: https://example.test/v1
+classifyModel: some-model
+apiKey: your-key-here
+EOF
+chmod 600 /tmp/mind-other/ai.yml
+MIND_CONFIG_DIR=/tmp/mind-other node packages/pipeline/dist/eval/cli.js --live \
+  --fixtures ~/.data/kIiYOSJe/mind/eval-candidates.json
 ```
+
+Run it once with your normal config and once like this, and compare the two reports. The candidates
+are your real misclassifications, rewritten; the provider receives only the rewritten text.
 
 For development only, `MIND_DEV_REAL_FIXTURES=true` keeps the real subject and text instead, in a
 separate `eval-candidates.real.json`. That file holds your mail: never copy or commit it. The

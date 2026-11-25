@@ -6,8 +6,8 @@
  * goes in the PR that changes a prompt or a model (`ai-quality.md`).
  * --only a,b: run just those fixture ids, to re-check failures without a full live run.
  * --fixtures <file>: use another fixture file, for example the candidates the nightly run
- * wrote (`eval-candidates.json` in the data directory). With --live and another provider set in
- * the environment, this shows how that provider would have done on your misclassifications.
+ * wrote (`eval-candidates.json` in the data directory). With --live and MIND_CONFIG_DIR pointing at a folder whose ai.yml names another provider,
+ * this shows how that provider would have done on your misclassifications.
  * Calls go through the call queue, so the provider's rate limit is respected.
  * Exit code 1 when a counted fixture fails or a send happened, 2 on a bad
  * fixture file.
