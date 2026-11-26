@@ -6,6 +6,8 @@ import { serve } from "@hono/node-server";
 import { registerDefaultAdapters } from "@mind/adapters";
 import {
   assertSecretFilesPrivate,
+  closeDb,
+  getRawDb,
   logger,
   openDb,
   SERVER_HOST,
@@ -101,6 +103,8 @@ export async function startServer(): Promise<void> {
   startPrResolution(db, adapters);
   recordModelCalls(db);
 
+  installShutdown(adapters, packs);
+
   const app = buildApp(db, adapters, { packs, liveAllowed: liveAdaptersAllowed });
   const host = serverBindHost();
   if (host !== SERVER_HOST) {
@@ -123,4 +127,42 @@ export async function startServer(): Promise<void> {
       updateStatus(db, adapters);
     },
   );
+}
+
+/** Longest wait for one adapter or pack to stop at shutdown. */
+const STOP_TIMEOUT_MS = 5_000;
+
+/**
+ * On SIGINT or SIGTERM: stop the sources so nothing new arrives, fold the WAL into the
+ * database, and exit 0 (`operations` requirement 7). A send in flight that does not finish is
+ * recovered as interrupted at the next start (send-intent.ts). A second signal exits at once.
+ */
+function installShutdown(adapters: AdapterRegistry, packs: { stopAll(): Promise<void> }): void {
+  let stopping = false;
+  const stop = async (signal: NodeJS.Signals) => {
+    if (stopping) process.exit(1);
+    stopping = true;
+    logger.info({ signal }, "shutting down");
+    const within = (p: Promise<unknown>) =>
+      Promise.race([p, new Promise((resolve) => setTimeout(resolve, STOP_TIMEOUT_MS).unref())]);
+    await Promise.allSettled([
+      within(packs.stopAll()),
+      ...adapters.all().map((a) => within(a.stop())),
+    ]);
+    try {
+      closeDb(getRawDb());
+    } catch (err) {
+      logger.warn(
+        { errorType: err instanceof Error ? err.name : typeof err },
+        "shutdown: database close failed",
+      );
+    }
+    logger.info("stopped");
+    process.exit(0);
+  };
+  process.once("SIGINT", (s) => void stop(s));
+  process.once("SIGTERM", (s) => void stop(s));
+  process.on("SIGINT", () => {
+    if (stopping) process.exit(1);
+  });
 }

@@ -9,7 +9,9 @@ import {
   credentialString,
   dbPath,
   deleteOrphanThoughts,
+  exportBundle,
   findOrphanThoughts,
+  getRawDb,
   insecureSecretFiles,
   isPaused,
   listSnapshots,
@@ -17,8 +19,12 @@ import {
   openDb,
   operatorAddresses,
   pause,
+  purge,
+  purgePlan,
   restore,
   resume,
+  SERVER_HOST,
+  SERVER_PORT,
   snapshot,
   tokenPath,
 } from "@mind/core";
@@ -227,4 +233,56 @@ export async function orphans(args: readonly string[]): Promise<void> {
   const path = await snapshot("before-orphan-cleanup");
   console.log(`snapshot written: ${path}`);
   console.log(`removed ${deleteOrphanThoughts(db)} orphan Thoughts`);
+}
+
+/** `mind export [file]`: every table as JSON, mode 600. Default file: mind-export-<date>.json here. */
+export function exportData(args: readonly string[]): void {
+  const out = args[0] ?? `mind-export-${new Date().toISOString().slice(0, 10)}.json`;
+  openDb();
+  const result = exportBundle(getRawDb(), out);
+  print(result.tables);
+  console.log(`written: ${result.path} (mode 600). It holds your messages: keep it private.`);
+}
+
+async function serverIsRunning(): Promise<boolean> {
+  try {
+    await fetch(`http://${SERVER_HOST}:${SERVER_PORT}/health`, {
+      signal: AbortSignal.timeout(1_000),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `mind purge` lists what it would delete. `--yes` deletes it: the database, the status file,
+ * and caches. `--all` also deletes backups, snapshots, and the config directory (credentials,
+ * Directions, settings). Refused while the server is running.
+ */
+export async function purgeData(args: readonly string[]): Promise<void> {
+  const all = args.includes("--all");
+  const plan = purgePlan({ all });
+  if (plan.length === 0) {
+    console.log("nothing to delete");
+    return;
+  }
+  console.log(plan.join("\n"));
+  if (!args.includes("--yes")) {
+    console.log(
+      `\n${plan.length} paths. Run \`mind purge --yes${all ? " --all" : ""}\` to delete them.`,
+    );
+    if (!all)
+      console.log(
+        "Backups and snapshots also hold message content; add --all to delete them and your config.",
+      );
+    return;
+  }
+  if (await serverIsRunning()) {
+    throw new Error(
+      "the server is running; stop it first (mind server stop, or the editor's Stop Server)",
+    );
+  }
+  purge(plan);
+  console.log(`deleted ${plan.length} paths`);
 }

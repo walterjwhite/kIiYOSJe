@@ -13,6 +13,8 @@
  *   mind proposals [status]    Direction proposals awaiting a decision
  *   mind capture <title>       create a Thought by hand
  *   mind demo [persona...]     seed the demo database
+ *   mind export [file]         every table as JSON (mode 600)
+ *   mind purge [--yes] [--all] delete the database, status file, and caches
  *   mind orphans [--delete]    Thoughts nothing refers to (left by a retry bug), and remove them
  *   mind snapshot [label]      archive the database before a risky change
  *   mind snapshots             list archived databases
@@ -33,8 +35,10 @@ import {
 import { demo } from "./commands/demo.js";
 import {
   doctor,
+  exportData,
   orphans,
   pauseSends,
+  purgeData,
   restoreSnapshot,
   resumeSends,
   snapshots,
@@ -86,6 +90,12 @@ try {
     case "demo":
       await demo(args);
       break;
+    case "export":
+      exportData(args);
+      break;
+    case "purge":
+      await purgeData(args);
+      break;
     case "orphans":
       await orphans(args);
       break;
@@ -114,6 +124,8 @@ try {
           "  mind proposals [status]  Direction proposals (default: pending)",
           "  mind capture <title>     record a Thought",
           "  mind demo [persona...]   seed the demo database",
+          "  mind export [file]       every table as JSON, readable by you only",
+          "  mind purge [--yes]       delete the database and caches (--all: backups, config too)",
           "  mind orphans [--delete]  Thoughts nothing refers to; --delete removes them",
           "  mind snapshot [label]    archive the database",
           "  mind snapshots           list archives",

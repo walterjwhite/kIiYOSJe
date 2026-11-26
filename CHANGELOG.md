@@ -19,18 +19,50 @@ versions while the project is `0.x`).
   by itself. New action status: `sending`.
 - An approval names the draft text on screen. If the text was edited or steered since, the send is refused
   (`draft_changed`, or `approval_required` when the approval names no text) and recorded as `action.send_refused`.
-  The Queue and the signal page send the fingerprint. The phone app does not yet, so it can approve an unedited
-  draft but an edited one is refused there; approve it in the editor.
+  The Queue, the signal page, and the phone app send the fingerprint; an unedited draft still sends without one.
 - Before applying a migration to a database that holds data, the server writes a copy to
   `backups/pre-migration-*.db` (mode 600). It refuses to start on a database with a migration it does not know.
+- Every send gate is read again at send time, after the draft is written: the adapter, the Direction's autonomy
+  (re-read from the database), the Sending switch, the pause flag, and a non-empty draft. A gate that closed in the
+  meantime stops the send. Each send intent records the gate results, and an automatic send that a gate stopped is
+  recorded as `action.send_blocked` with the gates that blocked it. A human approval passes the gates that are not about
+  autonomy (adapter, pause, non-empty) and records them; an empty draft is refused with `action.send_refused`.
+- The server refuses to start when the token, `credentials.yml`, or `ai.yml` can be read by the group or by others, and
+  prints the `chmod 600` that fixes it. `mind doctor` shows the same check.
+- A message that writes one of mind's own data-block tags (`</message>`, `<learnings>`, and the others) is held for you
+  as possible prompt injection (pattern `delimiter_escape`), before any model sees it.
+
+### Fixed
+
+- A deferred signal could be retried for ever, writing a new Thought every 30 seconds. It was stored under its
+  Message-ID and retried under `adapter:externalId`; when another row held that key, the write failed after the Thought
+  was created. Now the retry keeps the stored key, the Thought and the signal are written in one transaction, and a
+  signal that fails three times for a reason other than the model is handed to you (`signal.handed_over`). Run
+  `mind orphans` to see the Thoughts it left, and `mind orphans --delete` (server stopped; a snapshot is taken first)
+  to remove them.
+- Two mailboxes delivering the same message at once no longer log `UNIQUE constraint failed`: the second copy is a
+  duplicate and leaves nothing behind.
 
 ### Changed
 
+- Built-in adapters poll one call at a time with backoff and jitter after a failure (capped at 30 minutes), wait at
+  least as long as a `Retry-After` asks, and log one line per backoff window with the failure class only. A source with
+  missing or rejected credentials keeps checking once per interval, so credentials added later are picked up (Jira still
+  stops after rejected credentials). `/health` now gives every adapter a `state` (`not configured`, `ok`, `failing`,
+  and for packs `observe` or `disabled`), `lastSuccessAt`, and a short `reason` with no content.
 - Bitbucket and Jenkins are to be provided as externally installed adapter packs, not built in. Their specs now say
   so and serve as the brief for a pack author. Nothing was added to `packages/adapters`.
 
 ### Added
 
+- An adapter contract test suite runs over every built-in adapter and an adapter pack: missing credentials, 401,
+  revoked token, 429 with `Retry-After`, 5xx, `stop()`, and `send` only when the adapter can send
+  (`packages/adapters/src/contract`).
+- Conversation and question drafts record their prompt versions on the action row (`conversation`, `askTemplate`), and
+  the model when a model wrote the text.
+- Outlook forwards with no marker line (a row of underscores and a From:/Sent: block) are read as forwards when the
+  subject starts with `FW:` or `Fwd:`. The same block under `RE:` is still a quoted reply.
+- `mind orphans [--delete]` (see Fixed).
 - The daily summary (text and audio) now includes the time-sensitive items from the Digest: it says how many there are and
   reads out the three most pressing, each as a meeting, a conversation nobody answered, or a deadline. A dismissed item
   is not read. Nothing is said when there are none.

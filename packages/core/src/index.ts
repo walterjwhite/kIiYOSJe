@@ -6,6 +6,7 @@ export * from "./clock.js";
 export * from "./commitments.js";
 export * from "./config.js";
 export * from "./credentials.js";
+export * from "./data-lifecycle.js";
 export * from "./db/client.js";
 export * from "./db/schema.js";
 export * from "./decision-settings.js";
