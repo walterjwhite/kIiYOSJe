@@ -11,6 +11,7 @@ import { join } from "node:path";
 import {
   type Db,
   events,
+  getRawDb,
   type NewSignal,
   openDb,
   signals,
@@ -21,6 +22,7 @@ import {
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AdapterRegistry } from "./adapter-registry.js";
+import type { ClassifierOutput } from "./classify.js";
 import { MAX_DEFER_ATTEMPTS } from "./deferral.js";
 import { deferredCount, dueDeferrals, retryDeferred } from "./deferred-retry.js";
 import { ensureFallbackDirection } from "./fallback-direction.js";
@@ -235,5 +237,64 @@ describe("a signal that arrives while the model is down", () => {
     expect(tried).toBe(0);
     expect(requests).toBe(before);
     expect(deferredEvents().filter((e) => e.signalId === first.signalId)).toHaveLength(1);
+  });
+});
+
+// Found in real use: a signal deferred under its Message-ID came back keyed by
+// adapter:externalId, a key another row already had. The update failed on every tick, after
+// a Thought had been written for it, so each 30-second tick left one more orphan Thought.
+describe("a retried signal that cannot be written back", () => {
+  const mailed: NewSignal = {
+    ...incoming,
+    adapter: "gmail:a",
+    externalId: "provider-1",
+    dedupeId: "<message-1@example.test>",
+    body: "Can you confirm the venue? Need a decision.",
+  };
+  // Below every minimum, so it escalates and makes a Thought.
+  const SURFACES = { ...CLASSIFICATION, confidence: 0.1 } as ClassifierOutput;
+
+  it("keeps the key it was stored under, so the retry succeeds even when that key is taken elsewhere", async () => {
+    script = [503];
+    const first = await ingest(db, mailed, new AdapterRegistry());
+    // Another row already holds the key the retry used to compute (adapter:externalId).
+    await ingest(db, { ...mailed, dedupeId: undefined, body: "other" }, new AdapterRegistry(), {
+      classifierOutput: SURFACES,
+    });
+
+    expect(await retryDeferred(db, new AdapterRegistry(), minutesLater(2))).toBe(1);
+    const done = row(first.signalId ?? "");
+    expect(done?.disposition).not.toBe("new");
+    expect(done?.dedupeKey).toBe("<message-1@example.test>");
+  });
+
+  it("leaves no Thought behind when writing the signal fails, and hands it over after three tries", async () => {
+    script = [503, 200, 200, 200];
+    const first = await ingest(db, mailed, new AdapterRegistry());
+    const id = first.signalId ?? "";
+    // Any write of a classified result to this row fails, for a reason no retry can fix.
+    getRawDb().exec(
+      `CREATE TRIGGER fail_write BEFORE UPDATE ON signals
+       WHEN NEW.id = '${id}' AND NEW.signal_kind IS NOT NULL
+       BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END;`,
+    );
+
+    for (let i = 1; i <= 3; i++) {
+      expect(await retryDeferred(db, new AdapterRegistry(), minutesLater(2 * i))).toBe(0);
+      // The Thought written for it was rolled back with the failed signal write.
+      expect(db.select().from(thoughts).all()).toHaveLength(0);
+    }
+    // After the third unexpected failure it is not retried again: it waits for the operator.
+    const handed = row(id);
+    expect(handed?.disposition).toBe("escalated");
+    expect(dueDeferrals(db, minutesLater(60))).toHaveLength(0);
+    const kinds = db
+      .select()
+      .from(events)
+      .all()
+      .map((e) => e.kind);
+    expect(kinds.filter((k) => k === "signal.retry_failed")).toHaveLength(3);
+    expect(kinds).toContain("signal.handed_over");
+    expect(JSON.stringify(db.select().from(events).all())).not.toContain("venue");
   });
 });

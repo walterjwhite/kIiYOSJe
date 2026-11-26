@@ -10,13 +10,15 @@
  */
 
 import type { Db, NewSignal } from "@mind/core";
-import { events, logger, signals } from "@mind/core";
-import { desc, eq } from "drizzle-orm";
+import { events, logger, newId, signals } from "@mind/core";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { AdapterRegistry } from "./adapter-registry.js";
 import { ingest } from "./ingest.js";
 import { resilienceState } from "./resilience.js";
 
 const BATCH = 3;
+/** Unexpected failures (not a model outage) before a signal is handed to the operator. */
+export const MAX_RETRY_FAILURES = 3;
 const TICK_MS = 30_000;
 /** Newest deferral events read per tick. A backlog beyond this waits for the next tick. */
 const EVENT_SCAN_LIMIT = 1_000;
@@ -85,6 +87,47 @@ export function deferredCount(db: Db): number {
   return n;
 }
 
+function recordRetryFailure(db: Db, signalId: string, errorType: string): void {
+  db.insert(events)
+    .values({
+      id: newId(),
+      actor: "system",
+      kind: "signal.retry_failed",
+      payload: JSON.stringify({ signalId, errorType }),
+    })
+    .run();
+  const failures = db
+    .select({ n: sql<number>`count(*)` })
+    .from(events)
+    .where(
+      and(
+        eq(events.kind, "signal.retry_failed"),
+        sql`json_extract(${events.payload}, '$.signalId') = ${signalId}`,
+      ),
+    )
+    .get()?.n;
+  if ((failures ?? 0) < MAX_RETRY_FAILURES) return;
+  // It shows in the Queue as a signal for the operator to read; nothing is decided for it.
+  db.transaction((tx) => {
+    tx.update(signals)
+      .set({ disposition: "escalated" })
+      .where(and(eq(signals.id, signalId), eq(signals.disposition, "new")))
+      .run();
+    tx.insert(events)
+      .values({
+        id: newId(),
+        actor: "system",
+        kind: "signal.handed_over",
+        payload: JSON.stringify({ signalId, reason: "could not be processed", failures }),
+      })
+      .run();
+  });
+  logger.warn(
+    { signalId, failures },
+    "deferred signal handed to the operator after repeated failures",
+  );
+}
+
 function toNewSignal(row: typeof signals.$inferSelect): NewSignal {
   return {
     adapter: row.adapter,
@@ -122,11 +165,11 @@ export async function retryDeferred(
       });
       tried++;
     } catch (err) {
-      // Unexpected: leave the signal for the next tick and say so without content.
-      logger.error(
-        { signalId: row.id, errorType: err instanceof Error ? err.name : typeof err },
-        "deferred retry failed",
-      );
+      // Unexpected, not a model outage. Recorded without content; after a few it is handed to
+      // the operator so one bad row cannot be retried for ever.
+      const errorType = err instanceof Error ? err.name : typeof err;
+      logger.error({ signalId: row.id, errorType }, "deferred retry failed");
+      recordRetryFailure(db, row.id, errorType);
     }
   }
   return tried;

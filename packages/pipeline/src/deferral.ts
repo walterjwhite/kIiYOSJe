@@ -47,7 +47,8 @@ export function deferSignal(db: Db, input: DeferInput): IngestResult {
   const signalId = input.existingSignalId ?? input.signalId ?? newId();
 
   if (!input.existingSignalId) {
-    db.insert(signals)
+    const stored = db
+      .insert(signals)
       .values({
         id: signalId,
         adapter: signal.adapter,
@@ -68,7 +69,18 @@ export function deferSignal(db: Db, input: DeferInput): IngestResult {
         directionId: input.directionId,
         dedupeKey: input.dedupeKey,
       })
+      .onConflictDoNothing({ target: signals.dedupeKey })
       .run();
+    if (stored.changes === 0) {
+      // Another copy of the same message was stored first (a second mailbox, polled in parallel).
+      return {
+        disposition: "duplicate",
+        signalId: null,
+        thoughtId: null,
+        actionId: null,
+        reason: "already ingested",
+      };
+    }
   }
 
   const nextAttemptAt = new Date(now.getTime() + nextAttemptDelayMs(input.attempt)).toISOString();

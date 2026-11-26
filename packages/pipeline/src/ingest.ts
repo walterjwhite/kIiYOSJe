@@ -459,86 +459,119 @@ export async function ingest(
   }
 
   // ── 6. Record ─────────────────────────────────────────────────────────────
-  // The Thought is written first: signals.thought_id is a real foreign key.
+  // The Thought is written first: signals.thought_id is a real foreign key. Both are written
+  // in one transaction, so a signal that cannot be stored leaves no Thought behind.
   let thoughtId: string | null = null;
-
-  if (commitmentThoughtId) {
-    const existing = db.select().from(thoughts).where(eq(thoughts.id, commitmentThoughtId)).get();
-
-    if (existing) {
-      thoughtId = existing.id;
-      db.update(thoughts)
-        .set({
-          ...(commitment
-            ? {
-                commitment: serializeCommitment(commitment),
-                nextAction: commitment.text,
-                reviewAt: commitment.dueDate,
-                escalateBy: commitment.dueDate,
-              }
-            : {}),
-          ...(disputed ? { state: "disputed", disputedReason: classifierOut.answerBlocker } : {}),
-          updatedAt: now,
-        })
-        .where(eq(thoughts.id, thoughtId))
-        .run();
-    }
-  }
-
-  if (
-    !thoughtId &&
-    (disposition === "promoted" || disposition === "escalated" || commitment !== null)
-  ) {
-    thoughtId = newId();
-    db.insert(thoughts)
-      .values({
-        id: thoughtId,
-        title: buildThoughtTitle(classifierOut, signal.sender),
-        body: normalizedBody,
-        state: disputed ? "disputed" : disposition === "escalated" ? "active" : "seedling",
-        directionId: match?.direction.id ?? null,
-        nextAction: commitment?.text ?? classifierOut.commitment,
-        reviewAt: commitment?.dueDate ?? null,
-        escalateBy: commitment?.dueDate ?? escalateBy,
-        commitment: commitment ? serializeCommitment(commitment) : null,
-        disputedReason: disputed ? classifierOut.answerBlocker : null,
-      })
-      .run();
-  }
-
   let actionId: string | null = null;
+  // Another copy of the same message (a second mailbox polled in parallel) may have been stored
+  // while this one was classified. Then this copy is a duplicate, and nothing it wrote is kept.
+  let storedElsewhere = false;
+  try {
+    db.transaction((tx) => {
+      if (commitmentThoughtId) {
+        const existing = db
+          .select()
+          .from(thoughts)
+          .where(eq(thoughts.id, commitmentThoughtId))
+          .get();
 
-  const row = {
-    adapter: signal.adapter,
-    account: signal.account ?? null,
-    externalId: signal.externalId,
-    threadId: signal.threadId,
-    sender: signal.sender,
-    recipients: JSON.stringify(signal.recipients),
-    cc: signal.cc && signal.cc.length > 0 ? JSON.stringify(signal.cc) : null,
-    bcc: signal.bcc && signal.bcc.length > 0 ? JSON.stringify(signal.bcc) : null,
-    kind: signal.kind,
-    subject: signal.subject ?? null,
-    body: normalizedBody,
-    htmlBody: signal.htmlBody ?? null,
-    transformedSummary,
-    receivedAt: signal.receivedAt.toISOString(),
-    urgencyHint: signal.urgencyHint,
-    disposition,
-    directionId: match?.direction.id ?? null,
-    thoughtId,
-    signalKind: classifierOut.signalKind,
-    category: classifierOut.category ?? "other",
-    escalateBy,
-    dedupeKey: key,
-  };
-  if (overrides?.resume) {
-    // The row was stored when the signal was deferred; fill it in.
-    db.update(signals).set(row).where(eq(signals.id, signalId)).run();
-  } else {
-    db.insert(signals)
-      .values({ id: signalId, ...row })
-      .run();
+        if (existing) {
+          thoughtId = existing.id;
+          db.update(thoughts)
+            .set({
+              ...(commitment
+                ? {
+                    commitment: serializeCommitment(commitment),
+                    nextAction: commitment.text,
+                    reviewAt: commitment.dueDate,
+                    escalateBy: commitment.dueDate,
+                  }
+                : {}),
+              ...(disputed
+                ? { state: "disputed", disputedReason: classifierOut.answerBlocker }
+                : {}),
+              updatedAt: now,
+            })
+            .where(eq(thoughts.id, thoughtId))
+            .run();
+        }
+      }
+
+      if (
+        !thoughtId &&
+        (disposition === "promoted" || disposition === "escalated" || commitment !== null)
+      ) {
+        thoughtId = newId();
+        db.insert(thoughts)
+          .values({
+            id: thoughtId,
+            title: buildThoughtTitle(classifierOut, signal.sender),
+            body: normalizedBody,
+            state: disputed ? "disputed" : disposition === "escalated" ? "active" : "seedling",
+            directionId: match?.direction.id ?? null,
+            nextAction: commitment?.text ?? classifierOut.commitment,
+            reviewAt: commitment?.dueDate ?? null,
+            escalateBy: commitment?.dueDate ?? escalateBy,
+            commitment: commitment ? serializeCommitment(commitment) : null,
+            disputedReason: disputed ? classifierOut.answerBlocker : null,
+          })
+          .run();
+      }
+
+      const row = {
+        adapter: signal.adapter,
+        account: signal.account ?? null,
+        externalId: signal.externalId,
+        threadId: signal.threadId,
+        sender: signal.sender,
+        recipients: JSON.stringify(signal.recipients),
+        cc: signal.cc && signal.cc.length > 0 ? JSON.stringify(signal.cc) : null,
+        bcc: signal.bcc && signal.bcc.length > 0 ? JSON.stringify(signal.bcc) : null,
+        kind: signal.kind,
+        subject: signal.subject ?? null,
+        body: normalizedBody,
+        htmlBody: signal.htmlBody ?? null,
+        transformedSummary,
+        receivedAt: signal.receivedAt.toISOString(),
+        urgencyHint: signal.urgencyHint,
+        disposition,
+        directionId: match?.direction.id ?? null,
+        thoughtId,
+        signalKind: classifierOut.signalKind,
+        category: classifierOut.category ?? "other",
+        escalateBy,
+        dedupeKey: key,
+      };
+      if (overrides?.resume) {
+        // The row was stored when the signal was deferred; fill it in. Its dedupe key stays as it
+        // was stored: a retried signal is rebuilt from the row and has lost the provider-independent
+        // id (Message-ID) the key may have come from, so recomputing it could collide with another row.
+        const { dedupeKey: _recomputed, ...update } = row;
+        db.update(signals).set(update).where(eq(signals.id, signalId)).run();
+      } else {
+        const inserted = db
+          .insert(signals)
+          .values({ id: signalId, ...row })
+          .onConflictDoNothing({ target: signals.dedupeKey })
+          .run();
+        if (inserted.changes === 0) {
+          storedElsewhere = true;
+          tx.rollback();
+        }
+      }
+    });
+  } catch (err) {
+    if (!storedElsewhere) throw err;
+  }
+  if (storedElsewhere) {
+    log.debug("duplicate signal stored by a parallel delivery, dropping");
+    return {
+      disposition: "duplicate",
+      signalId: null,
+      thoughtId: null,
+      actionId: null,
+      reason: "already ingested",
+    };
   }
 
   if (commitmentEvent) {
