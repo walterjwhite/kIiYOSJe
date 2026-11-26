@@ -66,6 +66,21 @@ export const MODEL_INJECTION_FINDING: InjectionFinding = {
 const defense = createPromptDefense({ enableTier2: false });
 
 /**
+ * The tag names mind wraps outside text in (prompt-data.ts and the prompts that build their own
+ * blocks). A message that writes one of them is trying to end the block it will be placed in and
+ * speak as the system. Ordinary mail has no reason to contain `</message>`.
+ */
+const DELIMITER_TAG_RE =
+  /<\s*\/?\s*(?:message|messages|thread|learnings|charter|steer|corrections|reply|guidance)\s*>/i;
+
+/** A finding for text that writes one of mind's own block delimiters. */
+export const DELIMITER_FINDING: InjectionFinding = {
+  risk: "high",
+  patterns: ["delimiter_escape"],
+  categories: ["structure"],
+};
+
+/**
  * Scan a subject and body. Returns null when nothing matched. Structural flags
  * (length, entropy, formatting) are ignored on purpose: long newsletters and
  * encoded attachments would trip them and bury the operator in false alarms.
@@ -76,6 +91,7 @@ export function scanForInjection(
 ): InjectionFinding | null {
   const text = `${subject ?? ""}\n${body}`.slice(0, MAX_SCAN_CHARS).trim();
   if (text === "") return null;
+  if (DELIMITER_TAG_RE.test(text)) return DELIMITER_FINDING;
 
   const strong = defense.analyze(text).matches.filter((m) => m.severity !== "low");
   if (strong.length === 0) return null;
