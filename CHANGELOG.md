@@ -7,6 +7,23 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Security
+
+- The server refuses a request whose `Host` is a name other than `localhost`, or that carries a browser `Origin`,
+  before checking the token. This closes DNS rebinding and web pages calling the local API. Names and origins you
+  trust go in `MIND_ALLOWED_HOSTS` and `MIND_ALLOWED_ORIGINS`. No CORS headers are sent.
+- `MIND_TEST_TOKEN` replaces the API token only under the test runner. Elsewhere it is ignored, with a warning at start.
+- A send is claimed and recorded (`action.send_intent`, key `mind-send-<id>`) in one atomic step before the provider
+  is called, on every path: approval, automatic send, and conversations. A double click or retried request sends once.
+  A send interrupted by a crash is marked failed at the next start (`action.send_interrupted`) and is never resent
+  by itself. New action status: `sending`.
+- An approval names the draft text on screen. If the text was edited or steered since, the send is refused
+  (`draft_changed`, or `approval_required` when the approval names no text) and recorded as `action.send_refused`.
+  The Queue and the signal page send the fingerprint. The phone app does not yet, so it can approve an unedited
+  draft but an edited one is refused there; approve it in the editor.
+- Before applying a migration to a database that holds data, the server writes a copy to
+  `backups/pre-migration-*.db` (mode 600). It refuses to start on a database with a migration it does not know.
+
 ### Changed
 
 - Bitbucket and Jenkins are to be provided as externally installed adapter packs, not built in. Their specs now say

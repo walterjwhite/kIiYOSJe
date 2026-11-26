@@ -259,7 +259,26 @@ Environment overrides: `MIND_AI_PROVIDER`, `MIND_AI_API_KEY`, `MIND_AI_BASE_URL`
 `MIND_CLASSIFY_MODEL`, `MIND_DRAFT_MODEL`, `MIND_CONTEXT_TOKENS`, `MIND_RETENTION_DAYS`,
 `MIND_SEND_ENABLED`, `MIND_MAILBOX_WRITE_ENABLED`, `MIND_LOG_LEVEL`, `MIND_DIRECTIONS_DIR`, `MIND_DB_PATH`,
 `MIND_ADAPTERS` (set it to `none` to start no live source), `MIND_LEARNINGS_DIR`,
-`MIND_CONFIG_DIR`, `MIND_DATA_DIR`, `MIND_TEST_TOKEN`.
+`MIND_CONFIG_DIR`, `MIND_DATA_DIR`, `MIND_TEST_TOKEN` (honored only under the test runner),
+`MIND_ALLOWED_HOSTS` and `MIND_ALLOWED_ORIGINS` (below).
+
+**Host and Origin.** The server answers only requests addressed to `localhost` or an IP
+address, and refuses any request that carries a browser `Origin`. That stops a web page from
+reaching the API through DNS rebinding, even though every route also needs the token. The
+editor, the CLI, and the phone send no `Origin`. If a client reaches the server by a name
+(for example `mind.lan`), list it: `MIND_ALLOWED_HOSTS=mind.lan`. A browser origin you trust
+goes in `MIND_ALLOWED_ORIGINS` (comma-separated, exact). No CORS headers are sent.
+
+**Migrations.** Before applying a migration to a database that holds data, the server writes
+a copy to `backups/pre-migration-<time>-<from>-to-<to>.db` in the data directory (mode 600).
+It refuses to start on a database written by a newer version. To roll back, stop the server
+and copy that file over `mind.db`.
+
+**Sending.** A send is claimed and recorded before the provider is called, so a double click
+or a retried request sends once. If mind stops mid-send, the next start marks that reply
+failed with an `action.send_interrupted` event; check your Sent folder before writing it
+again. An approval is for the text you were shown: if the draft was edited or steered since,
+the server refuses it and you approve the current text.
 
 ## Long messages
 

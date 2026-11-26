@@ -162,19 +162,22 @@ What this means:
 
 ## Found in the task audit
 
-An audit of every unchecked spec task against the code on 2026-11-25 found these claims in the policy
-steering that the code does not yet meet. They are open work, not verified behavior.
+An audit of every unchecked spec task against the code on 2026-11-25 found claims in the policy
+steering that the code did not meet. Fixed on 2026-11-25, each with tests:
 
-- **Host and Origin checks, no CORS** (`security.md` rule 1; `server-api` task 3): not implemented.
-  The bearer token is required on every route and compared in constant time, but a request with an
-  unexpected `Host` or `Origin` is not refused.
-- **Sends recorded before the provider call, with an idempotency key** (`security.md` rule 3;
-  `safety-send-gating` task 4): there is no `send_intent` table. A crash between the provider call and
-  the status update could send twice.
-- **`MIND_TEST_TOKEN` honored only under test** (`server-api` task 4): it is honored in any environment.
-- **Pre-migration backup, and refusing a newer schema** (`release.md`; `operations` task 4): not implemented.
-- **Gate results in audit rows** (`safety-send-gating` task 8): prompt versions and the model are now on
-  the action row; gate results are not recorded.
+- **Host and Origin checks, no CORS** (`server-api` task 3).
+- **Sends claimed and recorded before the provider call, with an idempotency key, and recovered after a
+  crash** (`safety-send-gating` task 4). An interrupted send is marked failed, never resent by itself.
+- **`MIND_TEST_TOKEN` honored only under test** (`server-api` task 4).
+- **Pre-migration backup and refusal of a newer schema** (`operations` task 4).
+- **Approve-after-edit requires a fresh approval** (`safety-send-gating` task 9).
+
+Still open:
+
+- **Gate results in audit rows** (`safety-send-gating` task 8).
+- **Gates re-checked at send time with a test that flips one in between** (`safety-send-gating` task 3):
+  the approval route checks the pause flag and the adapter, not autonomy or the Sending switch, which
+  a human approval does not need.
 - **A shared adapter contract test suite** (`adapters-onboarding` task 3) and per-adapter `/health` state
   and last-success time (task 4) for built-in adapters.
-- **Approve-after-edit requires a fresh approval** (`safety-send-gating` task 9): not implemented.
+- **Startup refusal of a group- or world-readable token or credentials file** (`operations` task 3).

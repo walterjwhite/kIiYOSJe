@@ -75,6 +75,7 @@ import { normalize } from "./normalize.js";
 import { CLASSIFY_PROMPT_VERSION, DRAFT_PROMPT_VERSION } from "./prompt-versions.js";
 import { ModelDeferral } from "./resilience.js";
 import { hasAbsorbRule } from "./resolve.js";
+import { claimSend, markSendFailed, markSent } from "./send-intent.js";
 import { findSensitiveTopics } from "./sensitive.js";
 import { transform } from "./transform.js";
 import { shouldFile } from "./triage.js";
@@ -633,13 +634,16 @@ export async function ingest(
       // was engaged while the draft was being generated. An empty draft is
       // never sent: it stays proposed for the operator.
       const sender = adapters.get(signal.adapter);
-      if (shouldSend && sender?.send && outbound.body.trim() !== "" && globalSendEnabled()) {
+      if (
+        shouldSend &&
+        sender?.send &&
+        outbound.body.trim() !== "" &&
+        globalSendEnabled() &&
+        claimSend(db, actionId, "system", { autonomous: true, directionId: dir.id }) !== null
+      ) {
         try {
           const result = await sender.send(outbound);
-          db.update(actions)
-            .set({ status: "sent", sentAt: now })
-            .where(eq(actions.id, actionId))
-            .run();
+          markSent(db, actionId, now);
           // A send is not absorption until the other side answers: start the
           // clock the two-sided metric is computed from.
           markThreadAwaitingReply(db, signal.threadId, now, thoughtId);
@@ -658,7 +662,7 @@ export async function ingest(
             })
             .run();
         } catch (err) {
-          db.update(actions).set({ status: "failed" }).where(eq(actions.id, actionId)).run();
+          markSendFailed(db, actionId);
           db.insert(events)
             .values({
               id: newId(),

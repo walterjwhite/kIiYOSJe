@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { dbPath, ensureDirs } from "../config.js";
+import { backupDir, dbPath, ensureDirs } from "../config.js";
+import { logger } from "../logger.js";
+import { checkBeforeMigrating } from "./migration-safety.js";
 import * as schema from "./schema.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +37,19 @@ function buildDb(path: string) {
  */
 function runMigrations(db: Db): void {
   const sqlite = getRawDb();
+  // Refuses a schema newer than this build, and copies the database first when
+  // migrations are pending on one that holds data (migration-safety.ts).
+  const check = checkBeforeMigrating(sqlite, MIGRATIONS_DIR, backupDir());
+  if (check.pending > 0) {
+    logger.info(
+      {
+        applied: check.applied,
+        pending: check.pending,
+        backup: check.backupPath !== null ? "written" : "none needed (new database)",
+      },
+      "applying database migrations",
+    );
+  }
   sqlite.pragma("foreign_keys = OFF");
   try {
     migrate(db, { migrationsFolder: MIGRATIONS_DIR });

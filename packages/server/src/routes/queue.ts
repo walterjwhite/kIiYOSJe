@@ -14,24 +14,25 @@
  * Item ids are "action:<id>" or "signal:<id>".
  */
 
-import { Hono } from "hono";
-import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import type { Db, SignalAction } from "@mind/core";
 import {
-  SignalActionSchema,
   actions,
   directions,
+  draftHash,
   events,
   parseCommitment,
   queueOrder,
   queuePlan,
+  SignalActionSchema,
   signals,
   thoughts,
 } from "@mind/core";
-import type { Db, SignalAction } from "@mind/core";
-import { BUCKET_RANK, queueTiming } from "../queue-timing.js";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
 import type { QueueTiming } from "../queue-timing.js";
+import { BUCKET_RANK, queueTiming } from "../queue-timing.js";
 
 /** Attention signals older than this are left to Today/Signals, not the Queue. */
 const ATTENTION_WINDOW_DAYS = 14;
@@ -70,6 +71,8 @@ export interface QueueItem {
   subject: string | null;
   summary: string;
   draftPreview: string | null;
+  /** Fingerprint of the full draft text, sent back with an approval so edited text needs a new one. */
+  draftHash: string | null;
   receivedAt: string;
   queuedAt: string;
   direction: { id: string; name: string } | null;
@@ -207,6 +210,7 @@ function buildItem(db: Db, signal: SignalRow, action: ActionRow | null, now: Dat
     subject: signal.subject,
     summary: signal.transformedSummary ?? signal.subject ?? oneLine(signal.body, 140),
     draftPreview: body ? oneLine(body, 200) : null,
+    draftHash: body ? draftHash(body) : null,
     receivedAt: signal.receivedAt,
     queuedAt: action?.createdAt ?? signal.receivedAt,
     direction: direction ? { id: direction.id, name: direction.name } : null,

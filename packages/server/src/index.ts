@@ -10,20 +10,22 @@ import {
   ensureFallbackDirection,
   ingest,
   loadDirections,
+  recoverInterruptedSends,
   startBackupJob,
-  startEscalationChecker,
-  startDeferredRetry,
   startConversationExpiry,
+  startDeferredRetry,
+  startEscalationChecker,
   startLearningLoop,
   startRetentionJob,
   startStatusWriter,
   updateStatus,
 } from "@mind/pipeline";
 import { buildApp } from "./app.js";
-import { createPackManager } from "./packs.js";
+import { underTest } from "./auth.js";
 import { ensureDirectionsRoot } from "./directions-dir.js";
-import { startPrResolution } from "./pr-resolution-job.js";
 import { recordModelCalls } from "./model-call-events.js";
+import { createPackManager } from "./packs.js";
+import { startPrResolution } from "./pr-resolution-job.js";
 
 /**
  * Live sources must never poll real accounts into the demo database. The demo
@@ -38,6 +40,19 @@ export function liveAdaptersAllowed(env: NodeJS.ProcessEnv = process.env): boole
 
 export async function startServer(): Promise<void> {
   const db = openDb();
+
+  // A send claimed before a crash may or may not have reached the provider. Mark it failed,
+  // with an event saying so, before any adapter starts. It is never retried by itself.
+  const interrupted = recoverInterruptedSends(db);
+  if (interrupted > 0) {
+    logger.warn(
+      { count: interrupted },
+      "sends were interrupted by the last shutdown; check the provider's Sent folder (action.send_interrupted events)",
+    );
+  }
+  if (process.env["MIND_TEST_TOKEN"] !== undefined && !underTest()) {
+    logger.warn("MIND_TEST_TOKEN is set and ignored: it only applies under the test runner");
+  }
 
   ensureFallbackDirection(db);
 

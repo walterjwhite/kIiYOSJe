@@ -15,6 +15,7 @@ server cannot be reached.
 
    ```bash
    MIND_BIND_HOST=0.0.0.0 npm run dev
+   # Reach it by IP address. To use a name such as mind.lan instead, also set MIND_ALLOWED_HOSTS=mind.lan.
    # the server logs a warning when it is bound beyond loopback
    ```
 

@@ -10,6 +10,7 @@ export * from "./db/client.js";
 export * from "./db/schema.js";
 export * from "./decision-settings.js";
 export * from "./devices.js";
+export * from "./draft-hash.js";
 export * from "./focus.js";
 export * from "./focus-settings.js";
 export * from "./http.js";

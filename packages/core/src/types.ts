@@ -45,6 +45,8 @@ export type ThoughtState = (typeof ThoughtState)[keyof typeof ThoughtState];
 
 export const ActionStatus = {
   proposed: "proposed",
+  /** Claimed for sending and handed to the adapter; becomes sent or failed. Never retried by itself. */
+  sending: "sending",
   sent: "sent",
   discarded: "discarded",
   /** Closed by acknowledging the signal. Not a rejection of the draft, so it is excluded from override-rate statistics. */

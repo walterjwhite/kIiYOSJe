@@ -48,9 +48,18 @@ function loadOrCreateToken(): string {
 
 const TOKEN = loadOrCreateToken();
 
-/** Tests may pin the token with MIND_TEST_TOKEN instead of reading the file. */
-function currentToken(): string {
-  return process.env["MIND_TEST_TOKEN"] ?? TOKEN;
+/** True under the test runner (vitest sets both), and nowhere else. */
+export function underTest(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env["NODE_ENV"] === "test" || env["VITEST"] !== undefined;
+}
+
+/**
+ * Tests may pin the token with MIND_TEST_TOKEN instead of reading the file. Anywhere else the
+ * variable is ignored, so a stray or planted value cannot replace the operator's token.
+ */
+function currentToken(env: NodeJS.ProcessEnv = process.env): string {
+  const pinned = env["MIND_TEST_TOKEN"];
+  return pinned !== undefined && pinned !== "" && underTest(env) ? pinned : TOKEN;
 }
 
 /** A device may complete its own pairing without a token; nothing else may. */
@@ -112,4 +121,9 @@ export function bearerAuth(db: Db) {
 /** Exported for the CLI to print on first run. */
 export function getToken(): string {
   return currentToken();
+}
+
+/** For tests of the rule above: which token would be used with this environment. */
+export function tokenFor(env: NodeJS.ProcessEnv): string {
+  return currentToken(env);
 }

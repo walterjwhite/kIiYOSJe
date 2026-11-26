@@ -4,6 +4,7 @@ import type { Db, OutboundDraft } from "@mind/core";
 import {
   actions,
   directions,
+  draftHash,
   events,
   isPaused,
   logger,
@@ -15,8 +16,11 @@ import type { AdapterRegistry, ClassifierOutput } from "@mind/pipeline";
 import {
   asSignal,
   charterTextForGoal,
+  claimSend,
   draft,
   learningsForPrompt,
+  markSendFailed,
+  markSent,
   markThreadAwaitingReply,
   onConversationMessageDiscarded,
   onConversationMessageSent,
@@ -25,6 +29,14 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+
+/** What an approval may carry: the fingerprint of the draft the operator was shown. */
+const SendActionSchema = z.object({
+  bodyHash: z
+    .string()
+    .regex(/^[0-9a-f]{16}$/)
+    .optional(),
+});
 
 const PatchActionSchema = z.object({
   body: z.string().min(1),
@@ -91,6 +103,43 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
       return c.json({ error: "Sends are paused. Run `mind resume` first." }, 423);
     }
 
+    // An approval is for the text the operator was shown. Edited text needs a new approval.
+    const approved = SendActionSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!approved.success) return c.json({ error: "Invalid approval" }, 400);
+    const shownHash = approved.data.bodyHash;
+    let currentBody = "";
+    try {
+      currentBody = (JSON.parse(action.payload) as { body?: string }).body ?? "";
+    } catch {
+      return c.json({ error: "Malformed action payload" }, 500);
+    }
+    const refusal =
+      shownHash !== undefined
+        ? shownHash !== draftHash(currentBody)
+          ? ({
+              code: "draft_changed",
+              error:
+                "The draft changed after you opened it. Read the current text, then approve it again.",
+            } as const)
+          : null
+        : action.originalBody !== null
+          ? ({
+              code: "approval_required",
+              error: "This draft was edited. Open it, read the current text, and approve it again.",
+            } as const)
+          : null;
+    if (refusal) {
+      db.insert(events)
+        .values({
+          id: newId(),
+          actor: "user",
+          kind: "action.send_refused",
+          payload: JSON.stringify({ actionId: id, reason: refusal.code }),
+        })
+        .run();
+      return c.json(refusal, refusal.code === "draft_changed" ? 409 : 428);
+    }
+
     const adapter = adapters.get(action.adapter);
     if (!adapter?.send) {
       return c.json({ error: `Adapter '${action.adapter}' cannot send` }, 422);
@@ -105,11 +154,16 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
 
     const now = new Date().toISOString();
     const sender = adapter.send;
+    // One atomic claim, recorded before the provider is called (send-intent.ts). A second
+    // request for the same draft finds it already claimed and does not send.
+    if (claimSend(db, id, "user", { adapter: action.adapter }) === null) {
+      return c.json({ error: "Action is not in proposed state" }, 409);
+    }
     let result: Awaited<ReturnType<typeof sender>>;
     try {
       result = await sender(draft);
     } catch (err) {
-      db.update(actions).set({ status: "failed" }).where(eq(actions.id, id)).run();
+      markSendFailed(db, id);
       db.insert(events)
         .values({
           id: newId(),
@@ -121,7 +175,7 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
       return c.json({ error: "Send failed" }, 502);
     }
 
-    db.update(actions).set({ status: "sent", sentAt: now }).where(eq(actions.id, id)).run();
+    markSent(db, id, now);
     // Open questions this message carried are now asked (spec: clarifications).
     syncQuestionsForAction(db, id, "sent", now);
     onConversationMessageSent(db, id, now);
@@ -298,9 +352,10 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
       );
     }
 
+    const originalBody = action.originalBody ?? outbound.body;
     outbound.body = body;
     db.update(actions)
-      .set({ payload: JSON.stringify(outbound) })
+      .set({ payload: JSON.stringify(outbound), originalBody })
       .where(eq(actions.id, id))
       .run();
 

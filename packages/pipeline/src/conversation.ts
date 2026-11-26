@@ -22,6 +22,7 @@ import type { Adapter, Db, NewSignal, OutboundDraft } from "@mind/core";
 import {
   actions,
   aiConfigured,
+  type ClarifySettings,
   clarifySettings,
   directions,
   events,
@@ -32,18 +33,18 @@ import {
   logger,
   newId,
   signals,
-  type ClarifySettings,
 } from "@mind/core";
 import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AdapterRegistry } from "./adapter-registry.js";
-import { askMessage } from "./clarify.js";
 import { charterTextForGoal } from "./charter-context.js";
+import { askMessage } from "./clarify.js";
 import { dedupeKey } from "./dedupe.js";
+import { scanForInjection } from "./injection.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
-import { scanForInjection } from "./injection.js";
 import { describeModelError } from "./resilience.js";
+import { claimSend, markSent, releaseSend } from "./send-intent.js";
 
 /** The only text the agent sends without a human having read it, besides accepted questions. */
 export const CLOSING_MESSAGE = "Thank you, that answers my questions.";
@@ -579,10 +580,14 @@ export async function handleConversationReply(
     globalSendEnabled() &&
     message.trim() !== "" &&
     autoSentToday(db, dayAgo) < settings.maxAutoPerDay;
-  if (mayAuto && adapter?.send) {
+  if (
+    mayAuto &&
+    adapter?.send &&
+    claimSend(db, actionId, "system", { autonomous: true, conversationId: convo.id }) !== null
+  ) {
     try {
       const result = await adapter.send(outbound);
-      db.update(actions).set({ status: "sent", sentAt: now }).where(eq(actions.id, actionId)).run();
+      markSent(db, actionId, now);
       db.update(signals).set({ reviewedAt: now }).where(eq(signals.id, signalId)).run();
       onConversationMessageSent(db, actionId, now, settings);
       event(db, "conversation.auto_sent", {
@@ -594,6 +599,7 @@ export async function handleConversationReply(
       });
     } catch (err) {
       // Left proposed: the operator sees it in the Queue and can send it.
+      releaseSend(db, actionId);
       logger.warn({ error: describeModelError(err) }, "conversation: automatic send failed");
       event(db, "conversation.auto_send_failed", { conversationId: convo.id, actionId });
     }

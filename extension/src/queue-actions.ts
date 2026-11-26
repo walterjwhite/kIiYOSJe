@@ -27,6 +27,8 @@ export interface QueueItem {
   subject: string | null;
   summary: string;
   draftPreview: string | null;
+  /** Fingerprint of the full draft, sent back with an approval. */
+  draftHash: string | null;
   receivedAt: string;
   queuedAt: string;
   direction: { id: string; name: string } | null;
@@ -129,14 +131,18 @@ export async function steerAction(item: QueueItem): Promise<boolean> {
  * changed (so the caller should reload); errors are shown, not thrown.
  */
 export async function runItemAction(
-  item: Pick<QueueItem, "actionId" | "signalId">,
+  item: Pick<QueueItem, "actionId" | "signalId" | "draftHash">,
   action: ItemAction,
 ): Promise<boolean> {
   try {
     switch (action.kind) {
       case "approve":
         if (!item.actionId) return false;
-        await apiFetch(`/actions/${item.actionId}/send`, { method: "POST" });
+        // The approval names the draft text that was on screen, so text edited since needs a new one.
+        await apiFetch(`/actions/${item.actionId}/send`, {
+          method: "POST",
+          body: JSON.stringify(item.draftHash ? { bodyHash: item.draftHash } : {}),
+        });
         return true;
       case "discard":
         if (!item.actionId) return false;

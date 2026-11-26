@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
+import { draftHash } from "./draft-hash.js";
 import { channelLabel, formatTimestamp } from "./format.js";
 import { htmlBodyFrame } from "./html-frame.js";
 import { jsonToHtml } from "./json-html.js";
@@ -144,9 +145,9 @@ export class SignalDetailPanel extends SectionPanel {
   }
 
   protected onMessage(msg: unknown): void {
-    const m = msg as { command?: string; id?: string };
+    const m = msg as { command?: string; id?: string; hash?: string };
     if (m.command === "refresh") this.load();
-    else if (m.command === "approve" && m.id) this.approveAction(m.id);
+    else if (m.command === "approve" && m.id) this.approveAction(m.id, m.hash);
     else if (m.command === "discard" && m.id) this.discardAction(m.id);
     else if (m.command === "reclassify") this.reclassify();
     else if (m.command === "undo") this.undo();
@@ -179,9 +180,13 @@ export class SignalDetailPanel extends SectionPanel {
     this.render();
   }
 
-  private async approveAction(actionId: string): Promise<void> {
+  /** `bodyHash` is the fingerprint of the draft shown on screen; text edited since needs a new approval. */
+  private async approveAction(actionId: string, bodyHash?: string): Promise<void> {
     try {
-      await apiFetch(`/actions/${actionId}/send`, { method: "POST" });
+      await apiFetch(`/actions/${actionId}/send`, {
+        method: "POST",
+        body: JSON.stringify(bodyHash ? { bodyHash } : {}),
+      });
     } catch (err) {
       vscode.window.showErrorMessage(String(err));
     }
@@ -415,14 +420,17 @@ export class SignalDetailPanel extends SectionPanel {
     const actionRows = actions
       .map((a) => {
         let preview = "";
+        let shownHash = "";
         try {
-          preview = (JSON.parse(a.payload) as { body?: string }).body?.slice(0, 200) ?? "";
+          const body = (JSON.parse(a.payload) as { body?: string }).body ?? "";
+          preview = body.slice(0, 200);
+          shownHash = draftHash(body);
         } catch {
           /* show the kind instead */
         }
         const buttons =
           a.status === "proposed"
-            ? `<button data-action="approve" data-id="${esc(a.id)}">✓ Approve &amp; send</button>
+            ? `<button data-action="approve" data-id="${esc(a.id)}" data-hash="${esc(shownHash)}">✓ Approve &amp; send</button>
                <button data-action="discard" data-id="${esc(a.id)}">✕ Discard</button>`
             : `<span class="badge">${esc(a.status)}</span>`;
         return `<div class="card">

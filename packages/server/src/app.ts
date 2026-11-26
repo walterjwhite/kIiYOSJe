@@ -7,6 +7,7 @@ import type { Db } from "@mind/core";
 import type { AdapterRegistry } from "@mind/pipeline";
 import { Hono } from "hono";
 import { bearerAuth } from "./auth.js";
+import { hostGuard } from "./host-guard.js";
 import { bodyLimit, errorResponse } from "./errors.js";
 import { operatorPriority } from "./priority.js";
 import { actionsRouter } from "./routes/actions.js";
@@ -43,6 +44,9 @@ export function buildApp(
   // All routes require a valid bearer token: the operator's master token, or a
   // paired device's token checked against its scopes. POST /devices/pair is the
   // single exception and authenticates with a one-time code instead.
+  // First, before the token: refuse a Host or Origin that did not come from a program the
+  // operator runs (DNS rebinding, a web page calling localhost). See host-guard.ts.
+  app.use("/*", hostGuard());
   app.use("/*", bearerAuth(db));
   app.use("/*", bodyLimit);
   // Model calls made for the operator go before background signals.
