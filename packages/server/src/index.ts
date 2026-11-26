@@ -4,7 +4,14 @@
 
 import { serve } from "@hono/node-server";
 import { registerDefaultAdapters } from "@mind/adapters";
-import { logger, openDb, SERVER_HOST, SERVER_PORT, serverBindHost } from "@mind/core";
+import {
+  assertSecretFilesPrivate,
+  logger,
+  openDb,
+  SERVER_HOST,
+  SERVER_PORT,
+  serverBindHost,
+} from "@mind/core";
 import {
   AdapterRegistry,
   ensureFallbackDirection,
@@ -39,6 +46,8 @@ export function liveAdaptersAllowed(env: NodeJS.ProcessEnv = process.env): boole
 }
 
 export async function startServer(): Promise<void> {
+  // A token or credentials file others can read is a leak in waiting: refuse to run, with the fix.
+  assertSecretFilesPrivate();
   const db = openDb();
 
   // A send claimed before a crash may or may not have reached the provider. Mark it failed,

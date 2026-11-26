@@ -19,6 +19,7 @@ export * from "./learning-settings.js";
 export * from "./logger.js";
 export * from "./resilience-settings.js";
 export * from "./schemas.js";
+export * from "./secret-files.js";
 export * from "./sending-settings.js";
 export * from "./sensitive-settings.js";
 export * from "./settings-file.js";

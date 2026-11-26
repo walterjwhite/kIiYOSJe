@@ -8,13 +8,14 @@ import {
   credentialAccounts,
   credentialString,
   dbPath,
+  insecureSecretFiles,
   isPaused,
   listSnapshots,
   loadCredentials,
   operatorAddresses,
   pause,
-  resume,
   restore,
+  resume,
   snapshot,
   tokenPath,
 } from "@mind/core";
@@ -58,6 +59,15 @@ export async function doctor(): Promise<void> {
     "api token",
     existsSync(token),
     existsSync(token) ? token : "missing — run `mind start` once",
+  );
+
+  const exposed = insecureSecretFiles();
+  check(
+    "secret file permissions",
+    exposed.length === 0,
+    exposed.length === 0
+      ? "token, credentials.yml, ai.yml readable by you only"
+      : `readable by others, the server will not start: chmod 600 ${exposed.map((f) => f.path).join(" ")}`,
   );
 
   const database = dbPath();
