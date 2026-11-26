@@ -63,6 +63,12 @@ versions while the project is `0.x`).
 - Outlook forwards with no marker line (a row of underscores and a From:/Sent: block) are read as forwards when the
   subject starts with `FW:` or `Fwd:`. The same block under `RE:` is still a quoted reply.
 - `mind orphans [--delete]` (see Fixed).
+- `mind export [file]` writes every table as JSON, readable by you only, without device token or pairing-code hashes.
+  `mind purge` lists, and `mind purge --yes` deletes, the database, its WAL files, the status file, and caches
+  (rendered audio, fixture candidates); `--all` also deletes backups, snapshots, and the config directory. Purge is
+  refused while the server is running.
+- On SIGINT or SIGTERM the server stops adapters and packs, folds the WAL into the database, runs `PRAGMA optimize`,
+  and exits 0.
 - The daily summary (text and audio) now includes the time-sensitive items from the Digest: it says how many there are and
   reads out the three most pressing, each as a meeting, a conversation nobody answered, or a deadline. A dismissed item
   is not read. Nothing is said when there are none.
