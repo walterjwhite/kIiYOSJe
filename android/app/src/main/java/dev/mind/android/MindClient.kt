@@ -16,6 +16,8 @@ data class QueueItem(
     val sender: String,
     val summary: String,
     val draftPreview: String?,
+    /** Fingerprint of the full draft as the queue listed it; sent back with an approval. */
+    val draftHash: String?,
     val bucket: String,
 )
 
@@ -47,8 +49,12 @@ class MindClient(private val baseUrl: String, private val token: String) {
         request("PUT", "/signals/${encode(signalId)}/reviewed")
     }
 
-    suspend fun approve(actionId: String) {
-        request("POST", "/actions/${encode(actionId)}/send")
+    /**
+     * Approves the draft the queue listed. The fingerprint ties the approval to that text, so a
+     * draft edited in the editor since then is refused and has to be approved again.
+     */
+    suspend fun approve(actionId: String, draftHash: String?) {
+        request("POST", "/actions/${encode(actionId)}/send", approvalBody(draftHash))
     }
 
     suspend fun discard(actionId: String) {
@@ -100,11 +106,19 @@ class MindClient(private val baseUrl: String, private val token: String) {
                         sender = item.optString("sender", ""),
                         summary = item.optString("summary", ""),
                         draftPreview = optionalString(item, "draftPreview"),
+                        draftHash = optionalString(item, "draftHash"),
                         bucket = timing?.optString("bucket", "") ?: "",
                     ),
                 )
             }
             return items
+        }
+
+        /** The approval request body: the draft's fingerprint when the queue gave one. */
+        fun approvalBody(draftHash: String?): String {
+            val body = JSONObject()
+            if (draftHash != null) body.put("bodyHash", draftHash)
+            return body.toString()
         }
 
         private fun optionalString(item: JSONObject, key: String): String? {

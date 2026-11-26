@@ -277,7 +277,7 @@ private fun QueueScreen(store: TokenStore, session: Session, onUnpaired: () -> U
                                 item.actionId?.let { actionId ->
                                     scope.launch {
                                         try {
-                                            client.approve(actionId)
+                                            client.approve(actionId, item.draftHash)
                                             load()
                                         } catch (e: Exception) {
                                             error = e.message

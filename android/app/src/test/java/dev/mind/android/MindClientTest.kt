@@ -26,6 +26,7 @@ class MindClientTest {
                 "sender": "ada@example.test",
                 "summary": "Can you review the release notes?",
                 "draftPreview": "Yes, today.",
+                "draftHash": "0123456789abcdef",
                 "timing": { "bucket": "now" }
               }
             ]
@@ -41,6 +42,7 @@ class MindClientTest {
         assertEquals("ada@example.test", item.sender)
         assertEquals("Can you review the release notes?", item.summary)
         assertEquals("Yes, today.", item.draftPreview)
+        assertEquals("0123456789abcdef", item.draftHash)
         assertEquals("now", item.bucket)
     }
 
@@ -63,9 +65,16 @@ class MindClientTest {
         assertEquals("attention", item.type)
         assertNull(item.actionId)
         assertNull(item.draftPreview)
+        assertNull(item.draftHash)
         assertEquals("", item.sender)
         assertEquals("", item.summary)
         assertEquals("", item.bucket)
+    }
+
+    @Test
+    fun `an approval names the draft it was given for`() {
+        assertEquals("""{"bodyHash":"0123456789abcdef"}""", MindClient.approvalBody("0123456789abcdef"))
+        assertEquals("{}", MindClient.approvalBody(null))
     }
 
     @Test
