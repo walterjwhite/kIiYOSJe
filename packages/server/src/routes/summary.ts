@@ -11,20 +11,19 @@
  * described in piper.ts.
  */
 
-import { Hono } from "hono";
-import { and, eq, inArray, sql } from "drizzle-orm";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { audioDir, audioSettings, signals, thoughts, voiceDir } from "@mind/core";
 import type { Db } from "@mind/core";
-import { PiperError, renderSpeech } from "../piper.js";
+import { audioDir, audioSettings, signals, thoughts, voiceDir } from "@mind/core";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { Hono } from "hono";
 import type { PiperIo } from "../piper.js";
+import { PiperError, renderSpeech } from "../piper.js";
 import { nodePiperIo } from "../piper-io.js";
-import { buildQueue } from "./queue.js";
+import type { SummaryInput } from "../summary-text.js";
 import { buildSummary } from "../summary-text.js";
 import { timeSensitiveItems } from "../time-sensitive-query.js";
-import type { SummaryInput } from "../summary-text.js";
+import { buildQueue } from "./queue.js";
 
 const localDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

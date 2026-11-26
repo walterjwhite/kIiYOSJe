@@ -14,6 +14,9 @@
 import type { Db, LearningSettings } from "@mind/core";
 import { events, isWithinLearningWindow, learningSettings, logger, newId } from "@mind/core";
 import { desc, eq, sql } from "drizzle-orm";
+import { writeEvalCandidates } from "./eval-candidates.js";
+import { draftDirectionFromHandling, gatherHandling, handlingSummary } from "./learning-draft.js";
+import { draftLearningsFromCorrections } from "./learning-from-corrections.js";
 import { generateLearningInsight } from "./learning-insight.js";
 import type { DirectionProposal } from "./learning-loop.js";
 import {
@@ -22,9 +25,6 @@ import {
   suppressedProposalKeys,
   windowStart,
 } from "./learning-loop.js";
-import { writeEvalCandidates } from "./eval-candidates.js";
-import { draftLearningsFromCorrections } from "./learning-from-corrections.js";
-import { draftDirectionFromHandling, gatherHandling, handlingSummary } from "./learning-draft.js";
 
 /**
  * Most senders drafted in one run. Each is one model call; the rest are not

@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parseFixtures } from "./eval/fixtures.js";
 import {
   buildSynthesisPrompt,
   candidatesPath,
@@ -16,7 +17,6 @@ import {
   type Synthesizer,
   writeEvalCandidates,
 } from "./eval-candidates.js";
-import { parseFixtures } from "./eval/fixtures.js";
 
 const MIGRATIONS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),

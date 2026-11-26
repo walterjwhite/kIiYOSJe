@@ -14,12 +14,12 @@
  */
 
 import { zValidator } from "@hono/zod-validator";
+import type { Db } from "@mind/core";
+import { aiConfigured, digestPreferences, events, newId, signals, thoughts } from "@mind/core";
+import { buildDigest, summarizeForDigest } from "@mind/pipeline";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { aiConfigured, digestPreferences, events, newId, signals, thoughts } from "@mind/core";
-import type { Db } from "@mind/core";
-import { buildDigest, summarizeForDigest } from "@mind/pipeline";
 import { timeSensitiveItems } from "../time-sensitive-query.js";
 
 /** Most items one request lists or summarizes. */

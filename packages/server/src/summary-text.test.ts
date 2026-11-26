@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { buildSummary, spokenDate, type SummaryInput } from "./summary-text.js";
+import { describe, expect, it } from "vitest";
+import { buildSummary, type SummaryInput, spokenDate } from "./summary-text.js";
 
 const base: SummaryInput = {
   date: "2026-11-20",

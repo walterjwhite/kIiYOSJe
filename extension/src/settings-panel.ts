@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { apiFetch } from "./api-client.js";
+import { installAdapterFromFolder } from "./adapters-install.js";
 import {
   type AdaptersView,
   enablePrompt,
@@ -7,7 +7,7 @@ import {
   sendPrompt,
   stateLabel,
 } from "./adapters-model.js";
-import { installAdapterFromFolder } from "./adapters-install.js";
+import { apiFetch } from "./api-client.js";
 import { esc, SectionPanel, toggleSwitch } from "./webview-base.js";
 
 interface AudioSettings {

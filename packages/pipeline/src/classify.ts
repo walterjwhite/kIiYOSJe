@@ -9,8 +9,6 @@
  * provider, so classify() calls a real model out of the box at zero cost.
  */
 
-import { unclassified } from "./classifier-stub.js";
-import { DATA_RULE, untrusted } from "./prompt-data.js";
 import {
   aiConfigured,
   aiProvider,
@@ -19,9 +17,11 @@ import {
   logger,
 } from "@mind/core";
 import type { z } from "zod";
+import { unclassified } from "./classifier-stub.js";
 import { bodyBudget, fitToTokens, withShrinkingBody } from "./fit.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
+import { DATA_RULE, untrusted } from "./prompt-data.js";
 import { deferralReason, describeModelError, ModelDeferral } from "./resilience.js";
 
 export type ClassifierOutput = z.infer<typeof ClassifierOutputSchema>;

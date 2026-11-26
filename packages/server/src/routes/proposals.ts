@@ -10,6 +10,7 @@
  * SIGHUP reload would silently revert the accepted change.
  */
 
+import { basename, join } from "node:path";
 import type { Db } from "@mind/core";
 import {
   DirectionConfigSchema,
@@ -26,7 +27,6 @@ import {
   lastLearningRun,
   runLearningCycle,
 } from "@mind/pipeline";
-import { basename, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 

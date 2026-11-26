@@ -4,9 +4,9 @@
  * the spoken summary, so both say the same thing. Reads rows only.
  */
 
-import { and, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
-import { events, goalConversations, meetingSettings, signals, thoughts } from "@mind/core";
 import type { Db } from "@mind/core";
+import { events, goalConversations, meetingSettings, signals, thoughts } from "@mind/core";
+import type { TimeSensitiveItem } from "@mind/pipeline";
 import {
   dueThoughtItems,
   expiredConversationItems,
@@ -14,7 +14,7 @@ import {
   sortTimeSensitive,
   THOUGHT_NOW_WINDOW_MS,
 } from "@mind/pipeline";
-import type { TimeSensitiveItem } from "@mind/pipeline";
+import { and, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
 
 const LIST_LIMIT = 300;
 const DAY_MS = 86_400_000;

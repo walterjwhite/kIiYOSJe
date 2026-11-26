@@ -3,12 +3,10 @@ import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
 import { actions, directions, events, signals } from "@mind/core";
 import Database from "better-sqlite3";
-import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { describe, expect, it } from "vitest";
 import { gatherCorrections } from "./corrections.js";
-import { collectProposals, persistProposals, suppressedProposalKeys } from "./learning-loop.js";
 import {
   buildNotePrompt,
   draftLearningsFromCorrections,
@@ -17,6 +15,7 @@ import {
   learningKey,
   type NoteGenerator,
 } from "./learning-from-corrections.js";
+import { collectProposals, persistProposals, suppressedProposalKeys } from "./learning-loop.js";
 import { loadLearnings } from "./learnings.js";
 
 const MIGRATIONS_DIR = join(

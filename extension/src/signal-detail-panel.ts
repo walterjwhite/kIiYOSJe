@@ -1,10 +1,10 @@
-import { promptVersionsText } from "./prompt-versions-text.js";
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { channelLabel, formatTimestamp } from "./format.js";
 import { htmlBodyFrame } from "./html-frame.js";
 import { jsonToHtml } from "./json-html.js";
 import { extractLink } from "./link-extract.js";
+import { promptVersionsText } from "./prompt-versions-text.js";
 import { acknowledgeSignal, openLinkAction } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { statusIndicator } from "./status-indicator.js";

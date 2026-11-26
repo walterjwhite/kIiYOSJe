@@ -19,8 +19,8 @@
  * message content and is never kept, logged, or stored.
  */
 
-import type { ClassifierOutput } from "./classify.js";
 import { createPromptDefense } from "@stackone/defender";
+import type { ClassifierOutput } from "./classify.js";
 
 /** Longest text scanned. Bounds the cost of one very long message. */
 const MAX_SCAN_CHARS = 20_000;
