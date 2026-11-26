@@ -128,11 +128,39 @@ function stripQuoteLines(rawBody: string): string {
   return cleaned.join("\n").trim();
 }
 
-export function normalize(rawBody: string): Normalized {
+/** A subject that says the message is a forward. */
+const FORWARD_SUBJECT_RE = /^\s*(?:fw|fwd)\s*:/i;
+
+/**
+ * Outlook forwards with no marker line: an optional row of underscores, then a header block
+ * that starts with From: and continues with Sent:, Date:, To:, Cc:, or Subject:. Outlook writes
+ * the same block above a quoted reply, so it counts as a forward only when the subject says so.
+ */
+const HEADER_BLOCK_RE =
+  /^[ \t]*(?:_{10,}[ \t]*\r?\n)?[ \t]*From:[^\n]*\r?\n(?:[ \t]*(?:Sent|Date|To|Cc|Subject):[^\n]*\r?\n?){1,5}/im;
+
+/** Where the forwarded part starts and where its header begins, or null for no forward. */
+function findForward(
+  rawBody: string,
+  subject: string | null,
+): { start: number; header: number } | null {
   const marker = FORWARD_MARKER_RE.exec(rawBody);
+  if (marker) return { start: marker.index, header: marker.index + marker[0].length };
+  if (subject === null || !FORWARD_SUBJECT_RE.test(subject)) return null;
+  const block = HEADER_BLOCK_RE.exec(rawBody);
+  if (!block) return null;
+  return { start: block.index, header: block.index + block[0].indexOf("From:") };
+}
+
+/**
+ * `subject` is used only to tell an Outlook forward (subject "FW: ...") from a reply, which
+ * Outlook marks the same way.
+ */
+export function normalize(rawBody: string, subject: string | null = null): Normalized {
+  const marker = findForward(rawBody, subject);
   if (marker) {
-    const note = normalizeText(rawBody.slice(0, marker.index));
-    const forwarded = readForwarded(rawBody.slice(marker.index + marker[0].length));
+    const note = normalizeText(rawBody.slice(0, marker.start));
+    const forwarded = readForwarded(rawBody.slice(marker.header));
     const noteStripped = stripDisclaimers(note);
     const body = [noteStripped.text, "[Forwarded message]", forwarded.text]
       .filter((part) => part !== "")

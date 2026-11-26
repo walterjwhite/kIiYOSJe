@@ -146,7 +146,7 @@ export async function ingest(
     body: normalizedBody,
     forwarded: wasForwarded,
     disclaimer: hadDisclaimer,
-  } = normalize(signal.body);
+  } = normalize(signal.body, signal.subject ?? null);
 
   const now = new Date().toISOString();
 

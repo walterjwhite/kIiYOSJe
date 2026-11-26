@@ -118,3 +118,44 @@ describe("normalize: forwarded messages", () => {
     expect(out.body).toBe("Sounds good.");
   });
 });
+
+describe("normalize: Outlook forwards with no marker line", () => {
+  const outlook = [
+    "Can you take this?",
+    "",
+    "________________________________",
+    "From: Pat Example <pat@example.com>",
+    "Sent: Tuesday, November 3, 2026 9:14 AM",
+    "To: Sam <sam@example.com>",
+    "Subject: Contract renewal",
+    "",
+    "Please confirm the renewal terms by Monday.",
+  ].join("\n");
+
+  it("reads it as a forward when the subject says FW:", () => {
+    const out = normalize(outlook, "FW: Contract renewal");
+    expect(out.forwarded).toBe(true);
+    expect(out.body.startsWith("Can you take this?")).toBe(true);
+    expect(out.body).toContain("From: Pat Example");
+    expect(out.body).toContain("Date: Tuesday, November 3, 2026 9:14 AM");
+    expect(out.body).toContain("confirm the renewal terms by Monday");
+    expect(out.body).not.toContain("sam@example.com");
+    expect(out.body).not.toContain("____");
+  });
+
+  it("also without the row of underscores, and with Fwd:", () => {
+    const bare = outlook.replace("________________________________\n", "");
+    expect(normalize(bare, "Fwd: Contract renewal").forwarded).toBe(true);
+  });
+
+  it("treats the same block as a quoted reply when the subject is a reply", () => {
+    const out = normalize(outlook, "RE: Contract renewal");
+    expect(out.forwarded).toBe(false);
+    expect(out.body).not.toContain("confirm the renewal terms");
+  });
+
+  it("does not take a sentence that starts with From: for a header block", () => {
+    const out = normalize("From: the team, thanks for the help.", "FW: thanks");
+    expect(out.forwarded).toBe(false);
+  });
+});
