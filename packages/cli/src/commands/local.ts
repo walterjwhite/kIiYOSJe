@@ -8,10 +8,13 @@ import {
   credentialAccounts,
   credentialString,
   dbPath,
+  deleteOrphanThoughts,
+  findOrphanThoughts,
   insecureSecretFiles,
   isPaused,
   listSnapshots,
   loadCredentials,
+  openDb,
   operatorAddresses,
   pause,
   restore,
@@ -199,4 +202,29 @@ export async function doctor(): Promise<void> {
         ? ` ${missing} to fix before live testing.`
         : " Nothing is sent until you approve a draft."),
   );
+}
+
+/**
+ * `mind orphans` lists the Thoughts the retry bug left behind (orphan-thoughts.ts), by day.
+ * `mind orphans --delete` takes a snapshot first, then deletes them. Stop the server first:
+ * the database is written directly.
+ */
+export async function orphans(args: readonly string[]): Promise<void> {
+  const remove = args.includes("--delete");
+  const db = openDb();
+  const found = findOrphanThoughts(db);
+  print(found);
+  if (found.count === 0) {
+    console.log("no orphan Thoughts");
+    return;
+  }
+  if (!remove) {
+    console.log(
+      `${found.count} Thoughts that nothing refers to. Stop the server, then run \`mind orphans --delete\` to remove them (a snapshot is taken first).`,
+    );
+    return;
+  }
+  const path = await snapshot("before-orphan-cleanup");
+  console.log(`snapshot written: ${path}`);
+  console.log(`removed ${deleteOrphanThoughts(db)} orphan Thoughts`);
 }

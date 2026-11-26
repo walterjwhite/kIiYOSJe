@@ -13,6 +13,7 @@
  *   mind proposals [status]    Direction proposals awaiting a decision
  *   mind capture <title>       create a Thought by hand
  *   mind demo [persona...]     seed the demo database
+ *   mind orphans [--delete]    Thoughts nothing refers to (left by a retry bug), and remove them
  *   mind snapshot [label]      archive the database before a risky change
  *   mind snapshots             list archived databases
  *   mind restore <label>       put an archive back
@@ -32,9 +33,10 @@ import {
 import { demo } from "./commands/demo.js";
 import {
   doctor,
+  orphans,
   pauseSends,
-  resumeSends,
   restoreSnapshot,
+  resumeSends,
   snapshots,
   takeSnapshot,
 } from "./commands/local.js";
@@ -84,6 +86,9 @@ try {
     case "demo":
       await demo(args);
       break;
+    case "orphans":
+      await orphans(args);
+      break;
     case "snapshot":
       await takeSnapshot(args[0]);
       break;
@@ -109,6 +114,7 @@ try {
           "  mind proposals [status]  Direction proposals (default: pending)",
           "  mind capture <title>     record a Thought",
           "  mind demo [persona...]   seed the demo database",
+          "  mind orphans [--delete]  Thoughts nothing refers to; --delete removes them",
           "  mind snapshot [label]    archive the database",
           "  mind snapshots           list archives",
           "  mind restore <label>     put an archive back",
