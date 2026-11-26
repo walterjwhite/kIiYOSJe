@@ -41,6 +41,7 @@ export * from "./prompt-versions.js";
 export * from "./resilience.js";
 export * from "./resolve.js";
 export * from "./retention.js";
+export * from "./send-gates.js";
 export * from "./send-intent.js";
 export * from "./status-writer.js";
 export * from "./time-sensitive.js";

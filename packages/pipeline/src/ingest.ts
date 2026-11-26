@@ -28,7 +28,6 @@ import {
   decisionSettings,
   effectiveConfidenceMin,
   events,
-  globalSendEnabled,
   isOpenCommitment,
   logger,
   newCommitment,
@@ -75,6 +74,7 @@ import { normalize } from "./normalize.js";
 import { CLASSIFY_PROMPT_VERSION, DRAFT_PROMPT_VERSION } from "./prompt-versions.js";
 import { ModelDeferral } from "./resilience.js";
 import { hasAbsorbRule } from "./resolve.js";
+import { autoSendGates, recordSendBlocked } from "./send-gates.js";
 import { claimSend, markSendFailed, markSent } from "./send-intent.js";
 import { findSensitiveTopics } from "./sensitive.js";
 import { transform } from "./transform.js";
@@ -384,6 +384,8 @@ export async function ingest(
   let disposition: SignalDisposition;
   let disputed = false;
   let shouldSend = false;
+  // The send gates as read at send time, for the audit record. Null when no reply was drafted.
+  let sendGates: { gates: unknown; blockedBy: readonly string[] } | null = null;
   let reason = match ? "matched" : "no specific direction";
 
   if (!match) {
@@ -634,13 +636,32 @@ export async function ingest(
       // was engaged while the draft was being generated. An empty draft is
       // never sent: it stays proposed for the operator.
       const sender = adapters.get(signal.adapter);
-      if (
+      // Every gate is read again now, after the draft was written: a pause, a switched-off
+      // Sending switch, or a Direction moved off `send` in the meantime stops it (send-gates.ts).
+      const gates = autoSendGates({
+        db,
+        directionId: dir.id,
+        adapterCanSend: sender?.send !== undefined && sender.capabilities.canSend,
+        body: outbound.body,
+      });
+      sendGates = { gates: gates.gates, blockedBy: gates.blockedBy };
+      const claimed =
         shouldSend &&
-        sender?.send &&
-        outbound.body.trim() !== "" &&
-        globalSendEnabled() &&
-        claimSend(db, actionId, "system", { autonomous: true, directionId: dir.id }) !== null
-      ) {
+        gates.allowed &&
+        sender?.send !== undefined &&
+        claimSend(db, actionId, "system", {
+          autonomous: true,
+          directionId: dir.id,
+          gates: gates.gates,
+        }) !== null;
+      if (!claimed && dir.autonomy === "send") {
+        // The Direction would send on its own, and something stopped it: say what.
+        recordSendBlocked(db, actionId, gates, {
+          directionId: dir.id,
+          decidedToSend: shouldSend,
+        });
+      }
+      if (claimed && sender?.send) {
         try {
           const result = await sender.send(outbound);
           markSent(db, actionId, now);
@@ -785,6 +806,7 @@ export async function ingest(
         // What normalize cut or marked. Booleans only: nothing from the text or the forwarded sender.
         forwarded: wasForwarded,
         disclaimer: hadDisclaimer,
+        sendGates,
         deadlineSource: deadline.source,
         deadlineDropped: deadline.droppedModelDate,
         sensitive,

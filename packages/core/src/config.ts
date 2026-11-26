@@ -110,6 +110,11 @@ function storedSwitch(field: "sendEnabled" | "mailboxWriteEnabled"): boolean {
  */
 export function globalSendEnabled(): boolean {
   if (isPaused()) return false;
+  return sendSwitchOn();
+}
+
+/** The Sending switch alone, without the pause flag: `MIND_SEND_ENABLED` when set, else Settings. */
+export function sendSwitchOn(): boolean {
   return envSwitch("MIND_SEND_ENABLED") ?? storedSwitch("sendEnabled");
 }
 

@@ -14,6 +14,7 @@ import {
 } from "@mind/core";
 import type { AdapterRegistry, ClassifierOutput } from "@mind/pipeline";
 import {
+  approvalGates,
   asSignal,
   charterTextForGoal,
   claimSend,
@@ -98,11 +99,6 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
     if (action.status !== "proposed")
       return c.json({ error: "Action is not in proposed state" }, 409);
 
-    // Kill switch blocks every send, including human-approved ones.
-    if (isPaused()) {
-      return c.json({ error: "Sends are paused. Run `mind resume` first." }, 423);
-    }
-
     // An approval is for the text the operator was shown. Edited text needs a new approval.
     const approved = SendActionSchema.safeParse(await c.req.json().catch(() => ({})));
     if (!approved.success) return c.json({ error: "Invalid approval" }, 400);
@@ -140,8 +136,33 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
       return c.json(refusal, refusal.code === "draft_changed" ? 409 : 428);
     }
 
+    // A human approval authorizes its own send. It still needs an adapter that can send, no
+    // pause flag, and text (send-gates.ts). Each refusal names the gate that stopped it.
     const adapter = adapters.get(action.adapter);
-    if (!adapter?.send) {
+    const gates = approvalGates({
+      adapterCanSend: adapter?.send !== undefined && adapter.capabilities.canSend,
+      body: currentBody,
+    });
+    if (!gates.allowed || !adapter?.send) {
+      db.insert(events)
+        .values({
+          id: newId(),
+          actor: "user",
+          kind: "action.send_refused",
+          payload: JSON.stringify({
+            actionId: id,
+            reason: "gate",
+            gates: gates.gates,
+            blockedBy: gates.blockedBy,
+          }),
+        })
+        .run();
+      if (gates.blockedBy.includes("notPaused")) {
+        return c.json({ error: "Sends are paused. Run `mind resume` first." }, 423);
+      }
+      if (gates.blockedBy.includes("nonEmpty") && !gates.blockedBy.includes("adapterCanSend")) {
+        return c.json({ error: "The draft is empty. Write a reply before sending." }, 422);
+      }
       return c.json({ error: `Adapter '${action.adapter}' cannot send` }, 422);
     }
 
@@ -156,7 +177,12 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
     const sender = adapter.send;
     // One atomic claim, recorded before the provider is called (send-intent.ts). A second
     // request for the same draft finds it already claimed and does not send.
-    if (claimSend(db, id, "user", { adapter: action.adapter }) === null) {
+    // The pause flag is read once more just before the claim, so a pause set while this request
+    // was being checked still stops it.
+    if (isPaused()) {
+      return c.json({ error: "Sends are paused. Run `mind resume` first." }, 423);
+    }
+    if (claimSend(db, id, "user", { adapter: action.adapter, gates: gates.gates }) === null) {
       return c.json({ error: "Action is not in proposed state" }, 409);
     }
     let result: Awaited<ReturnType<typeof sender>>;

@@ -202,3 +202,50 @@ describe("an approval is for the text the operator was shown", () => {
     expect((await withHash(app, "not-a-hash")).status).toBe(400);
   });
 });
+
+describe("an approval still passes the gates that are not about autonomy", () => {
+  const refusal = (db: ReturnType<typeof setup>["db"]) =>
+    JSON.parse(
+      db
+        .select()
+        .from(events)
+        .all()
+        .find((e) => e.kind === "action.send_refused")?.payload ?? "{}",
+    ) as { reason?: string; blockedBy?: string[] };
+
+  it("sends with the Sending switch off: the approval is the authorization", async () => {
+    process.env["MIND_SEND_ENABLED"] = "false";
+    try {
+      const { app } = setup(async () => ({ externalId: "ext" }));
+      expect((await post(app)).status).toBe(200);
+    } finally {
+      delete process.env["MIND_SEND_ENABLED"];
+    }
+  });
+
+  it("refuses an empty draft and names the gate", async () => {
+    const { db, app } = setup(async () => ({ externalId: "ext" }));
+    db.update(actions)
+      .set({ payload: JSON.stringify({ to: ["x@example.test"], threadId: null, body: "  " }) })
+      .run();
+    const res = await post(app);
+    expect(res.status).toBe(422);
+    expect(refusal(db)).toEqual(
+      expect.objectContaining({ reason: "gate", blockedBy: ["nonEmpty"] }),
+    );
+    expect(db.select().from(actions).get()?.status).toBe("proposed");
+  });
+
+  it("records the gates on the send intent", async () => {
+    const { db, app } = setup(async () => ({ externalId: "ext" }));
+    await post(app);
+    const intent = JSON.parse(
+      db
+        .select()
+        .from(events)
+        .all()
+        .find((e) => e.kind === "action.send_intent")?.payload ?? "{}",
+    );
+    expect(intent.gates).toEqual({ adapterCanSend: true, notPaused: true, nonEmpty: true });
+  });
+});

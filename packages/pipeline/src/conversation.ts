@@ -26,10 +26,8 @@ import {
   clarifySettings,
   directions,
   events,
-  globalSendEnabled,
   goalConversations,
   goalQuestions,
-  isPaused,
   logger,
   newId,
   signals,
@@ -44,6 +42,7 @@ import { scanForInjection } from "./injection.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
 import { describeModelError } from "./resilience.js";
+import { autoSendGates, recordSendBlocked } from "./send-gates.js";
 import { claimSend, markSent, releaseSend } from "./send-intent.js";
 
 /** The only text the agent sends without a human having read it, besides accepted questions. */
@@ -570,20 +569,29 @@ export async function handleConversationReply(
     ? db.select().from(directions).where(eq(directions.id, anchor.directionId)).get()
     : undefined;
   const dayAgo = new Date(nowDate.getTime() - 86_400_000).toISOString();
+  // The five send gates (send-gates.ts), plus the conversation's own limits.
+  const gates = autoSendGates({
+    db,
+    directionId: direction?.id ?? null,
+    adapterCanSend: adapter?.send !== undefined && adapter.capabilities.canSend,
+    body: message,
+  });
   const mayAuto =
-    !review &&
-    !freeForm &&
-    direction?.autonomy === "send" &&
-    direction.enabled &&
-    adapter?.send !== undefined &&
-    !isPaused() &&
-    globalSendEnabled() &&
-    message.trim() !== "" &&
-    autoSentToday(db, dayAgo) < settings.maxAutoPerDay;
+    !review && !freeForm && gates.allowed && autoSentToday(db, dayAgo) < settings.maxAutoPerDay;
+  if (!mayAuto && !review && !freeForm && direction?.autonomy === "send") {
+    recordSendBlocked(db, actionId, gates, {
+      conversationId: convo.id,
+      dailyLimitReached: gates.allowed,
+    });
+  }
   if (
     mayAuto &&
     adapter?.send &&
-    claimSend(db, actionId, "system", { autonomous: true, conversationId: convo.id }) !== null
+    claimSend(db, actionId, "system", {
+      autonomous: true,
+      conversationId: convo.id,
+      gates: gates.gates,
+    }) !== null
   ) {
     try {
       const result = await adapter.send(outbound);
