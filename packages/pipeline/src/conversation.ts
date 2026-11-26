@@ -41,6 +41,7 @@ import { dedupeKey } from "./dedupe.js";
 import { scanForInjection } from "./injection.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
+import { ASK_TEMPLATE_VERSION, CONVERSATION_PROMPT_VERSION } from "./prompt-versions.js";
 import { describeModelError } from "./resilience.js";
 import { autoSendGates, recordSendBlocked } from "./send-gates.js";
 import { claimSend, markSent, releaseSend } from "./send-intent.js";
@@ -439,6 +440,7 @@ export async function handleConversationReply(
     .all();
 
   // 1. What is the reply? Plain thanks needs no model.
+  const traces: ModelTrace[] = [];
   let analysis: ReplyAnalysis;
   if (isClosingOnly(body)) {
     analysis = { kind: "closing", answered: [], followUp: null, sure: true };
@@ -455,6 +457,7 @@ export async function handleConversationReply(
         pending: asked.map((q) => q.text),
         guidance: charterTextForGoal(db, convo.thoughtId),
         reply: body,
+        onTrace: (t) => traces.push(t),
       });
     } catch (err) {
       logger.warn(
@@ -538,6 +541,16 @@ export async function handleConversationReply(
         status: "proposed",
         adapter: signal.adapter,
         account: signal.account ?? null,
+        // Which prompt read the reply, and which wrote the text: the model only for a free-form
+        // follow-up, otherwise one of the fixed texts.
+        promptVersions: JSON.stringify(
+          traces.length > 0
+            ? freeForm
+              ? { conversation: CONVERSATION_PROMPT_VERSION }
+              : { conversation: CONVERSATION_PROMPT_VERSION, askTemplate: ASK_TEMPLATE_VERSION }
+            : { askTemplate: ASK_TEMPLATE_VERSION },
+        ),
+        modelId: freeForm ? (traces.findLast((t) => t.ok)?.model ?? null) : null,
       })
       .run();
     if (answeredIds.size > 0) {

@@ -31,6 +31,7 @@ import {
 } from "@mind/core";
 import type { AdapterRegistry } from "@mind/pipeline";
 import {
+  ASK_TEMPLATE_VERSION,
   askMessage,
   conversationForGoal,
   describeModelError,
@@ -307,6 +308,9 @@ export function questionsRouter(db: Db, adapters: AdapterRegistry) {
           status: "proposed",
           adapter: signal.adapter,
           account: signal.account ?? null,
+          // The numbered questions are a fixed text: no model wrote this message.
+          promptVersions: JSON.stringify({ askTemplate: ASK_TEMPLATE_VERSION }),
+          modelId: null,
         })
         .run();
       tx.update(goalQuestions)

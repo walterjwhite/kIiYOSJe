@@ -16,5 +16,14 @@ export const DRAFT_PROMPT_VERSION = 2;
 /** The prompt that drafts a learning from the operator's corrections. 1: data tags and rule, 600 characters. */
 export const LEARNING_NOTE_PROMPT_VERSION = 1;
 
+/** The prompt that reads a reply in a goal conversation (conversation.ts). 1: data tags, numbered questions. */
+export const CONVERSATION_PROMPT_VERSION = 1;
+
+/**
+ * The fixed texts mind sends without a model: the numbered questions (`askMessage`) and the
+ * conversation's closing message. 1: as first written.
+ */
+export const ASK_TEMPLATE_VERSION = 1;
+
 /** The digest summary prompt. 1: two sentences, data tags and rule, the operator interests. */
 export const DIGEST_PROMPT_VERSION = 1;

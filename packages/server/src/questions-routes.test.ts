@@ -2,8 +2,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as schema from "@mind/core";
 import type { Adapter } from "@mind/core";
+import * as schema from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
 import Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
@@ -239,6 +239,8 @@ describe("asking", () => {
       adapter: "mail",
       signalId: "s1",
       thoughtId: "g",
+      promptVersions: '{"askTemplate":1}',
+      modelId: null,
     });
     const draft = JSON.parse(action?.payload ?? "{}") as schema.OutboundDraft;
     expect(draft.to).toEqual(["owner@example.test"]);

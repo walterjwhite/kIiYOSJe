@@ -1,12 +1,8 @@
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { eq } from "drizzle-orm";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Adapter, NewSignal, OutboundDraft } from "@mind/core";
 import * as schema from "@mind/core";
 import {
   actions,
@@ -17,20 +13,25 @@ import {
   signals,
   thoughts,
 } from "@mind/core";
-import type { Adapter, NewSignal, OutboundDraft } from "@mind/core";
+import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdapterRegistry } from "./adapter-registry.js";
 import {
+  type AnalyzeInput,
   CLOSING_MESSAGE,
   expireConversations,
   handleConversationReply,
   isClosingOnly,
   onConversationMessageDiscarded,
   onConversationMessageSent,
+  type ReplyAnalysis,
   setConversationState,
   startConversation,
-  type AnalyzeInput,
-  type ReplyAnalysis,
 } from "./conversation.js";
+import type { ModelTrace } from "./model.js";
 
 const state = vi.hoisted(() => ({ configured: true }));
 vi.mock("@mind/core", async (importOriginal) => {
@@ -164,6 +165,7 @@ const analyzer = (result: ReplyAnalysis | Error) => {
     analyze: async (input: AnalyzeInput) => {
       calls.push(input);
       if (result instanceof Error) throw result;
+      input.onTrace?.({ operation: "clarify", model: "convo-model", ok: true } as ModelTrace);
       return result;
     },
   };
@@ -355,6 +357,9 @@ describe("an answer, with review before send on (the default)", () => {
     expect(sent).toHaveLength(0);
     const action = db.select().from(actions).get();
     expect(action?.status).toBe("proposed");
+    // Review is on by default, so the model's own follow-up is used, and recorded as such.
+    expect(JSON.parse(action?.promptVersions ?? "{}")).toEqual({ conversation: 1 });
+    expect(action?.modelId).toBe("convo-model");
     const draft = JSON.parse(action?.payload ?? "{}") as OutboundDraft;
     expect(draft.body).toBe("Thanks, and by when do you need it?");
     expect(draft.to).toEqual([OWNER]);
@@ -390,6 +395,9 @@ describe("an answer, with review before send on (the default)", () => {
     );
     const action = db.select().from(actions).get();
     expect((JSON.parse(action?.payload ?? "{}") as OutboundDraft).body).toBe(CLOSING_MESSAGE);
+    // A fixed text: the model read the reply but did not write this.
+    expect(JSON.parse(action?.promptVersions ?? "{}")).toEqual({ conversation: 1, askTemplate: 1 });
+    expect(action?.modelId).toBeNull();
     onConversationMessageSent(db, action?.id ?? "");
     expect(
       db.select().from(goalConversations).where(eq(goalConversations.id, id)).get()?.state,
