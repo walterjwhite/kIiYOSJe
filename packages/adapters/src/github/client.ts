@@ -43,7 +43,15 @@ export class GitHubClient {
     });
 
     if (!response.ok) {
-      throw new Error(`github: ${path} returned ${response.status}`);
+      // The status and any Retry-After travel with the error so the adapter can back off.
+      const limited =
+        response.status === 429 ||
+        (response.status === 403 && response.headers?.get("x-ratelimit-remaining") === "0");
+      const wait = Number(response.headers?.get("retry-after"));
+      throw Object.assign(new Error(`github: ${path} returned ${response.status}`), {
+        statusCode: limited ? 429 : response.status,
+        ...(Number.isFinite(wait) && wait > 0 ? { retryAfterSeconds: wait } : {}),
+      });
     }
     return (await response.json()) as T;
   }

@@ -8,6 +8,8 @@ export class HttpError extends Error {
     readonly status: number,
     readonly url: string,
     readonly body: string,
+    /** From a `Retry-After` header, in seconds, when the server sent one. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(`HTTP ${status} from ${url}: ${body.slice(0, 500)}`);
     this.name = "HttpError";
@@ -49,6 +51,22 @@ export async function requestJson<T>(url: string, request: JsonRequest = {}): Pr
   });
 
   const text = await response.text();
-  if (!response.ok) throw new HttpError(response.status, url, text);
+  if (!response.ok) {
+    throw new HttpError(
+      response.status,
+      url,
+      text,
+      parseRetryAfter(response.headers?.get("retry-after")),
+    );
+  }
   return (text.length === 0 ? undefined : JSON.parse(text)) as T;
+}
+
+/** `Retry-After` is a number of seconds or an HTTP date. Undefined when absent or unreadable. */
+function parseRetryAfter(raw: string | null | undefined): number | undefined {
+  if (!raw) return undefined;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds;
+  const at = Date.parse(raw);
+  return Number.isNaN(at) ? undefined : Math.max(0, Math.ceil((at - Date.now()) / 1000));
 }

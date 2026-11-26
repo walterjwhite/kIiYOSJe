@@ -13,10 +13,18 @@
  * calendars it lives on.
  */
 
+import type {
+  Adapter,
+  AdapterStatus,
+  CalendarEvent,
+  NewSignal,
+  OutboundEvent,
+  TimeRange,
+} from "@mind/core";
 import { credentialString, loadCredentials, logger } from "@mind/core";
-import type { Adapter, CalendarEvent, NewSignal, OutboundEvent, TimeRange } from "@mind/core";
 import { AdapterNotConfiguredError, isNotConfigured } from "../errors.js";
 import { googleAccessTokenFor, googleAccountLabels, googleCredentials } from "../google/auth.js";
+import { Poller } from "../poller.js";
 import { GoogleCalendarClient } from "./google.js";
 import { parseIcs } from "./ics.js";
 
@@ -161,12 +169,11 @@ export class CalendarAdapter implements Adapter {
     canReadCalendar: true,
     canWriteCalendar: true,
   };
-  private timer: NodeJS.Timeout | undefined;
   private readonly emitted = new Set<string>();
   private readonly google: GoogleCalendarClient;
   private readonly sources: CalendarSource[];
   private readonly writeCalendarId: string;
-  private readonly pollMs: number;
+  private readonly poller: Poller;
   private readonly clients: Record<string, GoogleCalendarClient>;
   private readonly writeAccount: string;
 
@@ -181,7 +188,7 @@ export class CalendarAdapter implements Adapter {
     this.google = google;
     this.sources = sources;
     this.writeCalendarId = writeCalendarId;
-    this.pollMs = pollMs;
+    this.poller = new Poller({ adapter: this.id, pollMs });
     this.clients = clients;
     this.writeAccount = writeAccount;
   }
@@ -205,26 +212,15 @@ export class CalendarAdapter implements Adapter {
   }
 
   async start(sink: (signal: NewSignal) => void): Promise<void> {
-    const poll = async (): Promise<void> => {
-      try {
-        for (const event of await this.listEvents({
-          from: new Date(),
-          to: new Date(Date.now() + HORIZON_HOURS * 3_600_000),
-        })) {
-          const signal = this.toSignal(event);
-          if (signal) sink(signal);
-        }
-      } catch (err) {
-        if (isNotConfigured(err)) {
-          logger.info({ adapter: this.id }, "calendar: no credentials, adapter idle");
-          return;
-        }
-        logger.warn({ adapter: this.id, err: String(err) }, "calendar: poll failed");
+    await this.poller.start(async () => {
+      for (const event of await this.listEvents({
+        from: new Date(),
+        to: new Date(Date.now() + HORIZON_HOURS * 3_600_000),
+      })) {
+        const signal = this.toSignal(event);
+        if (signal) sink(signal);
       }
-    };
-
-    await poll();
-    this.timer = setInterval(() => void poll(), this.pollMs);
+    });
     logger.info(
       {
         adapter: this.id,
@@ -239,8 +235,11 @@ export class CalendarAdapter implements Adapter {
   }
 
   async stop(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    this.poller.stop();
+  }
+
+  describe(): AdapterStatus {
+    return this.poller.describe();
   }
 
   /**
@@ -267,7 +266,8 @@ export class CalendarAdapter implements Adapter {
                 source.kind === "google"
                   ? `${source.account ?? "default"}:${source.calendarId}`
                   : `${source.account ?? "default"}:${source.label}`,
-              err: String(err),
+              // Class only: an HTTP error message can carry the response body.
+              err: err instanceof Error ? err.name : "unknown",
             },
             "calendar: source failed, continuing with the rest",
           );

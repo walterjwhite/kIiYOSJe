@@ -6,12 +6,11 @@
  * `@walterjwhite/lib`, which is not published. See ./backend.ts.
  */
 
-import { adapterIdForAccount } from "@mind/core";
-import { logger } from "@mind/core";
-import type { Adapter, NewSignal, OutboundDraft, SendResult } from "@mind/core";
-import { isNotConfigured } from "../errors.js";
-import { outlookBackend } from "./backend.js";
+import type { Adapter, AdapterStatus, NewSignal, OutboundDraft, SendResult } from "@mind/core";
+import { adapterIdForAccount, logger } from "@mind/core";
+import { Poller } from "../poller.js";
 import { outlookAccountLabels } from "./auth.js";
+import { outlookBackend } from "./backend.js";
 import { GraphMailSource } from "./graph.js";
 import { toSignal } from "./mapper.js";
 import type { OutlookMailSource } from "./source.js";
@@ -29,8 +28,7 @@ export class OutlookAdapter implements Adapter {
   readonly account: string;
   readonly capabilities = { canSend: true, canStream: false };
   private readonly source: OutlookMailSource;
-  private readonly pollMs: number;
-  private timer: NodeJS.Timeout | undefined;
+  private readonly poller: Poller;
 
   constructor(
     source: OutlookMailSource = createOutlookSource(),
@@ -40,7 +38,7 @@ export class OutlookAdapter implements Adapter {
     this.account = account;
     this.id = adapterIdForAccount("outlook", account);
     this.source = source;
-    this.pollMs = pollMs;
+    this.poller = new Poller({ adapter: this.id, account, pollMs });
   }
 
   /** One adapter per configured Outlook account; one idle adapter if none. */
@@ -53,8 +51,7 @@ export class OutlookAdapter implements Adapter {
   }
 
   async start(sink: (signal: NewSignal) => void): Promise<void> {
-    await this.poll(sink);
-    this.timer = setInterval(() => void this.poll(sink), this.pollMs);
+    await this.poller.start(() => this.poll(sink));
     logger.info(
       { adapter: this.id, account: this.account, backend: this.source.backend },
       "outlook adapter started",
@@ -62,8 +59,11 @@ export class OutlookAdapter implements Adapter {
   }
 
   async stop(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    this.poller.stop();
+  }
+
+  describe(): AdapterStatus {
+    return this.poller.describe();
   }
 
   send(draft: OutboundDraft): Promise<SendResult> {
@@ -71,23 +71,9 @@ export class OutlookAdapter implements Adapter {
   }
 
   private async poll(sink: (signal: NewSignal) => void): Promise<void> {
-    try {
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      for (const mail of await this.source.listUnread(since)) {
-        sink(toSignal(mail, this.account));
-      }
-    } catch (err) {
-      if (isNotConfigured(err)) {
-        logger.info(
-          { adapter: this.id, account: this.account, backend: this.source.backend },
-          "outlook: no credentials, adapter idle",
-        );
-        return;
-      }
-      logger.warn(
-        { adapter: this.id, account: this.account, err: String(err) },
-        "outlook: poll failed",
-      );
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    for (const mail of await this.source.listUnread(since)) {
+      sink(toSignal(mail, this.account));
     }
   }
 }

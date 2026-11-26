@@ -8,11 +8,16 @@
  * resolve a reply to the right mailbox.
  */
 
-import { adapterIdForAccount, accountAddress, credentialAccounts } from "@mind/core";
-import { logger, operatorAddresses } from "@mind/core";
-import type { Adapter, NewSignal, OutboundDraft, SendResult } from "@mind/core";
-import { isNotConfigured } from "../errors.js";
+import type { Adapter, AdapterStatus, NewSignal, OutboundDraft, SendResult } from "@mind/core";
+import {
+  accountAddress,
+  adapterIdForAccount,
+  credentialAccounts,
+  logger,
+  operatorAddresses,
+} from "@mind/core";
 import { googleAccessTokenFor, googleAccountLabels } from "../google/auth.js";
+import { Poller } from "../poller.js";
 import { GmailClient } from "./client.js";
 import { toSignal } from "./mapper.js";
 
@@ -31,9 +36,8 @@ export class GmailAdapter implements Adapter {
   readonly account: string;
   readonly capabilities = { canSend: true, canStream: false, canTrash: true };
   private readonly client: GmailClient;
-  private readonly pollMs: number;
   private readonly selfAddress: string;
-  private timer: NodeJS.Timeout | undefined;
+  private readonly poller: Poller;
 
   constructor(
     client?: GmailClient,
@@ -43,7 +47,7 @@ export class GmailAdapter implements Adapter {
   ) {
     this.account = account;
     this.id = adapterIdForAccount("gmail", account);
-    this.pollMs = pollMs;
+    this.poller = new Poller({ adapter: this.id, account, pollMs });
     this.selfAddress = selfAddress;
     this.client =
       client ?? new GmailClient(() => googleAccessTokenFor(account), undefined, selfAddress);
@@ -66,34 +70,20 @@ export class GmailAdapter implements Adapter {
   }
 
   async start(sink: (signal: NewSignal) => void): Promise<void> {
-    const poll = async (): Promise<void> => {
-      try {
-        for (const id of await this.client.listMessageIds(QUERY)) {
-          sink(toSignal(await this.client.getMessage(id), this.selfAddress, this.account));
-        }
-      } catch (err) {
-        if (isNotConfigured(err)) {
-          logger.info(
-            { adapter: this.id, account: this.account },
-            "gmail: no credentials, adapter idle",
-          );
-          return;
-        }
-        logger.warn(
-          { adapter: this.id, account: this.account, err: String(err) },
-          "gmail: poll failed",
-        );
+    await this.poller.start(async () => {
+      for (const id of await this.client.listMessageIds(QUERY)) {
+        sink(toSignal(await this.client.getMessage(id), this.selfAddress, this.account));
       }
-    };
-
-    await poll();
-    this.timer = setInterval(() => void poll(), this.pollMs);
+    });
     logger.info({ adapter: this.id, account: this.account }, "gmail adapter started");
   }
 
   async stop(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    this.poller.stop();
+  }
+
+  describe(): AdapterStatus {
+    return this.poller.describe();
   }
 
   send(draft: OutboundDraft): Promise<SendResult> {

@@ -7,10 +7,10 @@
  * received it.
  */
 
-import { accountCredential, adapterIdForAccount, credentialAccounts } from "@mind/core";
-import { logger } from "@mind/core";
-import type { Adapter, NewSignal, OutboundDraft, SendResult } from "@mind/core";
-import { AdapterNotConfiguredError, isNotConfigured } from "../errors.js";
+import type { Adapter, AdapterStatus, NewSignal, OutboundDraft, SendResult } from "@mind/core";
+import { accountCredential, adapterIdForAccount, credentialAccounts, logger } from "@mind/core";
+import { AdapterNotConfiguredError } from "../errors.js";
+import { Poller } from "../poller.js";
 import { isGoogleMessagesRoom, isTextMessage, toSignal } from "./mapping.js";
 import { MatrixClient } from "./protocol.js";
 
@@ -21,8 +21,7 @@ export class GmessagesAdapter implements Adapter {
   readonly account: string;
   readonly capabilities = { canSend: true, canStream: true };
   private readonly client: MatrixClient | undefined;
-  private readonly pollMs: number;
-  private timer: NodeJS.Timeout | undefined;
+  private readonly poller: Poller;
   private since: string | undefined;
   private selfUserId = "";
 
@@ -30,7 +29,7 @@ export class GmessagesAdapter implements Adapter {
     this.account = account;
     this.id = adapterIdForAccount("gmessages", account);
     this.client = client;
-    this.pollMs = pollMs;
+    this.poller = new Poller({ adapter: this.id, account, pollMs });
   }
 
   /** One adapter per configured bridge account; one idle adapter if none. */
@@ -66,6 +65,7 @@ export class GmessagesAdapter implements Adapter {
         { adapter: this.id, account: this.account },
         "gmessages: no homeserver/token, adapter idle",
       );
+      this.poller.idle("homeserver or token is missing");
       return;
     }
     const client = this.client;
@@ -74,33 +74,25 @@ export class GmessagesAdapter implements Adapter {
       .then((who) => who.user_id)
       .catch(() => "");
 
-    const poll = async (): Promise<void> => {
-      try {
-        const sync = await client.sync(this.since);
-        this.since = sync.nextBatch;
-        for (const room of sync.rooms.filter(isGoogleMessagesRoom)) {
-          for (const event of room.timeline.filter(isTextMessage)) {
-            if (event.sender === this.selfUserId) continue;
-            sink(toSignal(room, event, this.selfUserId, this.account));
-          }
+    await this.poller.start(async () => {
+      const sync = await client.sync(this.since);
+      this.since = sync.nextBatch;
+      for (const room of sync.rooms.filter(isGoogleMessagesRoom)) {
+        for (const event of room.timeline.filter(isTextMessage)) {
+          if (event.sender === this.selfUserId) continue;
+          sink(toSignal(room, event, this.selfUserId, this.account));
         }
-      } catch (err) {
-        if (isNotConfigured(err)) return;
-        logger.warn(
-          { adapter: this.id, account: this.account, err: String(err) },
-          "gmessages: sync failed",
-        );
       }
-    };
-
-    await poll();
-    this.timer = setInterval(() => void poll(), this.pollMs);
+    });
     logger.info({ adapter: this.id, account: this.account }, "gmessages adapter started");
   }
 
   async stop(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    this.poller.stop();
+  }
+
+  describe(): AdapterStatus {
+    return this.poller.describe();
   }
 
   async send(draft: OutboundDraft): Promise<SendResult> {

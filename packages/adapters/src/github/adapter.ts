@@ -13,15 +13,16 @@
  * resolves `/user` once and substitutes it for @me.
  */
 
+import type { Adapter, AdapterStatus, GitHubItemState, NewSignal } from "@mind/core";
 import {
   accountCredential,
   adapterIdForAccount,
   credentialAccounts,
   credentialString,
+  logger,
 } from "@mind/core";
-import { logger } from "@mind/core";
-import type { Adapter, GitHubItemState, NewSignal } from "@mind/core";
-import { isNotConfigured } from "../errors.js";
+import { classifyPollFailure } from "../errors.js";
+import { Poller } from "../poller.js";
 import { GitHubClient } from "./client.js";
 import type { PullRequestReason } from "./mapper.js";
 import { externalIdFor, repoFromApiUrl, toSignal } from "./mapper.js";
@@ -51,8 +52,7 @@ export class GitHubAdapter implements Adapter {
   readonly account: string;
   readonly capabilities = { canSend: false, canStream: false };
   private readonly token: string | undefined;
-  private readonly pollMs: number;
-  private timer: NodeJS.Timeout | undefined;
+  private readonly poller: Poller;
   private readonly emitted = new Set<string>();
   private login: string | null = null;
 
@@ -67,7 +67,7 @@ export class GitHubAdapter implements Adapter {
     this.account = account;
     this.id = adapterIdForAccount("github", account);
     this.token = token;
-    this.pollMs = pollMs;
+    this.poller = new Poller({ adapter: this.id, account, pollMs });
     this.baseUrl = baseUrl;
   }
 
@@ -91,7 +91,7 @@ export class GitHubAdapter implements Adapter {
         out.set(key, await client.itemState(m[1] as "pr" | "issue", m[2], Number(m[3])));
       } catch (err) {
         logger.warn(
-          { adapter: this.id, account: this.account, err: String(err) },
+          { adapter: this.id, account: this.account, failure: classifyPollFailure(err).kind },
           "github: state check stopped",
         );
         break;
@@ -121,33 +121,23 @@ export class GitHubAdapter implements Adapter {
         { adapter: this.id, account: this.account },
         "github: no token, adapter idle (set github.token in credentials.yml)",
       );
+      this.poller.idle("the token is missing");
       return;
     }
 
-    const client = new GitHubClient(this.token);
+    const client = new GitHubClient(this.token, this.baseUrl);
 
-    const poll = async (): Promise<void> => {
-      try {
-        this.login ??= (await client.whoami()).login;
-        for (const { query, reason } of githubQueries(this.login)) {
-          for (const pr of await client.searchPullRequests(query)) {
-            const externalId = externalIdFor(pr, repoFromApiUrl(pr.repository_url), reason);
-            if (this.emitted.has(externalId)) continue;
-            this.emitted.add(externalId);
-            sink(toSignal(pr, reason, this.login, this.account));
-          }
+    await this.poller.start(async () => {
+      this.login ??= (await client.whoami()).login;
+      for (const { query, reason } of githubQueries(this.login)) {
+        for (const pr of await client.searchPullRequests(query)) {
+          const externalId = externalIdFor(pr, repoFromApiUrl(pr.repository_url), reason);
+          if (this.emitted.has(externalId)) continue;
+          this.emitted.add(externalId);
+          sink(toSignal(pr, reason, this.login, this.account));
         }
-      } catch (err) {
-        if (isNotConfigured(err)) return;
-        logger.warn(
-          { adapter: this.id, account: this.account, err: String(err) },
-          "github: poll failed",
-        );
       }
-    };
-
-    await poll();
-    this.timer = setInterval(() => void poll(), this.pollMs);
+    });
     logger.info(
       { adapter: this.id, account: this.account, login: this.login },
       "github adapter started",
@@ -155,8 +145,11 @@ export class GitHubAdapter implements Adapter {
   }
 
   async stop(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    this.poller.stop();
+  }
+
+  describe(): AdapterStatus {
+    return this.poller.describe();
   }
 }
 

@@ -21,6 +21,7 @@ export interface JiraMyself {
 
 /** Thrown on 429 so the adapter can wait as long as Jira asks. */
 export class JiraRateLimitError extends Error {
+  readonly statusCode = 429;
   constructor(readonly retryAfterSeconds: number) {
     super(`jira: rate limited, retry after ${retryAfterSeconds}s`);
     this.name = "JiraRateLimitError";
@@ -69,7 +70,11 @@ export class JiraClient implements JiraReader {
       const wait = Number(response.headers.get("retry-after"));
       throw new JiraRateLimitError(Number.isFinite(wait) && wait > 0 ? wait : 60);
     }
-    if (!response.ok) throw new Error(`jira: ${path.split("?")[0]} returned ${response.status}`);
+    if (!response.ok) {
+      throw Object.assign(new Error(`jira: ${path.split("?")[0]} returned ${response.status}`), {
+        statusCode: response.status,
+      });
+    }
     return (await response.json()) as T;
   }
 

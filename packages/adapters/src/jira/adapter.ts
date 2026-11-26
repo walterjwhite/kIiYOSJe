@@ -14,6 +14,7 @@
  * limit waits as long as Jira asks. Neither affects other adapters.
  */
 
+import type { Adapter, AdapterStatus, NewSignal } from "@mind/core";
 import {
   accountCredential,
   adapterIdForAccount,
@@ -21,11 +22,11 @@ import {
   credentialString,
   logger,
 } from "@mind/core";
-import type { Adapter, NewSignal } from "@mind/core";
 import { isNotConfigured } from "../errors.js";
+import { Poller } from "../poller.js";
 import type { JiraReader } from "./client.js";
 import { JiraClient, JiraRateLimitError, normalizeSiteUrl } from "./client.js";
-import { assignedSignal, commentSignal, reporterUpdateSignal, type JiraIssue } from "./mapper.js";
+import { assignedSignal, commentSignal, type JiraIssue, reporterUpdateSignal } from "./mapper.js";
 
 const DEFAULT_POLL_MS = 5 * 60 * 1000;
 const FIRST_WINDOW = "-7d";
@@ -55,7 +56,7 @@ export class JiraAdapter implements Adapter {
   readonly id: string;
   readonly account: string;
   readonly capabilities = { canSend: false, canStream: false };
-  private timer: NodeJS.Timeout | undefined;
+  private readonly poller: Poller;
   private readonly emitted = new Set<string>();
   private self: { accountId: string; displayName: string } | null = null;
   private first = true;
@@ -74,6 +75,7 @@ export class JiraAdapter implements Adapter {
   ) {
     this.account = account;
     this.id = adapterIdForAccount("jira", account);
+    this.poller = new Poller({ adapter: this.id, account, pollMs });
   }
 
   /** One adapter per configured account; one idle adapter if none. */
@@ -94,7 +96,10 @@ export class JiraAdapter implements Adapter {
 
   /** One pass over the three queries. Exported through `start`; separate so a test can drive it. */
   async poll(sink: (signal: NewSignal) => void, reader: JiraReader, site: string): Promise<void> {
-    if (Date.now() < this.pausedUntil) return;
+    if (Date.now() < this.pausedUntil) {
+      this.poller.skipped();
+      return;
+    }
     const window = this.first
       ? FIRST_WINDOW
       : `-${Math.max(10, Math.ceil((this.pollMs * 2) / 60_000))}m`;
@@ -128,7 +133,9 @@ export class JiraAdapter implements Adapter {
       );
       for (const issue of reported) emit(reporterUpdateSignal(issue, site, self, this.account));
       this.first = false;
+      this.poller.ok();
     } catch (err) {
+      this.poller.fail(err);
       if (isNotConfigured(err)) {
         logger.warn(
           { adapter: this.id, account: this.account },
@@ -146,10 +153,7 @@ export class JiraAdapter implements Adapter {
         );
         return;
       }
-      logger.warn(
-        { adapter: this.id, account: this.account, err: String(err) },
-        "jira: poll failed",
-      );
+      // The poller logs one line per backoff window; the error text is not kept.
     }
   }
 
@@ -171,6 +175,7 @@ export class JiraAdapter implements Adapter {
         { adapter: this.id, account: this.account },
         "jira: not configured, adapter idle (set jira.site, jira.email and jira.token in credentials.yml)",
       );
+      this.poller.idle("site, email or token is missing");
       return;
     }
     const site = normalizeSiteUrl(rawSite);
@@ -179,17 +184,20 @@ export class JiraAdapter implements Adapter {
         { adapter: this.id, account: this.account },
         "jira: the site must be an https address, adapter idle",
       );
+      this.poller.idle("the site is not an https address");
       return;
     }
     const reader = this.makeReader(site, email, token);
-    await this.poll(sink, reader, site);
-    if (this.idle) return;
-    this.timer = setInterval(() => void this.poll(sink, reader, site), this.pollMs);
+    this.idle = false;
+    await this.poller.start(() => this.poll(sink, reader, site));
     logger.info({ adapter: this.id, account: this.account }, "jira adapter started");
   }
 
   async stop(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    this.poller.stop();
+  }
+
+  describe(): AdapterStatus {
+    return this.poller.describe();
   }
 }
