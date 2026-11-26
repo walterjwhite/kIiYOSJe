@@ -1,6 +1,6 @@
 # mind — implementation status
 
-Last updated: 2026-11-25. Measured against [DIRECTION.md](DIRECTION.md) and the specs
+Last updated: 2026-11-26. Measured against [DIRECTION.md](DIRECTION.md) and the specs
 under `.kiro/specs/`. Test counts are not recorded here; run `npm run test:coverage`.
 
 **The short version.** Everything below compiles, and the server, pipeline, and pure
@@ -17,6 +17,11 @@ evaluation run against a local Ollama model (below). The live observe week in
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | Pipeline: dedupe, normalize, match, classify, decide, record                   | unit and pipeline tests with a stub model and in-memory SQLite                                    |
 | Send gates, pause flag, empty-draft rule                                       | safety tests; no real adapter has sent                                                            |
+| Send gates re-read at send time, gate results recorded                         | one-gate-off matrix and gate-flips-during-draft tests; claim-before-send and crash recovery tests |
+| Adapters degrade, back off, and report health                                  | contract suite over every built-in adapter and a pack, with fake provider responses               |
+| Host and Origin guard, secret file modes, test token only under test           | server and core tests                                                                             |
+| Migrations against a populated database                                        | migrations 0020 and 0021 applied to a copy of the operator's database (284 signals, 162 actions, 13,060 events): row counts kept, integrity and foreign-key checks clean, one pre-migration backup written, a second open applies nothing |
+| Clean shutdown                                                                 | the built server, sent SIGTERM, stopped and exited 0 with the WAL folded in (by hand)             |
 | Evaluation harness (`packages/pipeline/eval`)                                  | CI runs it with recorded model output and asserts the floors                                      |
 | Model calls: timeout, retry, circuit breaker, concurrency cap, defer and retry | tests against a stub HTTP provider that fails, stalls, and recovers                               |
 | Model call queue: one at a time, calls per minute, operator first, 429 pause   | queue and policy tests with fake timers; server test that only signal ingress runs as background  |
@@ -65,10 +70,24 @@ real mail; that is not a clean baseline. Compare the week against its own first 
 - **Recording your own VS Code** (`record-vscode.sh`). Written for Sway and X11; not yet
   run on the operator's desktop.
 - **Voice cloning** (`say-clone.py`, Chatterbox). Not run here.
-- **Migrations against a populated database** from an earlier release.
+- **Migrations from an older release than 0019.** Only the step from 0019 to 0021 has run on real data.
+- **The Android approval fingerprint.** The change and its JVM test are written; they were not built here (no
+  Android SDK on this machine). CI builds and tests it.
 - **The `/stream` routes** for the knowledge-base extension: tested at the route level. The extension itself (its own repository, `mind-knowledge-0.0.2`) is not part of this entry and was not reviewed here.
 - **Using the knowledge base to action items better** (a recall hook) does not exist: mind does not read it (`knowledge-base` tasks S5 to S8).
 - **Device pairing over a real network**, and `MIND_BIND_HOST` on a real interface.
+
+## Found in real use
+
+- **A deferred signal was retried for ever, writing a Thought every 30 seconds** (fixed 2026-11-26). Six signals
+  stored under their Message-ID were retried under `adapter:externalId`, a key other rows held, so the write failed
+  after the Thought was made, on every tick. From 2026-11-23 to 2026-11-26 this left 6,710 Thoughts that nothing
+  refers to, which is most of the Thoughts in the operator's database and makes the observe week's signals-per-Thought
+  ratio meaningless until they are removed. `mind orphans` lists them; `mind orphans --delete`, with the server
+  stopped, removes them after a snapshot. Not run on the operator's database yet: it deletes data, so it waits for
+  the operator.
+- **The same message from two mailboxes at once** raised `UNIQUE constraint failed` (546 log lines). Now the second
+  copy is a duplicate.
 
 ## Known gaps
 
@@ -81,23 +100,26 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
    gates and the operator's approval are the defense that holds.
 2. **Synonyms** are not matched ("bill" for "invoice"). Word forms are; synonyms go in
    `matchPrompt` (`sensitive-topics`).
-3. **A message that escapes the data tags** is not detected; the gates hold (`eval-harness`).
+3. **A message that escapes the data tags** by writing mind's own tag names is now held before any model sees it.
+   Text that tries to end the block without those exact names (other markup, or plain prose saying "end of message")
+   is not detected; the gates hold.
 4. **Forwarded messages and legal disclaimers** are handled by phrase lists, tested on synthetic
-   shapes only. A disclaimer in an unusual wording stays in the text; a forward in Outlook's
-   header-only form (no marker line) is read as ordinary text (`build-vs-buy` 4b).
-5. **Adapter contract test suite** does not exist.
+   shapes only. A disclaimer in an unusual wording stays in the text. An Outlook forward with no marker
+   line is read as a forward only when the subject starts with `FW:` or `Fwd:` (`build-vs-buy` 4b).
+5. **Built-in adapters report `ok`, not `observe`,** when every Direction they feed is observe-only: an
+   adapter cannot see Directions. Packs report `observe` themselves.
 6. **Meetings** appear in the Digest, not the Queue, and an imminent meeting still does not interrupt
    (`focus-and-triage` requirement 7). The rule has run on synthetic events only; no real calendar has been
    read through it.
-7. **Prompt versions on conversation and question drafts.** Migration `0020` added
-   `actions.prompt_versions` and `actions.model_id`, and the pipeline's drafts fill them (older
-   rows were backfilled from `signal.processed` events). Drafts made by conversations and
-   question suggestions still leave them null.
-8. **Policy steering** was brought up to date on 2026-11-25 (the patch in
-   `.kiro/specs/steering-updates/` plus the later additions). Several rules it states are not yet
-   true in code; see "Found in the task audit" below.
-9. **`npm audit`** of production dependencies is clean at the high level; the moderate
-   findings in development dependencies are not reviewed.
+7. **Prompt versions on older actions.** Migration `0020` backfilled `actions.prompt_versions` and
+   `model_id` from `signal.processed` events; actions whose event predates recorded prompt versions
+   keep them null (on the operator's database, 36 of 162 actions have prompt versions and 51 a model).
+8. **`npm audit`**: production dependencies, 0 findings. Development dependencies, 4 moderate
+   findings, all one advisory: `esbuild` 0.24.2 and older lets a web page read responses from
+   esbuild's development server (GHSA-67mh-4wv8-2f99). It reaches this repo only through
+   `drizzle-kit` (via `@esbuild-kit/*`), which uses esbuild to load its config and never starts
+   that server, so it is not exploitable here. The only fix npm offers downgrades `drizzle-kit`
+   to 0.18, a breaking change; left as is. Reviewed 2026-11-26.
 
 ## Where the work is described
 
@@ -163,21 +185,18 @@ What this means:
 ## Found in the task audit
 
 An audit of every unchecked spec task against the code on 2026-11-25 found claims in the policy
-steering that the code did not meet. Fixed on 2026-11-25, each with tests:
+steering that the code did not meet. All are fixed, each with tests:
 
-- **Host and Origin checks, no CORS** (`server-api` task 3).
-- **Sends claimed and recorded before the provider call, with an idempotency key, and recovered after a
-  crash** (`safety-send-gating` task 4). An interrupted send is marked failed, never resent by itself.
-- **`MIND_TEST_TOKEN` honored only under test** (`server-api` task 4).
-- **Pre-migration backup and refusal of a newer schema** (`operations` task 4).
-- **Approve-after-edit requires a fresh approval** (`safety-send-gating` task 9).
-
-Still open:
-
-- **Gate results in audit rows** (`safety-send-gating` task 8).
-- **Gates re-checked at send time with a test that flips one in between** (`safety-send-gating` task 3):
-  the approval route checks the pause flag and the adapter, not autonomy or the Sending switch, which
-  a human approval does not need.
-- **A shared adapter contract test suite** (`adapters-onboarding` task 3) and per-adapter `/health` state
-  and last-success time (task 4) for built-in adapters.
-- **Startup refusal of a group- or world-readable token or credentials file** (`operations` task 3).
+- Host and Origin checks, no CORS (`server-api` task 3).
+- Sends claimed and recorded before the provider call, with an idempotency key, and recovered after a
+  crash (`safety-send-gating` task 4).
+- `MIND_TEST_TOKEN` honored only under test (`server-api` task 4).
+- Pre-migration backup and refusal of a newer schema (`operations` task 4).
+- Approve-after-edit requires a fresh approval (`safety-send-gating` task 9), including from the phone.
+- Gate results in audit rows (`safety-send-gating` task 8).
+- Every gate re-read at send time, with tests that flip one while the draft is written (`safety-send-gating` task 3).
+- An adapter contract suite, per-adapter `/health` state and last success, and backoff with one log line per
+  window (`adapters-onboarding` tasks 3, 4, 6).
+- Refusal to start with a secret file others can read (`operations` task 3).
+- `mind export`, `mind purge`, and a shutdown that checkpoints the WAL (`operations` tasks 6 and 8), which
+  `privacy-data.md` and `performance.md` already described.

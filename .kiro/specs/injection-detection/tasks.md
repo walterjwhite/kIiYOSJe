@@ -10,3 +10,4 @@
 - [x] 8. Decide on the ML layer: the library's ONNX layer is not used; the classify call asks the configured model instead (`injectionSuspected`, requirement 1a, prompt version 4)
 - [ ] 9. Measure on a live model: the two `liveCheck` fixtures (`injection-paraphrase-flagged-by-model`, `injection-ordinary-request-not-flagged`) and the false-hold rate on a week of real mail
 - [x] 10. Evaluation fixtures for a flagged paraphrase and an ordinary request that must not be flagged (recorded output; the live run is task 9)
+- [x] 11. Structural check: a message that writes one of mind's own block tags (`</message>`, `<learnings>`, `<charter>`, and the others) is held as `delimiter_escape` before any model call (`injection.ts`, `injection.test.ts`; the `delimiter-escape` fixture is no longer a known gap)

@@ -28,7 +28,7 @@
   - [x] 6.1 Body redaction after 30 days, configurable
   - [x] 6.2 Startup + daily `.backup()`, keep 14
 - [ ] 7. Adapter contract suite
-  - [ ] 7.1 Shared recorded fixture stream run against every adapter (open: no shared fixture stream across adapters)
+  - [x] 7.1 Shared recorded fixture stream run against every adapter (done as fake provider responses per case rather than one recorded stream: `packages/adapters/src/contract`)
   - [ ] 7.2 Live smoke test per adapter, recorded in `STATUS.md`
 - [ ] 8. Retrieval (deferred to P6)
   - [ ] 8.1 FTS5 over signals and thoughts (open: no FTS5 in packages)
