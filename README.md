@@ -297,7 +297,9 @@ left out). `mind purge` lists what it would delete, and `mind purge --yes` delet
 status file, rendered audio and fixture candidates; `--all` also deletes backups, snapshots and the
 config directory. Purge refuses to run while the server is up. `mind snapshot [label]`, `mind
 snapshots` and `mind restore <label>` archive and restore the database. `mind orphans [--delete]`
-finds Thoughts nothing refers to. Backups, snapshots and exports hold message content.
+finds Thoughts that no signal, action, goal record, or event refers to; `--delete` takes a snapshot
+first and refuses while the server is up. `mind export` and `mind orphans` stop with an error when
+there is no database. Backups, snapshots and exports hold message content.
 After `MIND_RETENTION_DAYS`, a job (every 6 hours) replaces the body of old signals, charter turns
 and the first draft kept for learning with `[redacted after Nd]`. The rows stay.
 
