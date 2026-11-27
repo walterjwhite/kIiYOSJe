@@ -36,10 +36,12 @@ import {
   ensureDirs,
   events,
   logger,
+  newId,
   signals,
 } from "@mind/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import type { ClassifierOutput } from "./classify.js";
 import { type Fixture, FixtureSchema } from "./eval/fixtures.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
@@ -48,6 +50,8 @@ import { describeModelError } from "./resilience.js";
 
 /** Candidates kept in one file. The oldest are not dropped: new ones stop being added. */
 export const MAX_CANDIDATES = 200;
+/** Signals looked at in one run, so a first run over a long history does not make hundreds of calls. */
+export const MAX_CANDIDATE_ATTEMPTS_PER_RUN = 5;
 const FILE = "eval-candidates.json";
 const REAL_FILE = "eval-candidates.real.json";
 /** Sender on every candidate, so no real address is kept. It matches no eval Direction. */
@@ -153,6 +157,46 @@ function recordedClassifier(db: Db, signalId: string) {
   return parsed.success ? parsed.data : null;
 }
 
+/** The recorded answer without the fields the model wrote in words about the real message. */
+function withoutFreeText(c: ClassifierOutput): ClassifierOutput {
+  return {
+    ...c,
+    intent: "",
+    commitment: null,
+    commitmentDueDate: null,
+    escalateBy: null,
+    answerBlocker: c.answerBlocker === null ? null : "",
+  };
+}
+
+function handledSignalIds(db: Db): Set<string> {
+  const ids = new Set<string>();
+  for (const e of db
+    .select({ payload: events.payload })
+    .from(events)
+    .where(eq(events.kind, "eval.candidate"))
+    .all()) {
+    try {
+      const id = (JSON.parse(e.payload) as { signalId?: unknown }).signalId;
+      if (typeof id === "string") ids.add(id);
+    } catch {
+      /* skip */
+    }
+  }
+  return ids;
+}
+
+function recordHandled(db: Db, signalId: string, outcome: "written" | "skipped", reason: string) {
+  db.insert(events)
+    .values({
+      id: newId(),
+      actor: "system",
+      kind: "eval.candidate",
+      payload: JSON.stringify({ signalId, outcome, reason }),
+    })
+    .run();
+}
+
 export interface CandidateOptions {
   /** Where to write. Defaults to the data directory. Tests pass a temporary one. */
   readonly file?: string;
@@ -207,8 +251,13 @@ export async function writeEvalCandidates(
 
   const existing = readCandidates(file);
   const have = new Set(existing.map((f) => f.id));
-  const idFor = (signalId: string) => `real-${signalId.slice(0, 8)}`;
-  const pending = [...unfiledIds].filter((id) => !have.has(idFor(id)));
+  const idFor = (signalId: string) => `real-${signalId}`;
+  // A signal is looked at once: written, or skipped for a reason. Deleting a candidate from the
+  // file after promoting it does not bring it back.
+  const handled = handledSignalIds(db);
+  const pending = [...unfiledIds]
+    .filter((id) => !have.has(idFor(id)) && !handled.has(id))
+    .slice(0, MAX_CANDIDATE_ATTEMPTS_PER_RUN);
   if (pending.length === 0) return { added: 0, skipped: 0, file, real };
 
   const rows = db.select().from(signals).where(inArray(signals.id, pending)).all();
@@ -216,14 +265,23 @@ export async function writeEvalCandidates(
   const added: Fixture[] = [];
   let skipped = 0;
 
+  const skip = (signalId: string, reason: string) => {
+    skipped += 1;
+    recordHandled(db, signalId, "skipped", reason);
+  };
   for (const row of rows) {
     if (existing.length + added.length >= MAX_CANDIDATES) {
-      skipped += 1;
+      skipped += 1; // The file is full; this one can be tried once room is made.
+      continue;
+    }
+    // Retention replaced the text: there is nothing to rewrite, and the marker is never sent.
+    if (row.body.startsWith("[redacted")) {
+      skip(row.id, "redacted");
       continue;
     }
     const classifier = recordedClassifier(db, row.id);
     if (classifier === null) {
-      skipped += 1;
+      skip(row.id, "no recorded classification");
       continue;
     }
     let message: { subject: string | null; body: string } | null;
@@ -233,9 +291,11 @@ export async function writeEvalCandidates(
       message = await synthesize({ subject: row.subject, body: row.body }, options.onTrace);
     }
     if (message === null || message.body.trim() === "") {
+      // The model was not available or gave nothing usable: try again on a later run.
       skipped += 1;
       continue;
     }
+    recordHandled(db, row.id, "written", real ? "real" : "rewritten");
     added.push(
       FixtureSchema.parse({
         id: idFor(row.id),
@@ -243,7 +303,8 @@ export async function writeEvalCandidates(
           ? "REAL TEXT from your own mail. Never commit or share this file. Filed to the digest, then pulled out by you."
           : "Rewritten as an invented message. Filed to the digest, then pulled out by you. Review it before promoting.",
         signal: { sender: SYNTHETIC_SENDER, subject: message.subject, body: message.body },
-        recorded: { classifier, draft: null },
+        // The model's free text came from the real message, so it is not kept unless the real text is.
+        recorded: { classifier: real ? classifier : withoutFreeText(classifier), draft: null },
         expected: { directionId: "system/catch-all", surfaced: true, filed: false },
         known:
           "Misclassified in real use: it was filed and you moved it to the Queue. The recorded answer is the model's wrong one. Replace it with the right answer before promoting this fixture.",

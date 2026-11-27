@@ -43,6 +43,10 @@ const clip = (text: string, max: number): string => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
+/** Retention's marker is never sent to a model (`privacy-data.md` rule 2). */
+const redacted = (text: string | null | undefined): boolean =>
+  typeof text === "string" && text.startsWith("[redacted");
+
 function bodyOf(payload: string): string | null {
   try {
     const body = (JSON.parse(payload) as { body?: unknown }).body;
@@ -82,6 +86,7 @@ export function gatherCorrections(db: Db, since: string): Correction[] {
     .where(and(eq(actions.kind, "reply"), gte(actions.createdAt, since)))
     .all();
   for (const r of rows) {
+    if (redacted(r.body) || redacted(r.originalBody)) continue;
     const current = bodyOf(r.payload);
     const base = {
       directionId: r.directionId,
@@ -142,7 +147,7 @@ export function gatherCorrections(db: Db, since: string): Correction[] {
   for (const m of moves) {
     const p = payloadOf(m.payload);
     const signal = typeof p["signalId"] === "string" ? bySignal.get(p["signalId"]) : undefined;
-    if (!signal) continue;
+    if (!signal || redacted(signal.body)) continue;
     const moved = m.kind === "signal.reclassified";
     const from = typeof p["fromDirectionId"] === "string" ? p["fromDirectionId"] : null;
     const to = typeof p["toDirectionId"] === "string" ? p["toDirectionId"] : null;

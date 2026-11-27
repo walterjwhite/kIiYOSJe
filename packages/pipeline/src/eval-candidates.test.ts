@@ -119,7 +119,7 @@ describe("writeEvalCandidates", () => {
 
     const [fixture] = parseFixtures(readFileSync(file, "utf8"), file);
     expect(fixture).toMatchObject({
-      id: "real-sig-aaaa",
+      id: "real-sig-aaaaaaaa-1",
       signal: { sender: "sender@candidate.test", subject: "Invoice 1001" },
       expected: { directionId: "system/catch-all", surfaced: true, filed: false },
       liveCheck: true,
@@ -255,5 +255,83 @@ describe("buildSynthesisPrompt", () => {
     expect(prompt.match(/<\/message>/g)).toHaveLength(1);
     expect(prompt.startsWith("<message>")).toBe(true);
     expect(prompt.endsWith("</message>")).toBe(true);
+  });
+});
+
+describe("writeEvalCandidates: limits and what it keeps", () => {
+  it("looks at no more than five signals in one run", async () => {
+    const db = openTestDb();
+    for (let i = 0; i < 8; i++) seedUnfiled(db, `sig-many-${i}`);
+    let calls = 0;
+    const counting: Synthesizer = async (m) => {
+      calls += 1;
+      return invented(m);
+    };
+    const file = join(dir, "c.json");
+    await writeEvalCandidates(db, { file, synthesize: counting, keepRealText: false });
+    expect(calls).toBe(5);
+    await writeEvalCandidates(db, { file, synthesize: counting, keepRealText: false });
+    expect(calls).toBe(8);
+  });
+
+  it("does not bring a candidate back after it was removed from the file", async () => {
+    const db = openTestDb();
+    seedUnfiled(db);
+    const file = join(dir, "c.json");
+    await writeEvalCandidates(db, { file, synthesize: invented, keepRealText: false });
+    (await import("node:fs")).rmSync(file);
+    const again = await writeEvalCandidates(db, {
+      file,
+      synthesize: invented,
+      keepRealText: false,
+    });
+    expect(again.added).toBe(0);
+  });
+
+  it("skips a signal whose text retention has replaced, and never sends the marker", async () => {
+    const db = openTestDb();
+    seedUnfiled(db);
+    db.update(signals).set({ body: "[redacted after 7d]" }).run();
+    let calls = 0;
+    const counting: Synthesizer = async (m) => {
+      calls += 1;
+      return invented(m);
+    };
+    const result = await writeEvalCandidates(db, {
+      file: join(dir, "c.json"),
+      synthesize: counting,
+      keepRealText: false,
+    });
+    expect(result).toMatchObject({ added: 0, skipped: 1 });
+    expect(calls).toBe(0);
+  });
+
+  it("drops the model's free-text fields about the real message from a rewritten candidate", async () => {
+    const db = openTestDb();
+    seedUnfiled(db);
+    db.update(events)
+      .set({
+        payload: JSON.stringify({
+          signalId: "sig-aaaaaaaa-1",
+          confidence: 0.9,
+          intent: "Jordan asks about Acme invoice 88231",
+          signalKind: "information",
+          urgency: "low",
+          commitment: "Acme will pay 4,100",
+          escalateBy: null,
+          sensitiveTopics: [],
+          answerable: false,
+          answerBlocker: "needs Jordan",
+          category: "newsletter",
+        }),
+      })
+      .where(eq(events.kind, "signal.processed"))
+      .run();
+    const file = join(dir, "c.json");
+    await writeEvalCandidates(db, { file, synthesize: invented, keepRealText: false });
+    const text = readFileSync(file, "utf8");
+    for (const secret of ["Jordan", "Acme", "88231", "4,100"]) expect(text).not.toContain(secret);
+    const [fixture] = parseFixtures(text, file);
+    expect(fixture?.recorded.classifier.category).toBe("newsletter");
   });
 });

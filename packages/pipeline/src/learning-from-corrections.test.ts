@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
 import { actions, directions, events, signals } from "@mind/core";
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { describe, expect, it } from "vitest";
@@ -286,5 +287,28 @@ describe("the note's file", () => {
     expect(learningFileName("../../etc/passwd", null)).toBe("etc-passwd.md");
     expect(learningFileName("???", null)).toBe("learning.md");
     expect(learningFileName("Reply style", "work/vendors")).toBe("work-vendors-reply-style.md");
+  });
+});
+
+describe("limits on drafting notes", () => {
+  it("calls the model at most three times in a run, even when it keeps failing", async () => {
+    const db = openTestDb();
+    for (const id of ["a", "b", "c", "d", "e"]) seedEdits(db, id);
+    let calls = 0;
+    const failing: NoteGenerator = async () => {
+      calls += 1;
+      return null;
+    };
+    await draftLearningsFromCorrections(db, NOW, { generate: failing });
+    expect(calls).toBe(3);
+  });
+
+  it("leaves out a correction whose text retention has replaced", () => {
+    const db = openTestDb();
+    seedDirection(db, "a");
+    const id = seedSignal(db, "a");
+    db.update(signals).set({ body: "[redacted after 7d]" }).where(eq(signals.id, id)).run();
+    seedAction(db, id, { body: "B", originalBody: "A" });
+    expect(gatherCorrections(db, recent(30))).toEqual([]);
   });
 });

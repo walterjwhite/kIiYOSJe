@@ -34,6 +34,8 @@ export const MIN_CORRECTIONS = 3;
 export const MAX_NOTES_PER_RUN = 2;
 /** How far back corrections count. */
 export const CORRECTION_WINDOW_DAYS = 30;
+/** Model calls in one run, successful or not, so a failing model is not called for every Direction. */
+export const MAX_NOTE_ATTEMPTS_PER_RUN = 3;
 /** Corrections shown to the model for one note, newest first. */
 export const MAX_CORRECTIONS_PER_NOTE = 8;
 
@@ -168,12 +170,14 @@ export async function draftLearningsFromCorrections(
   const generate = options.generate ?? modelNoteGenerator;
   const out: DirectionProposal[] = [];
 
+  let attempts = 0;
   for (const [directionId, all] of groups) {
-    if (out.length >= MAX_NOTES_PER_RUN) break;
+    if (out.length >= MAX_NOTES_PER_RUN || attempts >= MAX_NOTE_ATTEMPTS_PER_RUN) break;
     if (all.length < MIN_CORRECTIONS) continue;
     if (options.suppressed?.has(learningKey(directionId))) continue;
 
     const shown = all.slice(0, MAX_CORRECTIONS_PER_NOTE);
+    attempts += 1;
     const note = await generate(directionId, shown, options.onTrace);
     if (note === null) continue;
 
