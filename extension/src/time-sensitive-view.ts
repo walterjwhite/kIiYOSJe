@@ -4,7 +4,7 @@ const esc = (s: string): string =>
 
 export interface TimeSensitiveView {
   id: string;
-  kind: "meeting" | "conversation" | "thought";
+  kind: "meeting" | "conversation" | "thought" | "send";
   level: "overdue" | "now" | "soon";
   title: string;
   detail: string;
@@ -24,6 +24,7 @@ const KIND: Record<TimeSensitiveView["kind"], string> = {
   meeting: "Meeting",
   conversation: "No reply",
   thought: "Deadline",
+  send: "Send failed",
 };
 
 /** The "Time-sensitive" section of the Digest. Empty text when there is nothing to show. */
@@ -32,7 +33,7 @@ export function renderTimeSensitive(items: readonly TimeSensitiveView[]): string
   const cards = items.map((item) => {
     const open =
       item.signalId !== null
-        ? `<button data-action="open" data-id="${esc(item.signalId)}">View event</button>`
+        ? `<button data-action="open" data-id="${esc(item.signalId)}">${item.kind === "send" ? "View signal" : "View event"}</button>`
         : item.kind === "conversation" && item.thoughtId !== null
           ? `<button data-action="goal" data-id="${esc(item.thoughtId)}">Open goal</button>`
           : `<button data-action="queue">Open Queue</button>`;

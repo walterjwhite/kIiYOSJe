@@ -24,7 +24,7 @@ export interface SummaryItem {
 
 export interface SummaryTimeSensitive {
   readonly title: string;
-  readonly kind: "meeting" | "conversation" | "thought";
+  readonly kind: "meeting" | "conversation" | "thought" | "send";
   /** One sentence saying when or why. */
   readonly spoken: string;
 }
@@ -33,6 +33,7 @@ const KIND_WORD: Record<SummaryTimeSensitive["kind"], string> = {
   meeting: "Meeting",
   conversation: "No reply",
   thought: "Deadline",
+  send: "Send failed",
 };
 
 /** Items read aloud; the rest are counted and left to the Digest. */

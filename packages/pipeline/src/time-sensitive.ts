@@ -5,6 +5,8 @@
  *   meeting       a calendar event whose preparation time has come and that has not ended
  *   conversation  a goal's conversation that ended because nobody replied in time
  *   thought       a Thought whose deadline has passed or is close
+ *   send          a reply mind could not send, or stopped while sending: it may or may not have
+ *                 gone out, and nothing else would show it
  *
  * Pure: it takes rows and returns items, ordered most pressing first. Pulled, never
  * pushed (`product.md`). Spec: .kiro/specs/focus-and-triage (requirement 5, meetings).
@@ -12,7 +14,7 @@
 
 import type { MeetingSettings } from "@mind/core";
 
-export type TimeSensitiveKind = "meeting" | "conversation" | "thought";
+export type TimeSensitiveKind = "meeting" | "conversation" | "thought" | "send";
 /** overdue: past its time. now: in progress or due within hours. soon: preparation is due. */
 export type TimeSensitiveLevel = "overdue" | "now" | "soon";
 
@@ -222,4 +224,29 @@ export function dueThoughtItems(rows: readonly DueThought[], now: Date): TimeSen
     });
   }
   return items;
+}
+
+// ── replies that failed to send ────────────────────────────────────────────
+
+export interface FailedSend {
+  readonly actionId: string;
+  readonly signalId: string | null;
+  readonly subject: string | null;
+  /** When the action was made. */
+  readonly at: string;
+}
+
+export function failedSendItems(rows: readonly FailedSend[]): TimeSensitiveItem[] {
+  return rows.map((r) => ({
+    id: `send:${r.actionId}`,
+    kind: "send",
+    level: "now",
+    title: r.subject?.trim() ? `Reply to: ${r.subject.trim()}` : "A reply",
+    detail:
+      "mind could not send this reply, or stopped while sending it. It may have gone out: check your Sent folder, then reply yourself if it did not.",
+    spoken: "A reply could not be sent. Check your Sent folder.",
+    at: r.at,
+    signalId: r.signalId,
+    thoughtId: null,
+  }));
 }

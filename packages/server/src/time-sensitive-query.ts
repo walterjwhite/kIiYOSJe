@@ -5,11 +5,12 @@
  */
 
 import type { Db } from "@mind/core";
-import { events, goalConversations, meetingSettings, signals, thoughts } from "@mind/core";
+import { actions, events, goalConversations, meetingSettings, signals, thoughts } from "@mind/core";
 import type { TimeSensitiveItem } from "@mind/pipeline";
 import {
   dueThoughtItems,
   expiredConversationItems,
+  failedSendItems,
   meetingItems,
   sortTimeSensitive,
   THOUGHT_NOW_WINDOW_MS,
@@ -24,6 +25,8 @@ const MEETING_LOOKBACK_DAYS = 45;
 const CONVERSATION_DAYS = 14;
 /** A Thought that missed its deadline is offered for this long. */
 const OVERDUE_DAYS = 7;
+/** A reply that failed to send is offered for this long. */
+const FAILED_SEND_DAYS = 14;
 const DISMISS_DAYS = 60;
 
 /** Ids of time-sensitive items the operator has dismissed. */
@@ -94,7 +97,25 @@ export function timeSensitiveItems(db: Db, now: Date): TimeSensitiveItem[] {
     .limit(LIST_LIMIT)
     .all();
 
+  // Replies that failed, or were interrupted, recently. Without this an automatic send that failed
+  // on an absorbed signal shows nowhere.
+  const failed = db
+    .select({
+      actionId: actions.id,
+      signalId: actions.signalId,
+      subject: signals.subject,
+      at: actions.createdAt,
+    })
+    .from(actions)
+    .leftJoin(signals, eq(signals.id, actions.signalId))
+    .where(
+      and(eq(actions.status, "failed"), gte(actions.createdAt, iso(-FAILED_SEND_DAYS * DAY_MS))),
+    )
+    .limit(LIST_LIMIT)
+    .all();
+
   return sortTimeSensitive([
+    ...failedSendItems(failed),
     ...meetingItems(calendar, now, meetingSettings()),
     ...expiredConversationItems(expired, now),
     ...dueThoughtItems(

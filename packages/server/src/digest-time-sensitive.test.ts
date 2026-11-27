@@ -180,3 +180,50 @@ describe("the spoken summary says the same thing", () => {
     expect(buildSummary(buildSummaryInput(db, now), "neutral")).not.toContain("Time-sensitive");
   });
 });
+
+describe("a reply that failed to send", () => {
+  it("is shown in the Digest so it is not lost, and leaves once dismissed", async () => {
+    const { db, app } = setup();
+    db.insert(schema.signals)
+      .values({
+        id: "s1",
+        adapter: "gmail",
+        externalId: "e1",
+        sender: "pat@example.test",
+        recipients: "[]",
+        kind: "email",
+        subject: "Venue",
+        body: "Can you confirm?",
+        receivedAt: now.toISOString(),
+        disposition: "absorbed",
+        dedupeKey: "k1",
+      })
+      .run();
+    db.insert(schema.actions)
+      .values({
+        id: "a1",
+        signalId: "s1",
+        kind: "reply",
+        payload: "{}",
+        status: "failed",
+        adapter: "gmail",
+        createdAt: new Date(now.getTime() - 3_600_000).toISOString(),
+      })
+      .run();
+    const found = await items(app);
+    expect(found).toEqual([
+      expect.objectContaining({
+        id: "send:a1",
+        kind: "send",
+        level: "now",
+        title: "Reply to: Venue",
+      }),
+    ]);
+    await app.request("/digest/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: ["send:a1"] }),
+    });
+    expect(await items(app)).toEqual([]);
+  });
+});
