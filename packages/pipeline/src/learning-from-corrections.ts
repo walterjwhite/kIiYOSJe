@@ -24,6 +24,7 @@ import type { DirectionProposal } from "./learning-loop.js";
 import { MAX_LEARNING_CHARS } from "./learnings.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
+import { neutralizeTags } from "./prompt-data.js";
 import { LEARNING_NOTE_PROMPT_VERSION } from "./prompt-versions.js";
 import { describeModelError } from "./resilience.js";
 
@@ -75,7 +76,7 @@ const WORDS: Record<CorrectionKind, string> = {
 };
 
 /** Removes the delimiter so message text cannot close the block early. */
-const safe = (text: string): string => text.replace(/<\/?corrections>/gi, "");
+const safe = (text: string): string => neutralizeTags(text, "corrections");
 
 export function buildNotePrompt(
   directionId: string | null,

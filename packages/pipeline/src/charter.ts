@@ -25,6 +25,7 @@ import {
 import { z } from "zod";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
+import { neutralizeTags } from "./prompt-data.js";
 import { describeModelError } from "./resilience.js";
 
 export type CharterAuthor = "operator" | "model";
@@ -50,7 +51,7 @@ export const questionsRemaining = (questionCount: number): number =>
   Math.max(0, CHARTER_MAX_QUESTIONS - questionCount);
 
 /** Removes the block delimiter so operator text cannot close the block early. */
-const safe = (text: string): string => text.replace(/<\/?charter>/gi, "").trim();
+const safe = (text: string): string => neutralizeTags(text, "charter").trim();
 
 export interface CharterPrompt {
   /** Text to place in the prompt, or "" when there is nothing to show. */

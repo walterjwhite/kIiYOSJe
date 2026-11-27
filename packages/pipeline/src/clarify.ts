@@ -17,6 +17,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
+import { neutralizeTags } from "./prompt-data.js";
 import { describeModelError } from "./resilience.js";
 
 /** The most suggestions one request may add. */
@@ -50,7 +51,12 @@ export function suggestionTrust(
   const rows = db
     .select({ kind: events.kind })
     .from(events)
-    .where(inArray(events.kind, ["clarification.suggestion_accepted", "clarification.suggestion_rejected"]))
+    .where(
+      inArray(events.kind, [
+        "clarification.suggestion_accepted",
+        "clarification.suggestion_rejected",
+      ]),
+    )
     .orderBy(desc(events.at))
     .limit(window)
     .all();
@@ -86,7 +92,7 @@ Return exactly one JSON object and nothing else: {"questions":["...", "..."]}
 with at most ${MAX_SUGGESTIONS} questions, or {"questions":[]} when the list already covers it.`;
 
 /** Removes the delimiter so message text cannot close the block early. */
-const safe = (text: string): string => text.replace(/<\/?signal>/gi, "");
+const safe = (text: string): string => neutralizeTags(text, "signal");
 
 export interface SuggestInput {
   goalTitle: string;

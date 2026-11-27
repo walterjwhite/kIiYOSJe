@@ -147,7 +147,10 @@ export async function ingest(
     body: normalizedBody,
     forwarded: wasForwarded,
     disclaimer: hadDisclaimer,
-  } = normalize(signal.body, signal.subject ?? null);
+  } = // it has no quotes, forwards, or footers to strip. // A calendar event's body is mind's own `Event:` / `Starts:` lines, read later by the Digest;
+  signal.kind === "event"
+    ? { body: signal.body.trim(), forwarded: false, disclaimer: false }
+    : normalize(signal.body, signal.subject ?? null);
 
   const now = new Date().toISOString();
 

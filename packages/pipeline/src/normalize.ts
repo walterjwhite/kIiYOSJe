@@ -40,28 +40,64 @@ export const MAX_FORWARDED_CHARS = 1500;
 const FORWARD_MARKER_RE =
   /^[ \t]*(?:-{3,}\s*Forwarded message\s*-{3,}|Begin forwarded message:)[ \t]*$/im;
 
-/** Phrases that open the boilerplate legal and confidentiality paragraphs mail systems append. */
-const DISCLAIMER_RES: readonly RegExp[] = [
-  /\b(?:this|the) (?:e-?mail|message|communication)\b[^.]{0,80}\b(?:is|are|may be|may contain|contains)\s+(?:intended|confidential|privileged)/i,
-  /\bif you (?:are not the intended|have received this [^.]{0,40}in error|received this [^.]{0,40}in error)/i,
-  /\bintended (?:solely )?for the (?:use of the )?(?:individual|addressee|recipient|named)/i,
-  /\b(?:confidentiality|privilege[d]?|legal) (?:notice|disclaimer)\b/i,
-  /^\s*disclaimer\s*:/i,
-  /\bplease (?:consider|think of) the environment before printing\b/i,
+/** A paragraph that announces itself as a notice: "CONFIDENTIALITY NOTICE:", "Disclaimer:". */
+const DISCLAIMER_HEADING_RE =
+  /^\s*(?:(?:confidentiality|privileged|privilege|legal|e-?mail)\s+(?:notice|disclaimer)|disclaimer|confidential(?:ity)?(?:\s+notice)?)\s*[:.-]/i;
+
+/** Wording typical of the legal and confidentiality boilerplate mail systems append. */
+const DISCLAIMER_PHRASES: readonly RegExp[] = [
+  /\b(?:this|the) (?:e-?mail|message|communication)\b[^.]{0,80}\b(?:is|are|may be|may contain|contains)\s+(?:confidential|privileged)/i,
+  /\bif you (?:are not the intended|have received (?:this|it) [^.]{0,40}in error|received (?:this|it) [^.]{0,40}in error)/i,
+  /\bintended (?:solely |only )?for the (?:use of the )?(?:individual|addressee|recipient|named)/i,
   /\bunauthori[sz]ed (?:use|review|disclosure|distribution|copying)\b/i,
+  /\bnotify the sender\b[^.]{0,60}\bdelete\b/i,
 ];
+/** A footer line that is boilerplate on its own. */
+const STANDALONE_FOOTER_RE = /\bplease (?:consider|think of) the environment before printing\b/i;
+/** Longer than this, a paragraph is someone's text, not a footer. */
+const MAX_DISCLAIMER_CHARS = 1200;
+
+function isDisclaimer(paragraph: string): boolean {
+  if (paragraph.length > MAX_DISCLAIMER_CHARS) return false;
+  if (DISCLAIMER_HEADING_RE.test(paragraph) || STANDALONE_FOOTER_RE.test(paragraph)) return true;
+  // One legal-sounding phrase is not enough: "please send the legal notice by Friday" is a request.
+  return DISCLAIMER_PHRASES.filter((re) => re.test(paragraph)).length >= 2;
+}
 
 /**
- * Drops paragraphs that are boilerplate disclaimers. If nothing but disclaimer
- * would be left, the text is returned as it was, so a message is never emptied.
+ * Drops the boilerplate disclaimers at the END of a text, and only those: a paragraph in the
+ * middle of a message is the sender's, whatever words it uses. If nothing but disclaimer would
+ * be left, the text is returned as it was, so a message is never emptied.
  */
 function stripDisclaimers(text: string): { text: string; found: boolean } {
   const paragraphs = text.split(/\n\s*\n/);
-  const kept = paragraphs.filter((p) => !DISCLAIMER_RES.some((re) => re.test(p)));
-  if (kept.length === paragraphs.length || kept.join("").trim() === "") {
-    return { text, found: false };
+  let end = paragraphs.length;
+  while (end > 0 && isDisclaimer(paragraphs[end - 1] ?? "")) end--;
+  if (end === paragraphs.length || end === 0) return { text, found: false };
+  return { text: paragraphs.slice(0, end).join("\n\n").trim(), found: true };
+}
+
+/** Text cut to `max` characters, keeping its start and its end, where a deadline often sits. */
+function headAndTail(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const tail = Math.floor(max / 4);
+  return `${text.slice(0, max - tail).trimEnd()}\n[…]\n${text.slice(-tail).trimStart()}`;
+}
+
+/** Markers of an earlier message quoted below a reply. A forward marker after one is history. */
+const REPLY_MARKER_RES: readonly RegExp[] = [
+  /^[ \t]*-{3,}\s*Original Message\s*-{3,}[ \t]*$/im,
+  /^On .+ wrote:\s*$/im,
+  /^[ \t]*>/m,
+];
+
+function firstReplyMarker(rawBody: string): number {
+  let first = Number.POSITIVE_INFINITY;
+  for (const re of REPLY_MARKER_RES) {
+    const m = re.exec(rawBody);
+    if (m && m.index < first) first = m.index;
   }
-  return { text: kept.join("\n\n").trim(), found: true };
+  return first;
 }
 
 /** A name without the address: "Pat Example <pat@example.com>" becomes "Pat Example". */
@@ -75,7 +111,8 @@ function displayName(value: string): string {
 
 /**
  * The part after a forward marker: its From, Date, and Subject lines (not To or Cc,
- * which carry other people's addresses) and its text, cut to MAX_FORWARDED_CHARS.
+ * which carry other people's addresses) and its text, cut to MAX_FORWARDED_CHARS keeping both
+ * its start and its end.
  */
 function readForwarded(raw: string): { text: string; disclaimer: boolean } {
   const lines = raw.split("\n").map((line) => line.replace(/^[ \t]*>[ >\t]*/, ""));
@@ -95,7 +132,7 @@ function readForwarded(raw: string): { text: string; disclaimer: boolean } {
   }
   const content = lines.slice(i).join("\n").trim();
   const stripped = stripDisclaimers(content);
-  const text = [...header, "", stripped.text.slice(0, MAX_FORWARDED_CHARS)].join("\n").trim();
+  const text = [...header, "", headAndTail(stripped.text, MAX_FORWARDED_CHARS)].join("\n").trim();
   return { text, disclaimer: stripped.found };
 }
 
@@ -145,7 +182,10 @@ function findForward(
   subject: string | null,
 ): { start: number; header: number } | null {
   const marker = FORWARD_MARKER_RE.exec(rawBody);
-  if (marker) return { start: marker.index, header: marker.index + marker[0].length };
+  // A forward inside a quoted reply chain is part of the history, not what this message forwards.
+  if (marker && marker.index < firstReplyMarker(rawBody)) {
+    return { start: marker.index, header: marker.index + marker[0].length };
+  }
   if (subject === null || !FORWARD_SUBJECT_RE.test(subject)) return null;
   const block = HEADER_BLOCK_RE.exec(rawBody);
   if (!block) return null;

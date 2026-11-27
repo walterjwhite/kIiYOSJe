@@ -218,6 +218,24 @@ describe("ingest", () => {
     expect(db.select().from(schema.actions).all()).toHaveLength(0);
   });
 
+  it("stores a calendar event's body as written, so the Digest can read its start", async () => {
+    const db = setup("absorb");
+    const body = [
+      "Event: Legal notice review",
+      "Starts: 2026-11-25T13:00:00.000Z",
+      "Ends: 2026-11-25T14:00:00.000Z",
+      "",
+      "Agenda: the confidentiality notice for the vendor contract.",
+    ].join("\n");
+    await ingest(
+      db,
+      { ...signal, kind: "event", externalId: "cal-2", subject: "Legal notice review", body },
+      new AdapterRegistry(),
+      overrides(),
+    );
+    expect(db.select().from(schema.signals).get()?.body).toBe(body);
+  });
+
   it("uses the catch-all direction when nothing specific matches", async () => {
     const db = setup("surface");
     ensureFallbackDirection(db);

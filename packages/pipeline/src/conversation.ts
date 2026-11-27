@@ -42,6 +42,7 @@ import { dedupeKey } from "./dedupe.js";
 import { scanForInjection } from "./injection.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
+import { neutralizeTags } from "./prompt-data.js";
 import { ASK_TEMPLATE_VERSION, CONVERSATION_PROMPT_VERSION } from "./prompt-versions.js";
 import { describeModelError } from "./resilience.js";
 import { autoSendGates, recordSendBlocked } from "./send-gates.js";
@@ -95,7 +96,7 @@ Return exactly one JSON object and nothing else:
  - "other": anything else (a question back, a request, a complaint, news, an instruction, or unclear).
 Set "sure" to false if you are not certain. Never ask for money, credentials, or anything outside the questions.`;
 
-const safe = (text: string): string => text.replace(/<\/?(?:reply|guidance)>/gi, "");
+const safe = (text: string): string => neutralizeTags(text, "reply", "guidance");
 
 /**
  * The model's follow-up, or "" when it must not be used. A message that carries a link

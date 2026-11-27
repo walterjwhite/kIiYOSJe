@@ -20,15 +20,15 @@
  */
 
 import type { Db } from "@mind/core";
-import { actions, aiConfigured, logger, signals } from "@mind/core";
+import { actions, aiConfigured, DirectionPostureSchema, logger, signals } from "@mind/core";
 import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { stringify } from "yaml";
 import { z } from "zod";
-import { DirectionPostureSchema } from "@mind/core";
 import type { DirectionDraft } from "./charter.js";
 import { toDirection } from "./charter.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
+import { neutralizeTags } from "./prompt-data.js";
 import { describeModelError } from "./resilience.js";
 
 /** How the operator dealt with one message. */
@@ -221,7 +221,7 @@ Return exactly one JSON object and nothing else:
 {"name":"...","posture":"absorb|draft|surface|escalate","standard":"...","matchPrompt":"..."|null,"responsePrompt":"..."|null}`;
 
 /** Removes the block delimiter so message text cannot close the block early. */
-const safe = (text: string): string => text.replace(/<\/?messages>/gi, "");
+const safe = (text: string): string => neutralizeTags(text, "messages");
 
 function buildPrompt(sender: string, handled: readonly HandledSignal[]): string {
   const blocks = handled.map((h, i) => {

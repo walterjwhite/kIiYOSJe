@@ -22,3 +22,14 @@ export function untrusted(text: string, tag = "message"): string {
   const safe = text.replace(inside, "&lt;$1");
   return `<${tag}>\n${safe}\n</${tag}>`;
 }
+
+/**
+ * Text with every opening or closing `tags` tag written as `&lt;tag`, so it cannot open or close a
+ * block of that name. Escaping the `<` (rather than deleting the tag) means no new tag can be
+ * formed from the pieces: `<</x>/x>` becomes `<&lt;/x>/x>`, not `</x>`.
+ */
+export function neutralizeTags(text: string, ...tags: readonly string[]): string {
+  if (tags.length === 0) return text;
+  const names = tags.map((t) => t.replace(/[^a-z0-9_-]/gi, "")).join("|");
+  return text.replace(new RegExp(`<(\\s*/?\\s*(?:${names})\\b)`, "gi"), "&lt;$1");
+}

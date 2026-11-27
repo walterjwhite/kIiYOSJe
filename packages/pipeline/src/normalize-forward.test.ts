@@ -159,3 +159,60 @@ describe("normalize: Outlook forwards with no marker line", () => {
     expect(out.forwarded).toBe(false);
   });
 });
+
+describe("normalize: text that only sounds like a disclaimer stays", () => {
+  it("keeps a request that mentions a legal notice", () => {
+    const out = normalize(
+      "Hi,\n\nPlease send the legal notice about the lawsuit to counsel by Friday.\n\nThanks, Pat",
+    );
+    expect(out.body).toContain("lawsuit");
+    expect(out.body).toContain("Friday");
+    expect(out.disclaimer).toBe(false);
+  });
+
+  it("keeps a last paragraph with one legal-sounding phrase", () => {
+    const out = normalize(
+      "Hi Pat,\n\nThis message is intended for the whole team: the deadline is Friday 5pm.",
+    );
+    expect(out.body).toContain("deadline is Friday 5pm");
+    const second = normalize(
+      "Team,\n\nUnauthorized use of the vendor portal credentials was reported. Reset yours by Monday.",
+    );
+    expect(second.body).toContain("Reset yours by Monday");
+  });
+
+  it("never drops a paragraph in the middle of a message", () => {
+    const middle = `Hi,\n\n${DISCLAIMER}\n\nAlso, can you confirm the venue by Thursday?`;
+    expect(normalize(middle).body).toContain("confirm the venue by Thursday");
+  });
+});
+
+describe("normalize: forwards", () => {
+  it("keeps the end of a long forward, where a deadline often is", () => {
+    const filler = "Background paragraph. ".repeat(100);
+    const out = normalize(
+      `FYI\n\n---------- Forwarded message ---------\nFrom: Kim <kim@vendor.test>\nSubject: Invoice\n\n${filler}\n\nDeadline: pay by 2026-12-01.`,
+    );
+    expect(out.body).toContain("Deadline: pay by 2026-12-01.");
+    expect(out.body.length).toBeLessThan(2000);
+  });
+
+  it("does not read a forward inside an Outlook reply chain as this message's forward", () => {
+    const out = normalize(
+      [
+        "Sure.",
+        "",
+        "-----Original Message-----",
+        "From: Bob <bob@example.test>",
+        "",
+        "old text",
+        "",
+        "---------- Forwarded message ---------",
+        "From: Zed <z@example.test>",
+        "",
+        "older text",
+      ].join("\n"),
+    );
+    expect(out.forwarded).toBe(false);
+  });
+});
