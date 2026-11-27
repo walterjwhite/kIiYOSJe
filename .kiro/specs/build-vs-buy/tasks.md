@@ -7,7 +7,7 @@
 - [x] 3b. `/health` reports the circuit state, calls running and queued, and signals held
 - [x] 4. Quote and signature stripping: `email-reply-parser` chosen on 15 synthetic cases (13 against 6 and 9)
 - [ ] 4a. Run the same comparison on a week of real mail shapes (redacted) before trusting the 13 of 15; the cases are synthetic
-- [x] 4b. Forwarded message: read (note, then forwarded name, date, subject, first 1,500 characters), flagged `forwarded`. Legal disclaimer: removed, flagged `disclaimer`. Both flags are booleans on `signal.processed` (`normalize.ts`, `normalize-forward.test.ts`) Outlook forwards with no marker line are read as forwards when the subject starts with `FW:` or `Fwd:` (`normalize-forward.test.ts`).
+- [x] 4b. Forwarded message: read (note, then forwarded name, date, subject, and up to 1,500 characters of its text, keeping its start and end; a forward marker inside a quoted reply chain is ignored), flagged `forwarded`. Legal disclaimer: removed only from the end of the text, and only a paragraph that announces a notice or carries two boilerplate phrases, flagged `disclaimer`. Calendar bodies are not normalized. Both flags are booleans on `signal.processed` (`normalize.ts`, `normalize-forward.test.ts`) Outlook forwards with no marker line are read as forwards when the subject starts with `FW:` or `Fwd:` (`normalize-forward.test.ts`).
 - [x] 5. Deadline grounding with `chrono-node` against `receivedAt`
 - [x] 5a. Covered by ingest tests that fail without the grounding (a 2023 model date, and a date from the text). The evaluation set scores disposition, not dates, so it is not the place for it
 - [x] 6. Address parsing with `email-addresses` in the Gmail mapper (Outlook needs none)

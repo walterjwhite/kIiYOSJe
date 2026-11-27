@@ -144,8 +144,8 @@ themselves carry no instructions.
 - **Digest** — what mind filed instead of queueing: advert, news and newsletter
   signals you can read once a day, mail moved to Trash because its pull request
   closed (with **Restore**), and a **Time-sensitive** section for meetings to
-  prepare for, conversations nobody answered, and goals near a deadline. Nothing is
-  pushed.
+  prepare for, conversations nobody answered, goals near a deadline, and replies that
+  failed to send. Nothing is pushed.
 - **Signals** — every signal, inbound and outbound; defaults to today, with
   a range control to widen it. Reclassify a signal from here if it matched
   the wrong Direction.
@@ -469,8 +469,10 @@ until a `--live` run is attached to a change. Fixtures live in
 **Fixtures from your own misclassifications.** Each time you pull a signal out of the
 Digest with "Move to Queue", the nightly and idle learning run writes a candidate fixture
 for it to `eval-candidates.json` in the data directory (mode 600). The configured model
-rewrites the message as an invented one first, and the sender is replaced, so no real name,
-address, or number is kept; with no model, no candidate is made. Review the file and copy the
+rewrites the message as an invented one first, the sender is replaced, and the model's own
+wording about the real message (intent, commitment) is dropped, so no real name, address, or
+number is kept; with no model, no candidate is made. Each run looks at five signals at most, and
+a signal is looked at once: removing a candidate from the file does not bring it back. Review the file and copy the
 ones you agree with into `packages/pipeline/eval/fixtures.json`, after replacing the recorded
 answer (the model's wrong one) with the right one. To see how another provider would have done,
 after the fact and within its rate limits (calls go through the call queue), point the run at a

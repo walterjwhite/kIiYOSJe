@@ -8,8 +8,8 @@
 2. `bearerAuth`: `timingSafeEqual` on equal-length buffers (`secretEquals`); a token of a different
    length is rejected at once, so the length is not hidden. A device token is looked up by its
    SHA-256 hash and checked against its scopes. `POST /devices/pair` skips this step.
-3. `bodyLimit`: refuses a declared `Content-Length` over 2 MiB with 400. A body sent without a
-   length is not limited here.
+3. `bodyLimit` (Hono's limiter): refuses a body over 2 MiB with 400, counting the bytes as they
+   arrive, so a chunked body or one that understates its `Content-Length` is stopped too.
 4. `operatorPriority`: marks model calls made for the operator so they go before background ones.
 5. Routes with `@hono/zod-validator`.
 6. `errorResponse` as the single error mapper.

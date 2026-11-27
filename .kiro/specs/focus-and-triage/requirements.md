@@ -136,9 +136,10 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
 ## Requirement 7 — Time-sensitive items in the digest
 
 1. The digest SHALL list, above everything else and most pressing first (overdue, then now,
-   then coming up, earliest first within each), three kinds of item: a meeting to prepare for,
-   a conversation that ended because nobody replied, and a Thought whose deadline has passed
-   or is within four hours.
+   then coming up, earliest first within each), four kinds of item: a meeting to prepare for,
+   a conversation that ended because nobody replied, a Thought whose deadline has passed
+   or is within four hours, and a reply that failed to send (or was interrupted) in the last
+   14 days. The same meeting from two calendars is one item.
 2. A meeting SHALL appear when its preparation is due and stay until it ends. The event's
    start and end are read from the `Starts:` and `Ends:` lines of the calendar signal; with no
    end, one hour is assumed.

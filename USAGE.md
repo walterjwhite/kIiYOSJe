@@ -122,9 +122,11 @@ is pushed.
 - **Moved to Trash.** Notification emails whose pull request or issue closed,
   moved in the last day. **Restore** takes one back out; Gmail keeps Trash 30 days.
 - **Time-sensitive.** Meetings to prepare for (set by `meetings.yml`: your working
-  day, how early, how soon), conversations nobody answered, and goals past or near
-  a deadline, most pressing first. Dismissing an item hides it from here and
-  changes nothing else.
+  day, how early, how soon), conversations nobody answered, goals past or near
+  a deadline, and replies mind could not send (check your Sent folder: one that was
+  interrupted may have gone out), most pressing first. Dismissing an item hides it
+  from here and changes nothing else. A meeting that was moved or cancelled stays
+  listed at its old time until that time passes.
 
 Your interest and mute phrases are set in Settings, Triage (`digest.yml`).
 

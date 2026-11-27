@@ -90,7 +90,8 @@ Implements requirement 4.4 of `learning-loop-metrics`.
    at its path in the learnings folder. mind SHALL NOT write the file.
 5. Message text in the prompt SHALL be delimited as data and clipped to 300 characters per
    item, with at most 8 corrections per note. The note's text SHALL NOT contain angle brackets.
-6. The first draft SHALL be kept in `actions.original_body` on the first edit and cleared
+6. The first draft SHALL be kept in `actions.original_body` on the first edit and replaced by the
+   retention marker (never cleared, so an edited draft still needs a new approval)
    when the action is older than the retention window.
 
 ## Requirement 5 — Suggestions are readable
