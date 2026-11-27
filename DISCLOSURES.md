@@ -33,8 +33,7 @@ in README "Audio summary (Piper)" and can be turned off in Settings.
 
 ## Pre-existing code
 
-TODO: list any code, tooling, or content that existed before the submission
-window, with file paths and origin. If none, write "None."
+None. The project was built from scratch inside the submission window. The first commit is `77be98b`, dated 2026-11-14.
 
 ## AI-generated code
 
@@ -67,16 +66,23 @@ Where the tools touched the code:
   operator's own key or seat. The Gemini workflow uses Google's `run-gemini-cli` action.
   They are limited as described in `.kiro/steering/workflow.md`.
 
-Not recorded: to be filled in by the operator if known, before submission.
+Agent workflow output: `gh pr list --label ai-generated --state all` returned no pull
+requests on either this repository (then hosted under a private org) or a separate
+repository that held only the privacy policy (checked 2026-11-27). Neither
+repository has a PR from an `agent/<issue>-<slug>` branch. The agent workflows are
+therefore set up in the repository, but no merged change came through them. The
+Gemini, Copilot, Devin and Freebuff work happened in the operator's own sessions, and
+the operator committed it.
 
-- Whether any agent workflow run opened a PR that was merged. Branch names and the
-  `ai-generated` label are the way to find them (`gh pr list --label ai-generated --state all`).
-- Which Devin sessions produced which changes.
+Not recorded: which Devin session produced which change, and which tool found which
+issue in code review.
 
 ## Borrowed snippets
 
-TODO: list any code or text copied from another project, with path, source URL,
-and license. If none, write "None."
+None. No code or text was copied from another project. Ideas that came from other
+projects, and what changed because of them, are listed in `references.md`, which also
+covers the licence boundaries (AGPL and GPL projects were read for behaviour and never
+pasted).
 
 ## Third-party dependencies
 
@@ -108,7 +114,8 @@ unmodified; nothing is loaded from a network at run time.
 
 One human author: Walter White, who is responsible for all of it. The only other
 commit authors are `dependabot[bot]` (dependency update PRs). The AI tools in the
-section above assisted; they are not contributors with their own identity, apart from
-the `Co-Authored-By` trailers named there. Two email addresses that both belong to the
+section above made edits on the operator's behalf, under the operator's direction, and
+the operator committed them. They are not contributors with their own identity, apart
+from the `Co-Authored-By` trailers named there. Two email addresses that both belong to the
 same person were merged into one in the git history on 2026-11-27. Author dates were
 kept.
