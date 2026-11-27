@@ -27,8 +27,10 @@ export interface ProposalText {
   why: string;
   /** What Accept does. */
   effect: string;
-  /** For a drafted Direction: its fields, as label and value, in order. */
+  /** For a drafted Direction or note: its fields, as label and value, in order. */
   draft?: Array<[string, string]>;
+  /** Heading for `draft`. */
+  draftTitle?: string;
 }
 
 interface DraftView {
@@ -131,7 +133,12 @@ export function describeProposal(p: ProposalView): ProposalText {
       why: `${p.rationale}${who}`,
       effect:
         "Accept opens the note as an unsaved file in your learnings folder for you to edit, save, and commit. Nothing is written for you. Reject hides this suggestion for 30 days.",
-      ...(note ? { draft: [["Note", note.text]] as Array<[string, string]> } : {}),
+      ...(note
+        ? {
+            draft: [["Note", note.text]] as Array<[string, string]>,
+            draftTitle: "The drafted note",
+          }
+        : {}),
     };
   }
 
@@ -333,7 +340,9 @@ export function proposalDetailRows(
     "Evidence",
     d.source === "charter"
       ? "From a goal charter you wrote, not from counting decisions"
-      : `${plural(e.total, "decision")} in the 7 days before it was suggested: ${e.discarded} discarded, ${e.sent} sent (${percent(e.overrideRate)} discarded)`,
+      : d.proposal.kind === "learning"
+        ? `${plural(e.total, "correction")} in the 30 days before it was suggested, ${e.discarded} of them discarded drafts`
+        : `${plural(e.total, "decision")} in the 7 days before it was suggested: ${e.discarded} discarded, ${e.sent} sent (${percent(e.overrideRate)} discarded)`,
   ]);
   return rows;
 }

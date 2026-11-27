@@ -17,11 +17,30 @@ import { esc, SectionPanel } from "./webview-base.js";
  * there. Nothing is written until the operator saves.
  */
 export async function openDraftedLearning(file: { path: string; content: string }): Promise<void> {
-  const document = await vscode.workspace.openTextDocument(
-    vscode.Uri.parse(`untitled:${file.path}`),
+  // Built from a file URI so a path with #, ?, % or Windows separators stays the same path.
+  const target = vscode.Uri.file(file.path);
+  const exists = await vscode.workspace.fs.stat(target).then(
+    () => true,
+    () => false,
   );
+  if (exists) {
+    // Never write over a note the operator already has: show the draft beside it instead.
+    const document = await vscode.workspace.openTextDocument({
+      content: file.content,
+      language: "markdown",
+    });
+    await vscode.window.showTextDocument(document);
+    void vscode.window.showInformationMessage(
+      `mind: ${file.path} already exists. The drafted note is open in a new tab; copy what you want into it.`,
+    );
+    return;
+  }
+  const document = await vscode.workspace.openTextDocument(target.with({ scheme: "untitled" }));
   const editor = await vscode.window.showTextDocument(document);
-  await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), file.content));
+  // Accepting twice opens the same unsaved document; only fill it once.
+  if (document.getText() === "") {
+    await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), file.content));
+  }
 }
 
 export async function openDraftedDirection(yaml: string): Promise<void> {
@@ -141,7 +160,7 @@ export class LearningDetailPanel extends SectionPanel {
       <p>${esc(t.change)}</p>
       ${
         t.draft
-          ? `<h2>The drafted Direction</h2><table>${t.draft
+          ? `<h2>${esc(t.draftTitle ?? "The drafted Direction")}</h2><table>${t.draft
               .map(
                 ([label, value]) =>
                   `<tr><th>${esc(label)}</th><td style="white-space: pre-wrap;">${esc(value)}</td></tr>`,

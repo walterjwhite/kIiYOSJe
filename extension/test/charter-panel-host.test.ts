@@ -63,6 +63,8 @@ const host = vi.hoisted(() => {
     errors: [] as string[],
     opened: [] as string[],
     tokenPath: "",
+    panelCount: 0,
+    frontPanel: 0,
   };
 
   class ThemeColor {
@@ -87,7 +89,12 @@ const host = vi.hoisted(() => {
         createWebviewPanel: (_type: string, title: string) => {
           // Each panel keeps its own message handler; messages go to the panel
           // that drew the page last, as clicks go to the panel you can see.
+          // Only the panel in front (the newest, or the last revealed) shows its page: a panel
+          // left open by an earlier test refreshing in the background must not replace it.
+          const panelId = ++state.panelCount;
+          state.frontPanel = panelId;
           let own: ((msg: unknown) => void) | undefined;
+          let ownHtml = "";
           const webview: Record<string, unknown> = {
             onDidReceiveMessage: (cb: (msg: unknown) => void) => {
               own = cb;
@@ -95,8 +102,10 @@ const host = vi.hoisted(() => {
             },
           };
           Object.defineProperty(webview, "html", {
-            get: () => state.html,
+            get: () => ownHtml,
             set: (value: string) => {
+              ownHtml = value;
+              if (state.frontPanel !== panelId) return;
               state.html = value;
               if (own) state.onMessage = own;
             },
@@ -110,10 +119,16 @@ const host = vi.hoisted(() => {
           return {
             title,
             webview,
-            visible: true,
+            get visible() {
+              return state.frontPanel === panelId;
+            },
             onDidDispose: () => {},
             onDidChangeViewState: () => ({ dispose() {} }),
-            reveal() {},
+            reveal() {
+              state.frontPanel = panelId;
+              state.html = ownHtml;
+              if (own) state.onMessage = own;
+            },
             dispose() {},
           };
         },

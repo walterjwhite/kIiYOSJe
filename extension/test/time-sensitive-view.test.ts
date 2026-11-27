@@ -65,3 +65,13 @@ describe("renderTimeSensitive", () => {
     expect(html).toContain("&lt;img");
   });
 });
+
+describe("renderTimeSensitive with values this version does not know", () => {
+  it("renders them plainly instead of failing", () => {
+    const html = renderTimeSensitive([
+      item({ level: "later" as never, kind: "reminder" as never }),
+    ]);
+    expect(html).toContain("Time-sensitive");
+    expect(html).toContain("Item");
+  });
+});

@@ -78,7 +78,7 @@ export function buildSummaryInput(db: Db, now: Date): SummaryInput {
     timeSensitive: timeSensitiveItems(db, now).map((i) => ({
       title: i.title,
       kind: i.kind,
-      spoken: i.detail,
+      spoken: i.spoken,
     })),
   };
 }

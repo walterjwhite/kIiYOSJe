@@ -296,3 +296,32 @@ describe("describeProposal for a drafted learning", () => {
     expect(text.headline).toBe("New learning note");
   });
 });
+
+describe("proposalDetailRows for a drafted learning", () => {
+  it("counts corrections over 30 days, not decisions over 7", () => {
+    const rows = proposalDetailRows(
+      {
+        eventId: "p",
+        at: "2026-11-20T00:00:00.000Z",
+        status: "pending",
+        resolvedAt: null,
+        source: "loop",
+        run: null,
+        direction: null,
+        proposal: {
+          kind: "learning",
+          directionId: null,
+          field: "learning",
+          currentValue: null,
+          proposedValue: null,
+          rationale: "r",
+          evidence: { total: 4, discarded: 1, sent: 0, overrideRate: 1 },
+        },
+      } as never,
+      (iso) => iso,
+    );
+    const evidence = rows.find(([k]) => k === "Evidence")?.[1] ?? "";
+    expect(evidence).toContain("4 corrections in the 30 days");
+    expect(evidence).not.toContain("discarded)");
+  });
+});

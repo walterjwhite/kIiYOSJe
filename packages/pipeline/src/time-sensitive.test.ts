@@ -159,6 +159,7 @@ describe("sortTimeSensitive", () => {
       level,
       title: id,
       detail: "",
+      spoken: "",
       at,
       signalId: null,
       thoughtId: null,
@@ -170,5 +171,31 @@ describe("sortTimeSensitive", () => {
       mk("now-early", "now", "2026-11-25T09:00:00Z"),
     ]);
     expect(sorted.map((i) => i.id)).toEqual(["overdue", "now-early", "now-late", "soon-1"]);
+  });
+});
+
+describe("time-sensitive items: duplicates and spoken text", () => {
+  it("shows the same meeting from two calendars once", () => {
+    const one = event("m1", at(25, 8), at(25, 9), "Standup");
+    const two = { ...event("m2", at(25, 8), at(25, 9), "standup ") };
+    expect(meetingItems([one, two], at(24, 18), settings)).toHaveLength(1);
+  });
+
+  it("speaks absolute times, so the summary text does not change from minute to minute", () => {
+    const meeting = event("m1", at(25, 8), at(25, 9));
+    const early = meetingItems([meeting], at(25, 6, 0), settings)[0];
+    const later = meetingItems([meeting], at(25, 7, 10), settings)[0];
+    expect(early?.detail).not.toBe(later?.detail);
+    expect(early?.spoken).toBe(later?.spoken);
+    expect(early?.spoken).toMatch(/^Starts /);
+    const [due] = dueThoughtItems(
+      [{ id: "t", title: "x", escalateBy: at(25, 14).toISOString() }],
+      at(25, 12),
+    );
+    const [dueLater] = dueThoughtItems(
+      [{ id: "t", title: "x", escalateBy: at(25, 14).toISOString() }],
+      at(25, 13),
+    );
+    expect(due?.spoken).toBe(dueLater?.spoken);
   });
 });

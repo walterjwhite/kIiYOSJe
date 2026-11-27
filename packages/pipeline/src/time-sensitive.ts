@@ -22,7 +22,10 @@ export interface TimeSensitiveItem {
   readonly kind: TimeSensitiveKind;
   readonly level: TimeSensitiveLevel;
   readonly title: string;
+  /** For the Digest: may say how long ago or how soon, so it changes as time passes. */
   readonly detail: string;
+  /** For the spoken summary: absolute times only, so the same items give the same words. */
+  readonly spoken: string;
   /** What orders the item: the meeting's start, or when the deadline or expiry fell. ISO-8601. */
   readonly at: string;
   readonly signalId: string | null;
@@ -117,10 +120,15 @@ export function meetingItems(
 ): TimeSensitiveItem[] {
   if (!settings.enabled) return [];
   const items: TimeSensitiveItem[] = [];
+  // The same meeting on two calendars, or two accounts, is one item.
+  const seen = new Set<string>();
   for (const event of events) {
     const times = eventTimes(event.body);
     if (!times) continue;
     const { start } = times;
+    const key = `${start.toISOString()}|${(event.subject ?? "").trim().toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     const end = times.end ?? new Date(start.getTime() + DEFAULT_MEETING_MS);
     if (now.getTime() >= end.getTime()) continue;
 
@@ -141,6 +149,7 @@ export function meetingItems(
       level: inProgress || imminent ? "now" : "soon",
       title: event.subject?.trim() || "Meeting",
       detail,
+      spoken: `Starts ${when.format(start)}.`,
       at: start.toISOString(),
       signalId: event.id,
       thoughtId: null,
@@ -177,6 +186,7 @@ export function expiredConversationItems(
       level: "soon",
       title: `No reply from ${c.counterpart}`,
       detail: `The conversation for "${c.goalTitle}" ended without an answer.${waited} Chase them, or leave it.`,
+      spoken: `The conversation for "${c.goalTitle}" ended without an answer.`,
       at: c.expiredAt,
       signalId: null,
       thoughtId: c.thoughtId,
@@ -205,6 +215,7 @@ export function dueThoughtItems(rows: readonly DueThought[], now: Date): TimeSen
       level: left <= 0 ? "overdue" : "now",
       title: t.title,
       detail: left <= 0 ? `Deadline passed ${span(left)} ago.` : `Due in ${span(left)}.`,
+      spoken: left <= 0 ? `The deadline was ${when.format(due)}.` : `Due ${when.format(due)}.`,
       at: new Date(due).toISOString(),
       signalId: null,
       thoughtId: t.id,
