@@ -26,6 +26,9 @@ function buildDb(path: string) {
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("synchronous = NORMAL");
+  // Wait up to 5 s for a lock instead of failing at once when another connection (a CLI
+  // command, a snapshot) holds it.
+  sqlite.pragma("busy_timeout = 5000");
   _sqlite = sqlite;
   return drizzle(sqlite, { schema });
 }
