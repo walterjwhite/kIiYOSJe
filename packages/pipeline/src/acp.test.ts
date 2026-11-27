@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { acpAgent, acpPrompt } from "./acp.js";
+import { acpAgent, acpPrompt, agentEnv } from "./acp.js";
 
 const AGENT_SOURCE = `
 const fs = require("node:fs");
@@ -18,7 +18,8 @@ function send(message) {
   process.stdout.write(JSON.stringify(message) + "\\n");
 }
 function handle(request) {
-  fs.appendFileSync(process.env.ACP_LOG, JSON.stringify(request) + "\\n");
+  // The agent runs with a scrubbed environment, so it logs beside its own file.
+  fs.appendFileSync(require("node:path").join(__dirname, "requests.jsonl"), JSON.stringify(request) + "\\n");
   if (request.method === "initialize") {
     return send({ jsonrpc: "2.0", id: request.id,
       result: { protocolVersion: 1, agentInfo: { name: "fake" } } });
@@ -96,6 +97,7 @@ describe("acpAgent", () => {
     expect(acpAgent("copilot-cli")).toEqual({
       command: "copilot",
       args: ["--acp"],
+      authEnv: ["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"],
     });
   });
 
@@ -103,5 +105,45 @@ describe("acpAgent", () => {
     process.env["MIND_KIRO_BIN"] = "/opt/kiro";
     expect(acpAgent("kiro")).toEqual({ command: "/opt/kiro", args: ["acp"] });
     delete process.env["MIND_KIRO_BIN"];
+  });
+});
+
+describe("agentEnv", () => {
+  const server = {
+    PATH: "/usr/bin",
+    HOME: "/home/op",
+    LANG: "en_US.UTF-8",
+    OPENAI_API_KEY: "sk-fake",
+    MIND_AI_API_KEY: "fake",
+    GITHUB_TOKEN: "ghp_fake",
+    MIND_DB_PATH: "/data/mind.db",
+  };
+
+  it("passes what a program needs and the agent's home, and none of the server's secrets", () => {
+    expect(agentEnv({}, server, "linux")).toEqual({
+      PATH: "/usr/bin",
+      HOME: "/home/op",
+      LANG: "en_US.UTF-8",
+    });
+  });
+
+  it("passes only the sign-in variables the agent names", () => {
+    const env = agentEnv({ authEnv: ["GITHUB_TOKEN"] }, server, "linux");
+    expect(env["GITHUB_TOKEN"]).toBe("ghp_fake");
+    expect(env["OPENAI_API_KEY"]).toBeUndefined();
+  });
+
+  it("matches Windows names in any case", () => {
+    const env = agentEnv(
+      {},
+      { Path: "C:\\bin", SYSTEMROOT: "C:\\Windows", OPENAI_API_KEY: "sk" },
+      "win32",
+    );
+    expect(env).toEqual({ PATH: "C:\\bin", SystemRoot: "C:\\Windows" });
+  });
+
+  it("gives the Copilot agent its GitHub sign-in, and the Kiro agent none", () => {
+    expect(acpAgent("copilot-cli").authEnv).toContain("GH_TOKEN");
+    expect(acpAgent("kiro").authEnv).toBeUndefined();
   });
 });

@@ -19,7 +19,8 @@ process.stdin.on("data", (chunk) => {
   for (const line of lines) if (line.trim()) handle(JSON.parse(line));
 });
 function send(message) { process.stdout.write(JSON.stringify(message) + "\\n"); }
-function log(message) { fs.appendFileSync(process.env.ACP_LOG, JSON.stringify(message) + "\\n"); }
+// The agent runs with a scrubbed environment, so it logs beside its own file.
+function log(message) { fs.appendFileSync(require("node:path").join(__dirname, "requests.jsonl"), JSON.stringify(message) + "\\n"); }
 function handle(message) {
   log(message);
   if (message.method === "initialize") {
@@ -47,7 +48,7 @@ function handle(message) {
 
 const dir = mkdtempSync(join(tmpdir(), "mind-acp-requests-"));
 const fixture = join(dir, "agent.cjs");
-const log = join(dir, "log.jsonl");
+const log = join(dir, "requests.jsonl");
 
 interface Logged {
   id?: number;
