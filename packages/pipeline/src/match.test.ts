@@ -1,14 +1,14 @@
-import { describe, it, expect } from "vitest";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { NewSignal } from "@mind/core";
+import * as schema from "@mind/core";
+import { directions } from "@mind/core";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import * as schema from "@mind/core";
-import { directions } from "@mind/core";
-import { matchSignal } from "./match.js";
+import { describe, expect, it } from "vitest";
 import { ensureFallbackDirection, FALLBACK_DIRECTION_ID } from "./fallback-direction.js";
-import type { NewSignal } from "@mind/core";
+import { matchSignal } from "./match.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(__dirname, "..", "..", "core", "migrations");
@@ -128,7 +128,7 @@ describe("matchSignal", () => {
     ensureFallbackDirection(db);
 
     // scopeValue is a keyword that won't appear verbatim in the signal body,
-    // but matchPrompt lists a phrase that does (STATUS.md gap #12).
+    // but matchPrompt lists a phrase that does.
     db.insert(directions)
       .values({
         id: "topic/status-update",

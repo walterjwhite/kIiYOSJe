@@ -280,7 +280,7 @@ export async function purgeData(args: readonly string[]): Promise<void> {
   }
   if (await serverIsRunning()) {
     throw new Error(
-      "the server is running; stop it first (mind server stop, or the editor's Stop Server)",
+      "the server is running; stop it first (Ctrl-C where `mind start` runs, or mind: Stop Server in the editor)",
     );
   }
   purge(plan);

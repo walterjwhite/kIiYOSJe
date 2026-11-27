@@ -115,7 +115,7 @@ export function metricsRouter(db: Db) {
 
     // Explicit Directions only. The catch-all matches everything, so counting
     // its absorptions would let the rate rise without any authored policy
-    // improving — the exact mistake STATUS gap #8 warns about.
+    // improving, which would count the catch-all as coverage.
     const excludedFallback = signalRows.filter(
       (row) => row.directionId === FALLBACK_DIRECTION_ID,
     ).length;

@@ -114,7 +114,7 @@ private fun PairScreen(onPaired: (Session) -> Unit) {
     ) {
         Text("Pair this phone", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "In VS Code open mind → Devices → Show pairing code, then scan the code shown " +
+            "In VS Code open mind → Devices → + Add new Device, then scan the code shown " +
                 "there. The phone gets its own token, with the permissions chosen there.",
             style = MaterialTheme.typography.bodySmall,
         )

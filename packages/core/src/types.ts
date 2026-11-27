@@ -245,7 +245,7 @@ export interface DirectionConfig {
   /**
    * Optional free-text description of how to recognize a match, used to
    * assist the classifier's directionId choice when scope's literal
-   * substring match misses real phrasing (STATUS.md gap #12). Falls back
+   * substring match misses real phrasing. Falls back
    * to scope-only matching when absent.
    */
   matchPrompt?: string | undefined;

@@ -98,7 +98,7 @@ function matchesScope(dir: ScopeMatcher, signal: NewSignal): boolean {
 }
 
 /**
- * STATUS.md gap #12: `scope.value` substring matching misses real phrasing
+ * `scope.value` substring matching misses real phrasing
  * that doesn't contain the exact keyword verbatim. `matchPrompt` gives a
  * direction's author a place to list the phrases/synonyms that should also
  * count as a match, without requiring an LLM call in this synchronous step.
