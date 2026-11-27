@@ -90,6 +90,9 @@ export function parseIcs(
     if (!entry || entry.type !== "VEVENT") continue;
     const event = entry as VEvent;
     if (!(event.start instanceof Date) || Number.isNaN(event.start.getTime())) continue;
+    // A cancelled meeting is still in the feed with STATUS:CANCELLED; it is not on the calendar.
+    if (String((event as { status?: unknown }).status ?? "").toUpperCase() === "CANCELLED")
+      continue;
 
     if (event.rrule) {
       let instances: ReturnType<typeof ical.expandRecurringEvent>;

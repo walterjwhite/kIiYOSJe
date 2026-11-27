@@ -14,7 +14,7 @@
  */
 
 import { zValidator } from "@hono/zod-validator";
-import type { Db } from "@mind/core";
+import type { CalendarSnapshot, Db } from "@mind/core";
 import { aiConfigured, digestPreferences, events, newId, signals, thoughts } from "@mind/core";
 import { buildDigest, summarizeForDigest } from "@mind/pipeline";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
@@ -30,6 +30,8 @@ export interface DigestDeps {
   readonly summarize: typeof summarizeForDigest;
   /** The clock, so tests can fix the time. */
   readonly now?: () => Date;
+  /** The calendar adapter's last poll, to leave out moved and cancelled meetings. */
+  readonly calendar?: () => CalendarSnapshot | null;
 }
 
 const DISMISS_LIMIT = 50;
@@ -72,7 +74,7 @@ export function digestRouter(db: Db, deps: DigestDeps = { summarize: summarizeFo
   app.get("/", (c) => {
     return c.json({
       ...buildDigest(unread(db).map(toDigestSignal), digestPreferences()),
-      timeSensitive: timeSensitiveItems(db, clock()),
+      timeSensitive: timeSensitiveItems(db, clock(), deps.calendar?.() ?? null),
     });
   });
 

@@ -146,6 +146,22 @@ export interface TimeRange {
   to: Date;
 }
 
+/**
+ * What the calendar adapter saw on its last poll, so a meeting that was moved or cancelled can be
+ * told apart from one that is still on. Ids only, no titles or text.
+ */
+export interface CalendarSnapshot {
+  /** When the poll finished. */
+  readonly at: string;
+  /** The window the poll asked for. Only meetings starting inside it can be judged. */
+  readonly from: string;
+  readonly to: string;
+  /** `<account>:<calendarId>` of every source that answered in full. A failed source proves nothing. */
+  readonly sources: readonly string[];
+  /** The signal external id of every event those sources returned. */
+  readonly eventKeys: readonly string[];
+}
+
 export interface CalendarEvent {
   /** Source-stable identifier: iCal UID or Google event id. */
   id: string;
@@ -208,6 +224,8 @@ export interface Adapter {
   /** Optional: the adapter's own view of its state, for `/health` and Settings. */
   describe?(): AdapterStatus;
   listEvents?(range: TimeRange): Promise<CalendarEvent[]>;
+  /** The calendar adapter's last poll, or null before the first one. */
+  calendarSnapshot?(): CalendarSnapshot | null;
   createEvent?(event: OutboundEvent): Promise<SendResult>;
   /** Move a message (by its provider id) to Trash. Only with `canTrash`. */
   trash?(externalId: string): Promise<void>;

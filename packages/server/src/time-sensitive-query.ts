@@ -4,7 +4,7 @@
  * the spoken summary, so both say the same thing. Reads rows only.
  */
 
-import type { Db } from "@mind/core";
+import type { CalendarSnapshot, Db } from "@mind/core";
 import { actions, events, goalConversations, meetingSettings, signals, thoughts } from "@mind/core";
 import type { TimeSensitiveItem } from "@mind/pipeline";
 import {
@@ -49,12 +49,26 @@ function dismissed(db: Db, now: Date): Set<string> {
 }
 
 /** Meetings to prepare for, conversations nobody answered, and Thoughts near a deadline. */
-export function timeSensitiveItems(db: Db, now: Date): TimeSensitiveItem[] {
+/**
+ * `calendar` is the calendar adapter's last poll: with it, a meeting that was moved or cancelled
+ * is left out (stillOnCalendar in time-sensitive.ts).
+ */
+export function timeSensitiveItems(
+  db: Db,
+  now: Date,
+  calendar: CalendarSnapshot | null = null,
+): TimeSensitiveItem[] {
   const skip = dismissed(db, now);
   const iso = (offsetMs: number) => new Date(now.getTime() + offsetMs).toISOString();
 
-  const calendar = db
-    .select({ id: signals.id, subject: signals.subject, body: signals.body })
+  const calendarSignals = db
+    .select({
+      id: signals.id,
+      subject: signals.subject,
+      body: signals.body,
+      externalId: signals.externalId,
+      threadId: signals.threadId,
+    })
     .from(signals)
     .where(
       and(eq(signals.kind, "event"), gte(signals.receivedAt, iso(-MEETING_LOOKBACK_DAYS * DAY_MS))),
@@ -116,7 +130,7 @@ export function timeSensitiveItems(db: Db, now: Date): TimeSensitiveItem[] {
 
   return sortTimeSensitive([
     ...failedSendItems(failed),
-    ...meetingItems(calendar, now, meetingSettings()),
+    ...meetingItems(calendarSignals, now, meetingSettings(), calendar),
     ...expiredConversationItems(expired, now),
     ...dueThoughtItems(
       due.flatMap((t) =>

@@ -227,3 +227,49 @@ describe("a reply that failed to send", () => {
     expect(await items(app)).toEqual([]);
   });
 });
+
+describe("the Digest asks the calendar what is still on", () => {
+  it("leaves out a meeting the calendar's last poll no longer has", async () => {
+    const sqlite = new Database(":memory:");
+    sqlite.pragma("foreign_keys = ON");
+    const db = drizzle(sqlite, { schema });
+    migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+    let keys: string[] = [];
+    const app = new Hono();
+    app.route(
+      "/digest",
+      digestRouter(db, {
+        summarize: async () => null,
+        now: () => now,
+        calendar: () => ({
+          at: now.toISOString(),
+          from: now.toISOString(),
+          to: new Date(now.getTime() + 24 * 3_600_000).toISOString(),
+          sources: ["default:primary"],
+          eventKeys: keys,
+        }),
+      }),
+    );
+    const start = at(25, 8);
+    db.insert(schema.signals)
+      .values({
+        id: "m8",
+        adapter: "calendar",
+        externalId: `calendar:default:primary:e1:${start.toISOString()}`,
+        threadId: "default:primary",
+        sender: "cal",
+        recipients: "[]",
+        kind: "event",
+        subject: "Standup",
+        body: `Event: Standup\nStarts: ${start.toISOString()}\nEnds: ${new Date(start.getTime() + 3_600_000).toISOString()}`,
+        receivedAt: now.toISOString(),
+        disposition: "absorbed",
+        dedupeKey: "m8",
+      })
+      .run();
+
+    expect((await items(app)).map((i) => i.title)).toEqual([]);
+    keys = [`calendar:default:primary:e1:${start.toISOString()}`];
+    expect((await items(app)).map((i) => i.title)).toEqual(["Standup"]);
+  });
+});

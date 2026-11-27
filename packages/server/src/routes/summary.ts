@@ -13,7 +13,7 @@
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Db } from "@mind/core";
+import type { CalendarSnapshot, Db } from "@mind/core";
 import { audioDir, audioSettings, signals, thoughts, voiceDir } from "@mind/core";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -28,7 +28,11 @@ import { buildQueue } from "./queue.js";
 const localDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export function buildSummaryInput(db: Db, now: Date): SummaryInput {
+export function buildSummaryInput(
+  db: Db,
+  now: Date,
+  calendar: CalendarSnapshot | null = null,
+): SummaryInput {
   const items = buildQueue(db, now);
   const nowIso = now.toISOString();
   const start = new Date(now);
@@ -75,7 +79,7 @@ export function buildSummaryInput(db: Db, now: Date): SummaryInput {
       .slice(0, 3)
       .map((i) => ({ sender: i.sender, summary: i.summary, bucket: i.timing.bucket })),
     absorbedToday: absorbed,
-    timeSensitive: timeSensitiveItems(db, now).map((i) => ({
+    timeSensitive: timeSensitiveItems(db, now, calendar).map((i) => ({
       title: i.title,
       kind: i.kind,
       spoken: i.spoken,
@@ -90,12 +94,13 @@ export function summaryRouter(
   db: Db,
   io: PiperIo = nodePiperIo,
   clock: () => Date = () => new Date(),
+  calendar: () => CalendarSnapshot | null = () => null,
 ) {
   const app = new Hono();
 
   const transcript = () => {
     const settings = audioSettings();
-    const input = buildSummaryInput(db, clock());
+    const input = buildSummaryInput(db, clock(), calendar());
     return {
       settings,
       text: buildSummary(input, settings.tone),

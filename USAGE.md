@@ -125,8 +125,8 @@ is pushed.
   day, how early, how soon), conversations nobody answered, goals past or near
   a deadline, and replies mind could not send (check your Sent folder: one that was
   interrupted may have gone out), most pressing first. Dismissing an item hides it
-  from here and changes nothing else. A meeting that was moved or cancelled stays
-  listed at its old time until that time passes.
+  from here and changes nothing else. A meeting that was moved or cancelled leaves
+  within about 15 minutes, once the calendar's next poll no longer returns it.
 
 Your interest and mute phrases are set in Settings, Triage (`digest.yml`).
 

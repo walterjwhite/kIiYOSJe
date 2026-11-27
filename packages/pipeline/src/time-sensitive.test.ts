@@ -1,3 +1,4 @@
+import type { CalendarSnapshot } from "@mind/core";
 import { DEFAULT_MEETING_SETTINGS } from "@mind/core";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,6 +8,7 @@ import {
   meetingItems,
   prepDueAt,
   sortTimeSensitive,
+  stillOnCalendar,
 } from "./time-sensitive.js";
 
 // Local times, so the tests do not depend on the machine's time zone.
@@ -197,5 +199,64 @@ describe("time-sensitive items: duplicates and spoken text", () => {
       at(25, 13),
     );
     expect(due?.spoken).toBe(dueLater?.spoken);
+  });
+});
+
+describe("meetings that were moved or cancelled", () => {
+  const start = at(25, 8);
+  const meeting = {
+    ...event("m1", start, at(25, 9)),
+    externalId: `calendar:default:primary:e1:${start.toISOString()}`,
+    threadId: "default:primary",
+  };
+  const snapshot = (over: Partial<CalendarSnapshot> = {}): CalendarSnapshot => ({
+    at: at(24, 18).toISOString(),
+    from: at(24, 18).toISOString(),
+    to: at(25, 18).toISOString(),
+    sources: ["default:primary"],
+    eventKeys: [meeting.externalId],
+    ...over,
+  });
+  const now = at(24, 18);
+
+  it("keeps a meeting the last poll still returned", () => {
+    expect(meetingItems([meeting], now, settings, snapshot())).toHaveLength(1);
+  });
+
+  it("drops a meeting the last poll no longer returned: cancelled, or moved to a new time", () => {
+    expect(meetingItems([meeting], now, settings, snapshot({ eventKeys: [] }))).toEqual([]);
+    const moved = at(25, 8, 30);
+    const newSlot = {
+      ...event("m2", moved, at(25, 9, 30)),
+      externalId: `calendar:default:primary:e1:${moved.toISOString()}`,
+      threadId: "default:primary",
+    };
+    const items = meetingItems(
+      [meeting, newSlot],
+      now,
+      settings,
+      snapshot({ eventKeys: [newSlot.externalId] }),
+    );
+    expect(items.map((i) => i.id)).toEqual(["meeting:m2"]);
+  });
+
+  it("keeps it when nothing can be concluded", () => {
+    // No poll yet.
+    expect(meetingItems([meeting], now, settings, null)).toHaveLength(1);
+    // Its calendar failed on the last poll.
+    expect(
+      meetingItems([meeting], now, settings, snapshot({ eventKeys: [], sources: [] })),
+    ).toHaveLength(1);
+    // It starts outside the window the poll looked at.
+    expect(
+      meetingItems(
+        [meeting],
+        now,
+        settings,
+        snapshot({ eventKeys: [], to: at(25, 7).toISOString() }),
+      ),
+    ).toHaveLength(1);
+    // A signal stored without its calendar key.
+    expect(stillOnCalendar(event("x", start), start, snapshot({ eventKeys: [] }))).toBe(true);
   });
 });

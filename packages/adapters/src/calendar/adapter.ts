@@ -17,6 +17,7 @@ import type {
   Adapter,
   AdapterStatus,
   CalendarEvent,
+  CalendarSnapshot,
   NewSignal,
   OutboundEvent,
   TimeRange,
@@ -30,6 +31,13 @@ import { parseIcs } from "./ics.js";
 
 const DEFAULT_POLL_MS = 15 * 60 * 1000;
 const HORIZON_HOURS = 24;
+/** `maxResults` in google.ts: a calendar that returned this many may have more. */
+const GOOGLE_PAGE_SIZE = 100;
+
+/** The signal external id for an event. A moved event gets a new one, since its start is in it. */
+export function eventKey(event: CalendarEvent): string {
+  return `calendar:${event.account ?? "default"}:${event.calendarId}:${event.id}:${event.startsAt.toISOString()}`;
+}
 
 export type CalendarSource =
   | {
@@ -170,6 +178,7 @@ export class CalendarAdapter implements Adapter {
     canWriteCalendar: true,
   };
   private readonly emitted = new Set<string>();
+  private snapshot: CalendarSnapshot | null = null;
   private readonly google: GoogleCalendarClient;
   private readonly sources: CalendarSource[];
   private readonly writeCalendarId: string;
@@ -213,13 +222,20 @@ export class CalendarAdapter implements Adapter {
 
   async start(sink: (signal: NewSignal) => void): Promise<void> {
     await this.poller.start(async () => {
-      for (const event of await this.listEvents({
-        from: new Date(),
-        to: new Date(Date.now() + HORIZON_HOURS * 3_600_000),
-      })) {
+      const range = { from: new Date(), to: new Date(Date.now() + HORIZON_HOURS * 3_600_000) };
+      const polled = await this.collect(range);
+      for (const event of polled.events) {
         const signal = this.toSignal(event);
         if (signal) sink(signal);
       }
+      // Recorded after the signals, so every key in it has a signal.
+      this.snapshot = {
+        at: new Date().toISOString(),
+        from: range.from.toISOString(),
+        to: range.to.toISOString(),
+        sources: polled.completeSources,
+        eventKeys: polled.allEvents.map((event) => eventKey(event)),
+      };
     });
     logger.info(
       {
@@ -242,13 +258,32 @@ export class CalendarAdapter implements Adapter {
     return this.poller.describe();
   }
 
+  calendarSnapshot(): CalendarSnapshot | null {
+    return this.snapshot;
+  }
+
   /**
    * Events from every source, merged. A failing source is logged and skipped —
    * one revoked token must not hide the other calendars. If every source fails,
    * the first error is rethrown so the poll loop reports it.
    */
   async listEvents(range: TimeRange): Promise<CalendarEvent[]> {
+    return (await this.collect(range)).events;
+  }
+
+  /**
+   * The merged events, every event before merging, and the sources that answered in full. A
+   * Google calendar that returned a full page may have more events, so it is not counted as
+   * complete: an event missing from it proves nothing.
+   */
+  private async collect(range: TimeRange): Promise<{
+    events: CalendarEvent[];
+    allEvents: CalendarEvent[];
+    completeSources: string[];
+  }> {
     const merged: CalendarEvent[] = [];
+    const all: CalendarEvent[] = [];
+    const complete: string[] = [];
     const seen = new Set<string>();
     let firstError: unknown;
 
@@ -275,6 +310,11 @@ export class CalendarAdapter implements Adapter {
         continue;
       }
 
+      all.push(...events);
+      if (source.kind === "ics" || events.length < GOOGLE_PAGE_SIZE) {
+        const id = source.kind === "google" ? source.calendarId : source.label;
+        complete.push(`${source.account ?? "default"}:${id}`);
+      }
       for (const event of events) {
         // Same meeting on two calendars: same start, same title.
         const key = `${event.startsAt.toISOString()}|${event.title.trim().toLowerCase()}`;
@@ -285,7 +325,11 @@ export class CalendarAdapter implements Adapter {
     }
 
     if (merged.length === 0 && firstError !== undefined) throw firstError;
-    return merged.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+    return {
+      events: merged.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()),
+      allEvents: all,
+      completeSources: complete,
+    };
   }
 
   async createEvent(event: OutboundEvent): Promise<{ externalId: string }> {
@@ -345,7 +389,7 @@ export class CalendarAdapter implements Adapter {
   /** Null when this event instance was already emitted in this process. */
   private toSignal(event: CalendarEvent): NewSignal | null {
     const account = event.account ?? "default";
-    const key = `calendar:${account}:${event.calendarId}:${event.id}:${event.startsAt.toISOString()}`;
+    const key = eventKey(event);
     if (this.emitted.has(key)) return null;
     this.emitted.add(key);
 

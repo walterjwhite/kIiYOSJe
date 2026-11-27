@@ -3,21 +3,21 @@
  * Separated from the HTTP listener so it can be tested without binding a port.
  */
 
+import type { PackManager } from "@mind/adapters";
 import type { Db } from "@mind/core";
 import type { AdapterRegistry } from "@mind/pipeline";
+import { summarizeForDigest } from "@mind/pipeline";
 import { Hono } from "hono";
 import { bearerAuth } from "./auth.js";
-import { hostGuard } from "./host-guard.js";
 import { bodyLimit, errorResponse } from "./errors.js";
+import { hostGuard } from "./host-guard.js";
+import { createPackManager } from "./packs.js";
 import { operatorPriority } from "./priority.js";
 import { actionsRouter } from "./routes/actions.js";
+import { adaptersRouter } from "./routes/adapters.js";
 import { adminRouter } from "./routes/admin.js";
 import { briefRouter } from "./routes/brief.js";
-import type { PackManager } from "@mind/adapters";
-import { adaptersRouter } from "./routes/adapters.js";
-import { createPackManager } from "./packs.js";
 import { chartersRouter } from "./routes/charters.js";
-import { questionsRouter } from "./routes/questions.js";
 import { devicesRouter } from "./routes/devices.js";
 import { digestRouter } from "./routes/digest.js";
 import { directionsRouter } from "./routes/directions.js";
@@ -27,6 +27,7 @@ import { healthRouter } from "./routes/health.js";
 import { learningsRouter } from "./routes/learnings.js";
 import { metricsRouter } from "./routes/metrics.js";
 import { proposalsRouter } from "./routes/proposals.js";
+import { questionsRouter } from "./routes/questions.js";
 import { queueRouter } from "./routes/queue.js";
 import { resolutionsRouter } from "./routes/resolutions.js";
 import { signalsRouter } from "./routes/signals-ingress.js";
@@ -65,7 +66,9 @@ export function buildApp(
     ),
   );
   app.route("/goals", goalsRouter(db));
-  app.route("/digest", digestRouter(db));
+  // The calendar adapter's last poll lets the Digest and the summary leave out moved and cancelled meetings.
+  const calendar = () => adapters.get("calendar")?.calendarSnapshot?.() ?? null;
+  app.route("/digest", digestRouter(db, { summarize: summarizeForDigest, calendar }));
   app.route("/brief", briefRouter(db));
   app.route("/thoughts", thoughtsRouter(db));
   // Same base path as thoughts: /thoughts/:id/charters. A charter is a child
@@ -83,7 +86,7 @@ export function buildApp(
   app.route("/events", eventsRouter(db));
   app.route("/queue", queueRouter(db));
   app.route("/resolutions", resolutionsRouter(db, adapters));
-  app.route("/summary", summaryRouter(db));
+  app.route("/summary", summaryRouter(db, undefined, undefined, calendar));
   // Long-lived SSE responses, read-only. GET, so a paired device only needs
   // its `read` scope; the routes themselves are streamed, not JSON.
   app.route("/stream", streamRouter(db));

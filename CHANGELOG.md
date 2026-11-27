@@ -40,6 +40,11 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- A meeting that was moved or cancelled leaves the Digest's Time-sensitive list (and the spoken summary) once the
+  calendar's next poll no longer returns it. A moved meeting shows at its new time. Only a calendar that answered in
+  full, for a meeting inside the poll's 24-hour window, can take a meeting off; otherwise it stays. iCal events marked
+  `STATUS:CANCELLED` and Google events marked cancelled are no longer read as meetings.
+
 - Approving a Gmail, Outlook, or Google Messages draft always failed and marked it failed: the send was called
   detached from the adapter. It is now called on the adapter.
 - A message held for prompt injection is escalated whatever the Direction's threshold; at `confidenceMin: 0` it could

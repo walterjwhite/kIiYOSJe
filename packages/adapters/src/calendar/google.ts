@@ -3,8 +3,8 @@
  * Google OAuth token shared with Gmail.
  */
 
-import { requestJson } from "@mind/core";
 import type { CalendarEvent, OutboundEvent, TimeRange } from "@mind/core";
+import { requestJson } from "@mind/core";
 import type { TokenResolver } from "../gmail/client.js";
 
 const BASE_URL = "https://www.googleapis.com/calendar/v3";
@@ -27,7 +27,10 @@ export class GoogleCalendarClient {
       `${this.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events?${query.toString()}`,
       { headers: await this.authHeaders() },
     );
-    return (response.items ?? []).map((item) => toCalendarEvent(item, calendarId));
+    // With singleEvents Google leaves cancelled events out; a cancelled one is skipped all the same.
+    return (response.items ?? [])
+      .filter((item) => item.status !== "cancelled")
+      .map((item) => toCalendarEvent(item, calendarId));
   }
 
   async createEvent(event: OutboundEvent): Promise<{ externalId: string }> {
@@ -58,6 +61,7 @@ export class GoogleCalendarClient {
 
 interface GoogleEvent {
   id: string;
+  status?: string;
   summary?: string;
   description?: string;
   location?: string;

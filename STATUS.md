@@ -138,8 +138,9 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
    adapter cannot see Directions. Packs report `observe` themselves.
 6. **Meetings** appear in the Digest, not the Queue, and an imminent meeting still does not interrupt
    (`focus-and-triage` requirement 7). The rule has run on synthetic events only; no real calendar has been
-   read through it. A meeting that is moved or cancelled stays listed at its old time until that time
-   passes: the calendar adapter never retracts an event it has emitted.
+   read through it. A moved or cancelled meeting leaves the Digest once the calendar's next poll (every
+   15 minutes) no longer returns it. Until that poll, after a restart, for a calendar whose last poll
+   failed, or for a meeting more than 24 hours out (beyond what a poll reads), it stays listed.
 7. **Prompt versions on older actions.** Migration `0020` backfilled `actions.prompt_versions` and
    `model_id` from `signal.processed` events; actions whose event predates recorded prompt versions
    keep them null (on the operator's database, 36 of 162 actions have prompt versions and 51 a model).

@@ -12,7 +12,7 @@
  * pushed (`product.md`). Spec: .kiro/specs/focus-and-triage (requirement 5, meetings).
  */
 
-import type { MeetingSettings } from "@mind/core";
+import type { CalendarSnapshot, MeetingSettings } from "@mind/core";
 
 export type TimeSensitiveKind = "meeting" | "conversation" | "thought" | "send";
 /** overdue: past its time. now: in progress or due within hours. soon: preparation is due. */
@@ -112,6 +112,28 @@ export interface MeetingSignal {
   readonly id: string;
   readonly subject: string | null;
   readonly body: string;
+  /** The calendar adapter's key for the event: account, calendar, event id, and start. */
+  readonly externalId?: string;
+  /** `<account>:<calendarId>`: the calendar the event came from. */
+  readonly threadId?: string | null;
+}
+
+/**
+ * False when the calendar's last poll shows the event is gone: its calendar answered in full,
+ * the event's start was inside the poll's window, and the event's key was not among those
+ * returned. A moved event gets a new key (its start is part of it), so the old one is gone too.
+ * In every other case (no poll yet, its calendar failed, outside the window) it is kept.
+ */
+export function stillOnCalendar(
+  event: MeetingSignal,
+  start: Date,
+  snapshot: CalendarSnapshot | null | undefined,
+): boolean {
+  if (!snapshot || !event.externalId || !event.threadId) return true;
+  if (!snapshot.sources.includes(event.threadId)) return true;
+  const t = start.getTime();
+  if (t < Date.parse(snapshot.from) || t > Date.parse(snapshot.to)) return true;
+  return snapshot.eventKeys.includes(event.externalId);
 }
 
 /** Meetings whose preparation time has come and that have not ended. */
@@ -119,6 +141,7 @@ export function meetingItems(
   events: readonly MeetingSignal[],
   now: Date,
   settings: MeetingSettings,
+  calendar: CalendarSnapshot | null = null,
 ): TimeSensitiveItem[] {
   if (!settings.enabled) return [];
   const items: TimeSensitiveItem[] = [];
@@ -128,6 +151,7 @@ export function meetingItems(
     const times = eventTimes(event.body);
     if (!times) continue;
     const { start } = times;
+    if (!stillOnCalendar(event, start, calendar)) continue;
     const key = `${start.toISOString()}|${(event.subject ?? "").trim().toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
