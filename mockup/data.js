@@ -273,7 +273,7 @@ window.MOCK_STATE = {
   // project, a number); it does not create test data on its own. Sources
   // with `firer` are demo connectors: enabling one periodically generates
   // a believable new signal on that channel, standing in for the real
-  // connectors TODO.md calls for (Teams, Outlook, Gmail, SMS, Calendar,
+  // connectors PLAN.md Appendix A calls for (Outlook, Gmail, SMS, Calendar,
   // Confluence, Jira, Git, CI) until those are built for real.
   sources: [
     {
@@ -304,13 +304,13 @@ window.MOCK_STATE = {
   // ── Journal: append-only, operator-written notes. Distinct from
   // `events` (system-generated audit trail) — these are short notes the
   // person adds themselves, timestamped on write, never edited or
-  // removed once added. Matches TODO.md Foundations #5.
+  // removed once added. Matches PLAN.md Appendix A Foundations #5.
   journal: [
     { id: "j-1", timestamp: "2026-11-08T08:12:00.000Z", text: "Decided to keep security-alerts on posture: escalate indefinitely — too risky to automate even with a good track record." },
     { id: "j-2", timestamp: "2026-11-12T16:40:00.000Z", text: "Vendor-noise direction is still too chatty. Watching override rate before deciding whether to narrow confidenceMin again." },
   ],
 
-  // ── Knowledge base seed — TODO.md section 7. A durable, searchable
+  // ── Knowledge base seed — PLAN.md Appendix A section 7. A durable, searchable
   // record of ingested material, answerable with citations.
   knowledge: [
     { id: "k-1", title: "Runbook: rotating production database credentials", source: "Confluence — Engineering / Runbooks", updatedAt: "2026-10-28T00:00:00.000Z", url: "https://confluence.demo.corp/runbooks/db-creds" },
@@ -318,14 +318,14 @@ window.MOCK_STATE = {
     { id: "k-3", title: "TICKET-4821 — rate-limit bypass for internal service accounts", source: "Jira", updatedAt: "2026-11-15T10:00:00.000Z", url: "https://jira.demo.corp/browse/TICKET-4821" },
   ],
 
-  // ── Guidance/requests — TODO.md section 8. Work the operator asked for
+  // ── Guidance/requests — PLAN.md Appendix A section 8. Work the operator asked for
   // from any client; moves waiting -> running -> done/failed/cancelled.
   requests: [
     { id: "r-1", askedAt: "2026-11-16T07:00:00.000Z", text: "Draft a reply to the vendor payment-terms email once you've checked our current contract renewal date.", status: "done", resultSignalId: "s-5" },
     { id: "r-2", askedAt: "2026-11-16T09:30:00.000Z", text: "Summarize what changed in TICKET-4821 since last review.", status: "running" },
   ],
 
-  // ── Paired devices — TODO.md section 5 (multiple clients, one state).
+  // ── Paired devices — PLAN.md Appendix A section 5 (multiple clients, one state).
   // Pairing a new device (e.g. the future Android app) generates a
   // short-lived code shown here; entering it on the other device (not
   // modeled — there is no other device in a mockup) would complete the
@@ -335,7 +335,7 @@ window.MOCK_STATE = {
   ],
   pendingPairing: null, // { code, expiresAt } while a pairing code is active
 
-  // ── Daily brief settings — TODO.md section 6.
+  // ── Daily brief settings — PLAN.md Appendix A section 6.
   briefSettings: { time: "08:00", voice: "default", audioEnabled: true },
 
   // ── Signals: the one object model, inbound and outbound, all channels ──

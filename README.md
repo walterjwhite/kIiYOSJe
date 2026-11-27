@@ -1,15 +1,18 @@
 # mind
 
-A local attention manager: it ingests signals from your accounts, matches
-them against Directions you write, drafts or sends replies, and surfaces
-only what needs your judgement. See [PLAN.md](PLAN.md) for the design,
-[STATUS.md](STATUS.md) for what's actually implemented and verified,
-[DIRECTION.md](DIRECTION.md) for what the project is betting on,
-[LIVE.md](LIVE.md) for running it against your own accounts, and
-[references.md](references.md) for prior art and where each idea came from.
+A **Thought** is a decision that only you can make, and it is the main object in
+mind. An email, message, or calendar event is a **signal**, which is only evidence.
+If a rule you wrote (a **Direction**) can answer a signal, mind answers it and the
+signal is gone. A Thought exists only where there is real ambiguity or consequence.
+The number to watch is **signals ÷ Thoughts**, and it has to rise as your Directions
+cover more of what arrives. If it does not rise, the design is wrong, and a nicer
+inbox is not the fix.
 
-Everything runs on your machine. The server is the one source of truth;
-the VS Code extension is the only client right now.
+mind runs on your machine, ingests your accounts, and drafts or sends replies only
+within the limits you set. See [STATUS.md](STATUS.md) for what is built and verified,
+[PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
+project is betting on. The server is the one source of truth; the VS Code extension
+is the only client right now.
 
 ## Requirements
 

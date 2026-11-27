@@ -258,14 +258,41 @@ mind doctor          # in another
 4. Weekly: `mind proposals`, accept what you agree with, and hand-edit the YAML —
    the DB row alone would be reverted by the next reload, by design.
 
+## 8a. A working week: do the work in mind, not beside it
+
+The ratio only moves when signals are handled in mind. Handling them in another mail
+client leaves them in the Queue and counts as Thoughts that never close. For a week,
+work in this order in the VS Code extension:
+
+1. **List goals.** In Queue, add each Goal you are carrying. Open one and use
+   **Charter** to draft a Direction at `observe` for it (nothing is sent).
+2. **Choose the focus set.** Focus at most three Goals (Settings, Triage, `focus.yml`).
+   Turn on **Focus mode**. The Queue now shows only those Goals and their signals.
+3. **Work them one at a time.** Open the first Goal's **Signals** tab. Approve or edit
+   each draft, or acknowledge the signal. Mark the Goal **Done** when it is finished,
+   then take **Next focus set**.
+4. **Clear the rest in the Digest.** When Focus mode is off, open Digest. For each
+   group choose **Acknowledge**, **Mark all read**, or **Move to Queue** for anything
+   that needs you. A signal left unlinked and unread still counts as a Thought.
+5. **Write Directions for what repeats.** Anything you acknowledged three times the
+   same way is a Direction. `mind preview <directionId>` shows what it would catch.
+   Keep them at `observe` or `draft` until the week's numbers look right.
+6. **Read the number.** Analytics shows the ratio and the Coverage curve, and
+   `GET /metrics?window=7d` returns `ratio`, `absorbRate`, and `overrideRate`.
+   Record the date, window, and the number of Directions in force next to it.
+
+Before starting, check `GET /health`: every adapter you rely on must say `ok`, and
+`model.circuit` must be `closed` with `deferred` at 0. Signals held for the model
+are stored but not classified, and they inflate the Thought count.
+
 ## 9. When something looks wrong
 
-| Symptom                               | First thing to check                                                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Nothing arrives from a source         | `mind doctor`; `/health` adapter list; adapter logs (`~/.data/kIiYOSJe/mind/mind.log`)                                       |
-| Everything matches the catch-all      | `mind preview <directionId>` and the Direction's `scope`/`matchPrompt` (synonyms are not matched; see Known gaps in STATUS.md)                                      |
-| A decision is inexplicable            | `mind explain <signalId>` — the `signal.processed` event carries intent, confidence, blocker, commitment, guards, and reason |
-| A draft is bad but the match is right | The Direction's `standard`, not the model. Tighten it, then `mind preview`                                                   |
-| The same promise reminds twice        | Should not happen — commitments supersede per thread. If it does, that thread had no `threadId`; check the adapter           |
-| A send happened and should not have   | `mind pause` immediately, then read the `action.send_intent` and `action.sent` events for that action                        |
-| A send did not happen                 | `action.send_refused` (an approval) or `action.send_blocked` (an automatic send) names the closed gates                       |
+| Symptom                               | First thing to check                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Nothing arrives from a source         | `mind doctor`; `/health` adapter list; adapter logs (`~/.data/kIiYOSJe/mind/mind.log`)                                         |
+| Everything matches the catch-all      | `mind preview <directionId>` and the Direction's `scope`/`matchPrompt` (synonyms are not matched; see Known gaps in STATUS.md) |
+| A decision is inexplicable            | `mind explain <signalId>` — the `signal.processed` event carries intent, confidence, blocker, commitment, guards, and reason   |
+| A draft is bad but the match is right | The Direction's `standard`, not the model. Tighten it, then `mind preview`                                                     |
+| The same promise reminds twice        | Should not happen — commitments supersede per thread. If it does, that thread had no `threadId`; check the adapter             |
+| A send happened and should not have   | `mind pause` immediately, then read the `action.send_intent` and `action.sent` events for that action                          |
+| A send did not happen                 | `action.send_refused` (an approval) or `action.send_blocked` (an automatic send) names the closed gates                        |

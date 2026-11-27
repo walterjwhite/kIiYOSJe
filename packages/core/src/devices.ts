@@ -35,7 +35,7 @@ export const DEVICE_SCOPES = ["read", "capture", "send", "render", "settings"] a
 export type DeviceScope = (typeof DEVICE_SCOPES)[number];
 export const DeviceScopeSchema = z.enum(DEVICE_SCOPES);
 
-/** Pairing codes are valid for ten minutes, as the mockup and TODO.md describe. */
+/** Pairing codes are valid for ten minutes, as the mockup and PLAN.md Appendix A describe. */
 export const PAIRING_CODE_TTL_MS = 10 * 60_000;
 
 /** Five wrong tries per code, then the row is dead even if not yet expired. */

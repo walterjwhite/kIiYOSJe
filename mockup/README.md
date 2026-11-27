@@ -355,7 +355,7 @@ separate signals that happen to share a `room` field:
 webhook, a phone number, a Confluence space, a GitHub repo, a CI
 pipeline — not signals themselves. Configuring one wires up a channel; it
 doesn't create any data on its own. Each source also shows a `health` tag
-(connected/disconnected/erroring — TODO.md's "every connector reports its
+(connected/disconnected/erroring — PLAN.md Appendix A's "every connector reports its
 own health... with the action to take") and the Signals toolbar's
 **Sources** panel lets you toggle, remove, or add one.
 
@@ -363,28 +363,28 @@ Some sources carry a `firer`: a synthetic connector that, while the global
 **Demo data** chip (top bar) is on and that source is enabled, periodically
 generates a believable new signal — a PM asking for a status update, a new
 Jira ticket, a chat ping — on a random timer within a configured window.
-This stands in for TODO.md's real connectors (Teams, Outlook, Gmail, SMS,
+This stands in for PLAN.md Appendix A's real connectors (Outlook, Gmail, SMS,
 Confluence, GitHub, CI) until those exist: once a real connector is built,
 its `firer` can simply be removed, since real traffic replaces it. Demo
 data is off by default so the mockup stays deterministic for a fixed
 walkthrough, and on by choice for a "watch it run" demo.
 
-## TODO.md coverage in this mockup (excluding Android)
+## PLAN.md Appendix A coverage in this mockup (excluding Android)
 
-Per TODO.md's foundations and later sections, this round adds a thin slice
+Per PLAN.md Appendix A's foundations and later sections, this round adds a thin slice
 of each, enough to be demonstrable without building a real backend for any
 of them:
 
 - **Journal** (Foundations #5) — its own tab, described above.
 - **Settings, per person** (Foundations #6) — the AI Budgets panel, History
   retention, and a `briefSettings` block (time/voice/audio) shown read-only
-  in Today, stand in for the shared settings TODO.md describes.
+  in Today, stand in for the shared settings PLAN.md Appendix A describes.
 - **Connectors + health** (section 1) — `state.sources` now includes
   Confluence, GitHub, and CI entries with health status, plus the demo
   firers described above standing in for real connections.
 - **Knowledge base** (section 7) — a small `state.knowledge` array and a
   search box in Today that only ever answers with a cited source, or says
-  there's no match — "no answer without a source" from TODO.md, taken
+  there's no match — "no answer without a source" from PLAN.md Appendix A, taken
   literally even at this small scale.
 - **Guidance and requests** (section 8) — `state.requests`, shown in Today
   with honest status (waiting/running/done/failed/cancelled), separate
@@ -393,7 +393,7 @@ of them:
 - **Several clients, one person** (section 5) — the **Devices** tab,
   described above, including a simulated pairing flow with per-device
   scopes; standing in for the real device-pairing and shared-state model
-  TODO.md describes, and for the eventual Android app specifically.
+  PLAN.md Appendix A describes, and for the eventual Android app specifically.
 - **Morning briefing** (section 6) — `briefSettings` is shown, not
   rendered as an actual brief; Today already serves as the de facto daily
   summary this mockup produces.

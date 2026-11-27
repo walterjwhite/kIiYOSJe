@@ -124,7 +124,7 @@ backup.
 
 ## What is not here yet
 
-- Audio brief playback, dictation and offline write queues (TODO.md §2).
+- Audio brief playback, dictation and offline write queues (PLAN.md Appendix A §2).
 - Revoking another device from the phone: device management is master-token
   only, so a lost phone cannot revoke the editor.
 - Push notifications: `mind` does not push, by design.
