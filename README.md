@@ -21,6 +21,12 @@ is the only client right now.
   no API key) — or an OpenAI/Anthropic/Google/Copilot API key, any
   OpenAI-compatible endpoint, or the Kiro/Copilot CLI over ACP
 
+No C toolchain is needed: `better-sqlite3` and the other native dependencies
+ship prebuilt binaries, and `scripts/build-server.sh` falls back to
+`npm install --ignore-scripts` automatically when `npm install` cannot
+compile. If you run `npm install` by hand on a machine without `make`/`gcc`,
+use `--ignore-scripts` for the same result.
+
 - Optional: [Piper](https://github.com/OHF-Voices/piper1-gpl) for the spoken
   daily summary (`pip install piper-tts`). Without it everything else works and
   the Audio button explains what is missing. See
@@ -230,10 +236,26 @@ it only runs the program you installed (see [references.md](references.md) §5).
 To try it without connecting real accounts:
 
 ```bash
+ollama pull qwen2.5:3b-instruct   # the default model; ~2 GB, once
 npm run demo:seed     # generates synthetic signals and runs them through the real pipeline
 npm run demo:serve    # starts the server against the demo database
 npm run demo:summary  # prints what happened
 npm run demo:reset    # wipes the demo database
+```
+
+`demo:seed` makes a real model call for every signal (classification, and
+another for each drafted reply) — roughly 25–30 round-trips across the three
+personas. On a CPU-only laptop expect several minutes, not seconds; a larger
+configured model (check `~/.config/kIiYOSJe/mind/ai.yml`) takes proportionally
+longer. Without a reachable model the seed still completes, but every signal
+falls back to a zero-confidence stub and escalates, which proves nothing.
+
+Once `demo:serve` is up you can check it without VS Code:
+
+```bash
+TOKEN=$(cat ~/.config/kIiYOSJe/mind/token)   # or $MIND_CONFIG_DIR/token
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/queue
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/summary
 ```
 
 See `packages/demo-data/README.md` for details.

@@ -30,7 +30,14 @@ for arg in "$@"; do
 done
 
 cd "$ROOT_DIR"
-npm install
+if ! npm install; then
+  # better-sqlite3 ships prebuilt binaries but carries a binding.gyp, so npm
+  # tries to compile it when no install script claims the package. On machines
+  # without make/gcc (NixOS, minimal containers) that build cannot run; the
+  # prebuilds work as-is, so retry with lifecycle scripts off.
+  echo "==> npm install failed; retrying with --ignore-scripts (prebuilt binaries are bundled)" >&2
+  npm install --ignore-scripts
+fi
 npx tsc --build packages/core packages/pipeline packages/server packages/cli
 
 if [ "$RESTART" -eq 0 ]; then

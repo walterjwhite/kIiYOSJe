@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 /**
  * mind-demo CLI — seed, reset, or summarize the demo database.
  *
@@ -10,11 +11,11 @@
  * The demo DB never touches ~/.data/kIiYOSJe/mind/mind.db — see seed.ts.
  */
 
-import { sql } from "drizzle-orm";
-import { signals, thoughts, actions, directions } from "@mind/core";
-import { ALL_PERSONAS, resetDemoDb, seedDemo, demoDbPath } from "./index.js";
-import { join, dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { actions, aiConfigPath, directions, signals, thoughts } from "@mind/core";
+import { sql } from "drizzle-orm";
+import { ALL_PERSONAS, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // packages/demo-data/dist/cli.js -> walk up to workspace root -> directions/
@@ -36,7 +37,7 @@ switch (command) {
           "  so no further config is needed once it's running.",
           "",
           "  Cloud: use the 'mind: Configure AI Provider' command in VS Code, or",
-          "  write ~/.config/kIiYOSJe/mind/ai.yml directly.",
+          `  write ${aiConfigPath()} directly.`,
         ].join("\n"),
       );
       process.exit(1);

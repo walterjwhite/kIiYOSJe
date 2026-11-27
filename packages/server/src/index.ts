@@ -13,6 +13,7 @@ import {
   SERVER_HOST,
   SERVER_PORT,
   serverBindHost,
+  tokenPath,
 } from "@mind/core";
 import {
   AdapterRegistry,
@@ -122,7 +123,7 @@ export async function startServer(): Promise<void> {
     },
     () => {
       logger.info({ host, port: SERVER_PORT }, "mind server started");
-      logger.debug({ tokenPath: "~/.config/kIiYOSJe/mind/token" }, "API token location");
+      logger.debug({ tokenPath: tokenPath() }, "API token location");
       // Write initial status immediately.
       updateStatus(db, adapters);
     },

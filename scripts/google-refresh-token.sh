@@ -43,7 +43,7 @@
 set -eu
 
 REPO_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-CREDENTIALS=${MIND_CREDENTIALS:-$HOME/.config/kIiYOSJe/mind/credentials.yml}
+CREDENTIALS=${MIND_CREDENTIALS:-${MIND_CONFIG_DIR:-$HOME/.config/kIiYOSJe/mind}/credentials.yml}
 PORT=8765
 ACCOUNT=""
 LABEL=""

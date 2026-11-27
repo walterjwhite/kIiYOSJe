@@ -40,6 +40,20 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- `npm run demo:serve` ignored `MIND_DATA_DIR` (it always looked for
+  `~/.data/kIiYOSJe/mind/demo.db` while `demo:seed` honored the override) and
+  loaded every sample under `directions/`, not just `directions/demo/`.
+- The server logged the API token location as the literal
+  `~/.config/kIiYOSJe/mind/token` even when `MIND_CONFIG_DIR` relocated it;
+  it now logs the real path.
+- `scripts/build-server.sh` now falls back to `npm install --ignore-scripts`
+  when a plain `npm install` fails, so machines without `make`/`gcc` (NixOS,
+  minimal containers) install the bundled prebuilt binaries instead of
+  failing inside `better-sqlite3`'s `node-gyp` build.
+- `scripts/google-refresh-token.sh` honors `MIND_CONFIG_DIR` for its default
+  credentials path, matching the rest of the tooling.
+- The demo video pipeline's sample server loaded every sample under
+  `directions/`; it now loads only `directions/demo/`, like `demo:serve`.
 - A meeting that was moved or cancelled leaves the Digest's Time-sensitive list (and the spoken summary) once the
   calendar's next poll no longer returns it. A moved meeting shows at its new time. Only a calendar that answered in
   full, for a meeting inside the poll's 24-hour window, can take a meeting off; otherwise it stays. iCal events marked

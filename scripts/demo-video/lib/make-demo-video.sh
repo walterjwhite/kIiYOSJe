@@ -249,7 +249,7 @@ if [[ "$USE_RUNNING" == "0" && "$REAL" == "1" ]]; then
   npx tsc --build >/dev/null
   # Its own data folder (status, logs, backups), so it never writes over your server's.
   setsid env MIND_PORT="$DEMO_PORT" MIND_DB_PATH="$DEMO_DB" MIND_ADAPTERS=none \
-    MIND_DATA_DIR="$HOME/.data/kIiYOSJe/mind-demo" MIND_DIRECTIONS_DIR="$ROOT/directions" \
+    MIND_DATA_DIR="$HOME/.data/kIiYOSJe/mind-demo" MIND_DIRECTIONS_DIR="$ROOT/directions/demo" \
     MIND_RETENTION_DAYS=36500 node packages/server/dist/main.js >"$OUT/server.log" 2>&1 &
   SERVER_PID=$!
   STARTED_SERVER=1
