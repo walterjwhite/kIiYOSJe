@@ -7,7 +7,7 @@
   "license": "BSD-3-Clause",
   "private": true,
   "engines": {
-    "vscode": "^1.144.0"
+    "vscode": "^1.147.0"
   },
   "categories": [
     "Other"
@@ -217,7 +217,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "@types/vscode": "1.144.0",
+    "@types/vscode": "1.146.0",
     "esbuild": "0.28.2",
     "monaco-editor": "0.58.0",
     "typescript": "7.0.2"

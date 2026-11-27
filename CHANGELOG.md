@@ -58,6 +58,9 @@ versions while the project is `0.x`).
   missing or rejected credentials keeps checking once per interval, so credentials added later are picked up (Jira still
   stops after rejected credentials). `/health` now gives every adapter a `state` (`not configured`, `ok`, `failing`,
   and for packs `observe` or `disabled`), `lastSuccessAt`, and a short `reason` with no content.
+- The extension now requires VS Code 1.147 or newer (`engines.vscode: ^1.147.0`).
+  `@types/vscode` moves to 1.146.0, the newest version published to npm: there are no
+  1.147 typings yet, and VS Code 1.147 added no extension API of its own.
 - Bitbucket and Jenkins are to be provided as externally installed adapter packs, not built in. Their specs now say
   so and serve as the brief for a pack author. Nothing was added to `packages/adapters`.
 

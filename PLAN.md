@@ -340,7 +340,7 @@ npm on 2026-11-14; re-check with `npm view <pkg> version` when scaffolding.
 | Logging        | `pino@10`                                 | JSON to file, readable in dev                                                |
 | Tests          | `vitest@5`                                | Runs headless                                                                |
 | Language       | `typescript@7.0`                          | Native compiler; fall back to 5.9 only if a dependency's types fail under it |
-| Extension      | `@types/vscode@1.146`                     | Keep `engines.vscode: ^1.146.0` equal to the installed API version           |
+| Extension      | `@types/vscode@1.146`                     | `engines.vscode: ^1.147.0`; npm has no 1.147 types yet                       |
 
 Drizzle is on a 1.0 release candidate; stay on 0.45.x stable until it lands.
 Zod 4 is the current major, so the classifier schema and the HTTP validation
