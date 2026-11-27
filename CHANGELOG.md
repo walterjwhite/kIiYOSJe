@@ -101,6 +101,8 @@ versions while the project is `0.x`).
 
 ### Added
 
+- `PRIVACY.md`: a draft privacy policy (data read, storage, the one egress, Google user data, retention).
+
 - The Digest's Time-sensitive section lists replies that failed to send, or were interrupted by a crash, for 14 days
   (**Send failed**). Check your Sent folder: an interrupted one may have gone out.
 - Migration `0022` adds an index on `events (kind, at)`.
