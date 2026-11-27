@@ -89,10 +89,17 @@ export class Poller {
     this.reason = failure.reason;
     const log = { adapter: this.options.adapter, account: this.options.account };
 
-    if (failure.kind === "not_configured") {
+    if (failure.kind === "not_configured" || failure.kind === "rejected") {
       this.state = "not configured";
-      this.failures = 0;
-      this.nextDelayMs = this.options.pollMs;
+      if (failure.kind === "rejected") {
+        // Each try reaches the provider (an OAuth refresh, an API call), so it backs off; it
+        // still tries, so credentials fixed later are picked up within MAX_BACKOFF_MS.
+        this.failures += 1;
+        this.nextDelayMs = this.backoffMs();
+      } else {
+        this.failures = 0;
+        this.nextDelayMs = this.options.pollMs;
+      }
       if (!this.notConfiguredLogged) {
         logger.info(log, "adapter: not configured, idle");
         this.notConfiguredLogged = true;
@@ -103,8 +110,15 @@ export class Poller {
     this.state = "failing";
     this.failures += 1;
     const backoff = this.backoffMs();
+    // A provider's Retry-After is honoured up to the backoff cap: setTimeout cannot wait longer
+    // than about 24.8 days and fires at once when asked to, so an absurd value must not become 1 ms.
     this.nextDelayMs =
-      failure.kind === "rate_limited" ? Math.max(failure.retryAfterMs, backoff) : backoff;
+      failure.kind === "rate_limited"
+        ? Math.min(
+            Math.max(failure.retryAfterMs, backoff),
+            Math.max(MAX_BACKOFF_MS, this.options.pollMs),
+          )
+        : backoff;
     logger.warn(
       { ...log, failure: failure.kind, retryInMs: Math.round(this.nextDelayMs) },
       "adapter: poll failed, backing off",
