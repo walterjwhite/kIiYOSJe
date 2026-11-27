@@ -20,18 +20,18 @@
 | DB         | `better-sqlite3` + `drizzle-orm`, plain SQL migrations                                                              |
 | Validation | `zod` — one schema for config, HTTP, and LLM structured output                                                      |
 | LLM        | Vercel AI SDK (`ai`, `@ai-sdk/*`), plus ACP over stdio for `kiro-cli`/`copilot`                                     |
-| Logging    | `pino` (JSON; redact paths in `logger.ts` censor tokens, keys, cookies, and auth headers; never log message bodies) |
+| Logging    | `pino` (JSON to `mind.log` in the data directory when `NODE_ENV=production` or `MIND_LOG_JSON=true`, else pretty to stdout; redact paths in `logger.ts` censor tokens, keys, cookies, and auth headers; never log message bodies) |
 | Resilience | `cockatiel`: timeout, retry, circuit breaker, concurrency cap for model calls                                      |
 | Text       | `stemmer` (word forms), `chrono-node` (deadlines), `email-reply-parser` (quotes, signatures), `email-addresses` (headers) |
 | Calendar   | `node-ical` (TZID, recurrence)                                                                                      |
 | Injection  | `@stackone/defender`, pattern layer only                                                                            |
 | Tests      | `vitest`, headless                                                                                                  |
-| UI         | VS Code extension: tree views + webviews, no framework                                                              |
+| UI         | VS Code extension: a thin navigation webview plus webview panels, no framework                                      |
 
 ## Conventions
 
 - Dependency versions are pinned exactly for runtime deps; ranges only where a
-  patch release is safe (`yaml`, `zod`).
+  patch release is safe (`yaml`).
 - Never add a dependency for something the Node standard library already does.
 - Prefer pure functions in `@mind/core` and `@mind/pipeline`; side effects belong
   in adapters, the server, or the extension.
@@ -39,7 +39,8 @@
   including "did nothing and why".
 - Timestamps are ISO-8601 UTC strings in SQLite.
 - Config and credentials live under `~/.config/kIiYOSJe/mind/` (mode 600) and are
-  re-read on mtime change; they are never committed and never bundled.
+  re-read on mtime change (the API token is read once, at start); they are never committed and
+  never bundled.
 - Secrets come from the environment first, then `credentials.yml`. Do not add
   new secret literals, fixtures with real tokens, or committed config.
 

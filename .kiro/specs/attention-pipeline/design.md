@@ -7,7 +7,7 @@ classification and one for drafting when the posture requires it.
 
 ```
 adapter → Signal → dedupe → normalize → match → classify → decide → record
-                                                              ├── Action (proposed/sent)
+                                                              ├── Action (proposed/sending/sent/failed/discarded)
                                                               └── Thought (surface/escalate)
 ```
 
@@ -65,8 +65,9 @@ handles the signal so no message is silently dropped.
 - Unit tests per pure stage (dedupe, normalize, match, guards, ics parsing,
   mappers) with fixtures, no network.
 - Route tests against the Hono app with an in-memory SQLite database.
-- Adapter contract suite (shared fixture stream) remains a known gap; until it
-  exists, adapters are covered by mapper tests plus an unverified live path.
+- The adapter contract suite (`packages/adapters/src/contract`) runs the same cases over every
+  built-in adapter and a pack with a fake `fetch`: missing credentials, 401, 429, 5xx, recovery,
+  `stop()`. Mapper tests cover the field mapping; no live account has been used.
 - Model calls are faked in tests; the real path is exercised only by the demo
   seeder against a configured provider.
 

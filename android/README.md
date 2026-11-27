@@ -23,8 +23,8 @@ server cannot be reached.
    `hostname -I`, or the router's device list). Keep the port to a trusted
    private network.
 
-2. In VS Code: **mind → Devices**. Pick a name and permissions
-   (a phone defaults to `read` + `capture`), then **Show pairing code**.
+2. In VS Code: **mind → Devices**. Press **+ Add new Device**, pick a name and permissions
+   (a phone defaults to `read` + `capture`); the pairing code appears at once.
 
 3. In the app: **Scan pairing QR code**, and point the phone at the code beside
    the six digits. The QR code carries the address *and* the code, so both
@@ -75,7 +75,7 @@ By hand the same two steps are:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The APK lands in `app/build/outputs/apk/debug/`. Minimum SDK 26, target 35.
+The APK lands in `app/build/outputs/apk/debug/`. Minimum SDK 26, target SDK 37.
 The Gradle and Compose versions are pinned in `build.gradle.kts`; update them
 together when the toolchain moves.
 
@@ -93,16 +93,17 @@ in `app/build.gradle.kts`, so a warning fails the build exactly like an error:
 ./gradlew :app:lintDebug          # report: app/build/reports/lint-results-debug.html
 ```
 
-Three checks are deliberately off, each with its reason in the same `lint` block:
+Four checks are deliberately off, each with its reason in the same `lint` block:
 `GradleDependency` (lint flags every new release immediately, and upgrades are a
-separate change), `InsecureBaseConfiguration` (cleartext on a private network is
+separate change), `OldTargetApi` (it starts failing the day a newer Android release
+ships; raising `targetSdk` changes runtime behavior and is its own change), `InsecureBaseConfiguration` (cleartext on a private network is
 the documented tradeoff below) and `MonochromeLauncherIcon` (the themed icon
 lives in `mipmap-anydpi-v33`, but the check only reads the base icon file).
 Everything else must be clean.
 
 CI runs lint, those tests and the debug build on every pull request and main
-push: the `android` job in `.github/workflows/ci.yml` uses JDK 21, the committed
-Gradle wrapper (8.11.1) and SDK 35, and uploads the APK as the
+push: the `android` job in `.github/workflows/ci.yml` uses JDK 21, Gradle 9.9.2
+and Android platform 37.2, and uploads the APK as the
 `android-debug-apk` artifact. It is a lint, compile and unit-test check, not a
 run on a device or emulator.
 

@@ -5,27 +5,34 @@
 # Structure
 
 ```
-packages/core       schema, config, credentials, logger, typed HTTP helpers
+packages/core       schema, config, credentials, settings files, devices, logger, typed HTTP helpers,
+                    data lifecycle (export, purge), migration safety
 packages/pipeline   dedupe → normalize → match → classify → decide → record; charter elicitation
                     eval/ holds labelled fixtures and eval Directions (data only);
                     src/eval/ holds the runner
-packages/adapters   gmail, outlook (Graph), gmessages (Matrix), calendar
+packages/adapters   gmail, outlook (Graph), gmessages (Matrix), calendar, github, jira, google (shared
+                    OAuth), packs (installed adapter packs, run as child processes), poller.ts (shared
+                    polling and backoff), contract/ (the suite every adapter runs)
 packages/server     Hono app, routes, auth, startup
-packages/cli        `mind` client for the local API
+packages/cli        `mind` command: a client for the local API, plus local operations (doctor,
+                    export, purge, orphans, snapshots) that open the database directly
 packages/demo-data  synthetic personas replayed through the real pipeline
-extension           VS Code client: Queue, Thoughts, Signals, Journal, goal charter panel, webviews
+extension           VS Code client: Queue, Digest, Signals, Directions, Learnings, Analytics, Journal,
+                    Devices, Settings, goal and charter panels, webviews
+android             Android client (Kotlin): Queue, approvals, pairing
 directions          operator-authored YAML (source of truth), hot-reloaded
 learnings           operator-authored Markdown notes added to classify and draft prompts
 mockup              standalone HTML/JS design prototype, no build step
-scripts             repo checks with no build step (check-licenses.mjs)
+scripts             build scripts (build-server.sh, build-extension.sh), repo checks with no build step
+                    (check-licenses.mjs, check-secrets.mjs, check-migrations.mjs, check-pr-scope.mjs)
 ```
 
 ## Layering rules
 
 - The pipeline is the only place decisions happen. Adapters never decide, the API
   never decides, the extension never decides.
-- Adapters implement one contract (`start`/`stop`/optional `send`) and are
-  in-process modules. A broken source logs "not configured" and returns; it must
+- Adapters implement one contract (`start`/`stop`/optional `send`) and the built-in ones are
+  in-process modules. An adapter pack is a separate program the server runs as a child process. A broken source logs "not configured" and returns; it must
   never take the other sources down.
 - Routes for the focus set and digest: `GET /goals`, `GET /digest`, and the settings
   routes `/admin/focus`, `/admin/triage`, `/admin/digest`.
@@ -48,5 +55,6 @@ scripts             repo checks with no build step (check-licenses.mjs)
 
 - Commands are prefixed `mind.`; every user-visible string says what it does.
 - Webviews set a strict CSP with a per-render nonce and no remote resources.
-- The token is read from `~/.config/kIiYOSJe/mind/token`; the extension never
-  asks for or stores provider credentials itself.
+- The token is read from `~/.config/kIiYOSJe/mind/token`. The extension never asks for or
+  stores mail, chat, or calendar credentials. The model API key it asks for in
+  **Configure AI Provider** goes straight to the server (`ai.yml`) and is not kept by the extension.

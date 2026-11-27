@@ -50,7 +50,7 @@ date and model.
 
 ## Filing depends on the category
 
-The classify prompt (version 3) returns a category. A signal the model is confident is
+The classify prompt (version 4) returns a category. A signal the model is confident is
 an advert, news, or a newsletter, and that needs nothing back, is filed to the digest.
 A prompt or model change therefore needs the `--live` evaluation. A rise in
 `signal.unfiled` events (the operator moved a filed signal to the Queue) means wrong
@@ -61,7 +61,8 @@ filings.
 - Model unavailable, timing out, or rate limiting: the signal is stored (disposition
   `new`), a `signal.deferred` event records a log-safe reason and the next try, and a
   worker retries it after 1 minute, doubling to at most 1 hour, up to 8 tries, then
-  escalates it with the reason. A rejected key or invalid structure holds it for the
+  escalates it with the reason. Three unexpected failures (`signal.retry_failed`) hand
+  the signal to the operator (`signal.handed_over`) instead of retrying again. A rejected key or invalid structure holds it for the
   operator with confidence 0. Never auto-absorb or auto-send on failure.
 - Structured output is parsed with zod; a parse failure is a recorded outcome,
   not a crash.
@@ -79,5 +80,5 @@ delimited in prompts and covered by the injection corpus.
 
 - Does Direction coverage growth actually raise the ratio?
 - Is literal substring `match()` the main source of catch-all fallthrough
-  (STATUS.md gap #12)? Measure before replacing it.
+  (`match.ts`; STATUS.md lists synonyms as a known gap)? Measure before replacing it.
 - What model size is the minimum for acceptable drafts?

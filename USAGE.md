@@ -108,6 +108,26 @@ automatic links in the window, how many you later unlinked or moved to another
 goal (`corrected`), and the `rate`. Lower is better. It only counts mistakes you
 noticed and fixed.
 
+## Digest
+
+What mind filed instead of putting in the Queue. You pull it, once a day; nothing
+is pushed.
+
+- **For you, news, adverts.** Signals the model was confident need nothing back,
+  grouped. **View signal** opens one. **Acknowledge** says you have seen it and it
+  leaves the Digest. **Move to Queue** turns it into a Thought to act on (and, later,
+  can become a fixture for the evaluation, see the README). **Summarize For you**
+  asks the model for a short summary of up to ten items. **Mark all read** clears
+  the list.
+- **Moved to Trash.** Notification emails whose pull request or issue closed,
+  moved in the last day. **Restore** takes one back out; Gmail keeps Trash 30 days.
+- **Time-sensitive.** Meetings to prepare for (set by `meetings.yml`: your working
+  day, how early, how soon), conversations nobody answered, and goals past or near
+  a deadline, most pressing first. Dismissing an item hides it from here and
+  changes nothing else.
+
+Your interest and mute phrases are set in Settings, Triage (`digest.yml`).
+
 ## Signals
 
 Every signal, inbound and outbound. It defaults to today; use the range buttons to
@@ -119,7 +139,7 @@ different Direction when the match was wrong.
 The rules mind matches signals against. Click a name to open its detail screen,
 use the switch to enable or disable it, and click the handled count to see the
 signals behind it. Fields can be edited in place. New Directions are written as
-YAML under `directions/` (**mind: Edit Directions**).
+YAML in your Directions folder (**mind: New Direction** or **mind: Edit Directions**).
 
 Every edit is written back to that YAML file, so the policy stays reviewable in
 git. The detail screen's **Preview** buttons answer "what would this rule have
@@ -132,12 +152,16 @@ and nothing else — no signal, thought or action is changed.
 
 ## Learnings
 
-Narrow and widen proposals. They are rule-based: a periodic pass counts how often
-drafts were overridden against approved unedited, and proposes a change only when
-that rate crosses a fixed threshold. A model is asked afterwards for a short
-explanation, shown as an Insight, but it never decides a proposal. The
-reclassification log lists signals moved to a different Direction after the first
-match.
+Three things. **Your learnings** are the notes in `learnings/` (see
+`learnings/README.md`). **Suggested changes** are narrow and widen proposals for a
+Direction. They are rule-based: a periodic pass counts how often drafts were
+overridden against approved unedited, and proposes a change only when that rate
+crosses a fixed threshold. A model is asked afterwards for a short explanation,
+shown as an Insight, but it never decides a proposal. Accepting one returns the
+YAML edit to make by hand. A note can also be suggested: after three corrections
+for one Direction in 30 days, the model drafts a note for you to edit and save, or
+reject. The reclassification log lists signals moved to a different Direction
+after the first match.
 
 ## Analytics
 
@@ -204,11 +228,31 @@ A graph of every model call, drawn from the audit log.
 
 ## Settings
 
-- **Display:** which signal fields (subject, Cc, Bcc, HTML body) the Signal Detail
-  screen shows by default.
-- **Auto-link to goals:** on or off, and the minimum confidence from 0.5 to 1.
-  Higher links less often and is wrong less often.
-- **Audio summary:** voice, speed (0.5 to 2), tone (calm, neutral, upbeat), speaker
+Six tabs.
+
+- **Goals & learning.** **Auto-link to goals:** on or off, and the minimum
+  confidence from 0.5 to 1. Higher links less often and is wrong less often.
+  **Learning loop:** the nightly window, the idle trigger, and how long a decided
+  suggestion keeps an identical one away. **Questions and conversations:** whether
+  you review a question before it is sent, and the limits on messages to others.
+- **Channels.** **Adapters:** built-in sources and installed adapter packs, with
+  their state, and switches to enable a pack and to let it send. See
+  `packages/adapters/PACKS.md`.
+- **Triage.** **Focus:** how many goals are in your focus set, when a goal goes
+  stale, how near a deadline counts, how urgent signals interrupt (`breaks`,
+  `never` or `immediately`), and whether one due within a set time always shows.
+  **Meetings:** your working day and when a meeting appears in the Digest.
+  **Adverts, news, and newsletters:** whether mind files them, and the confidence it
+  needs.
+- **Model.** **Model calls:** timeout, retries, circuit breaker, calls at once and
+  per minute. **Decisions:** the confidence margin, and whether the model also checks
+  each message for instructions aimed at mind.
+- **Safety.** **Sending:** the two switches (Directions at `autonomy: send` may send
+  on their own; mind may move mail to Trash). Each shows as locked when
+  `MIND_SEND_ENABLED` or `MIND_MAILBOX_WRITE_ENABLED` is set. **Sensitive topics:**
+  topics whose keywords hold a message for you.
+- **Display & sound.** **Signal fields:** which signal fields (subject, Cc, Bcc,
+  HTML body) the Signal Detail screen shows by default. **Audio summary:** voice, speed (0.5 to 2), tone (calm, neutral, upbeat), speaker
   number for multi-speaker voices, the Piper command, and whether a missing voice
   may be downloaded from huggingface.co. Gender is a property of the voice you
   pick. Each voice has its own license on its model card.

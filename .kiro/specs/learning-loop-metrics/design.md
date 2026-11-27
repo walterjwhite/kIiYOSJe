@@ -2,28 +2,27 @@
 
 ## Computation
 
-A pure function over rows: `weeklyMetrics(rows, tz, now)`. The route and CLI call
-it; nothing else computes the ratio. Inputs: signals (`receivedAt`), Thoughts
-(`createdAt`), actions (absorbed, corrected), Directions (matched or catch-all).
-
-```
-GET /metrics ->
-{ week: { start, signals, thoughts, ratio|null, coverage, falseAbsorbRate },
-  series: [ ...4 weeks... ],
-  warnings: [ "ratio rising while false-absorb rising" ] }
-```
+As designed: a pure function over rows, `weeklyMetrics(rows, tz, now)`, returning the week, a
+4-week series and warnings. **Not built in that form.** What exists: `GET /metrics?window=`
+counts inline in `routes/metrics.ts` and returns `signals`, `thoughts`, `ratio`, `absorbed`,
+`absorbRate`, `overrideRate`, per Direction and per channel counts, and daily volume. The weekly
+arithmetic is `coverage.ts`, behind `GET /metrics/coverage` (absorb rate against Directions in
+force, with `absorbedUnanswered`). There is no `falseAbsorbRate`, `series` or `warnings` field.
 
 ## Corrections
 
-Operator actions that reverse an absorb (reopen, edit a sent-or-drafted answer,
-re-route) write a `correction` event linked to the original action. This is the
-only source for false-absorb rate; no inference from silence.
+As designed: operator actions that reverse an absorb write a `correction` event, the only source
+for false-absorb rate. **Not built.** The reversals are recorded as separate events:
+`action.discarded`, `action.edited`, `signal.reclassified`, `signal.unfiled`, `signal.undone`.
+`overrideRate` counts discarded drafts. Drafts corrected three or more times for one Direction in
+30 days feed the notes the loop drafts (`learning-from-corrections.ts`).
 
 ## Learning loop
 
 `learning-loop.ts` and `learning-insight.ts` produce proposals as data. Proposals
-live in a table with status (`open`, `accepted`, `rejected`) and signal-id
-citations. Acceptance returns a YAML patch; it does not write to the directions
+are stored as `direction.proposal` events, and their answers as
+`direction.proposal.resolved` events; the status shown is `pending`, `accepted`, `rejected` or
+`superseded`. Acceptance returns a YAML patch; it does not write to the directions
 directory or the database.
 
 ## Drafted Directions

@@ -9,10 +9,10 @@ Only official, documented, user-authorized APIs, each with the operator's own cr
 
 | Integration     | API                                                                | Scopes                            | Docs |
 | --------------- | ------------------------------------------------------------------ | --------------------------------- | ---- |
-| Gmail           | Gmail API                                                          | TODO: confirm exact scopes in use | TODO |
-| Outlook         | Microsoft Graph                                                    | TODO                              | TODO |
-| Calendar        | Google Calendar API or an ICS URL the operator provides            | TODO                              | TODO |
-| Jira (read-only) | Jira Cloud REST API v3 on the operator's own site, with their own API token | read access only (TODO: confirm exact scopes) | TODO: record the pages and date checked, see `.kiro/specs/jira-adapter` |
+| Gmail           | Gmail API                                                          | `gmail.modify` (read, drafts, send, Trash; no permanent delete), from `packages/adapters/src/google/auth.ts` | TODO |
+| Outlook         | Microsoft Graph                                                    | `Mail.ReadWrite`, `Mail.Send`, `offline_access` with a refresh token; `.default` with client credentials (`packages/adapters/src/outlook/auth.ts`) | TODO |
+| Calendar        | Google Calendar API or an ICS URL the operator provides            | `calendar` (same Google token as Gmail); none for an ICS URL | TODO |
+| Jira (read-only) | Jira Cloud REST API v3 on the operator's own site, with their own API token | the operator's own account and API token (HTTP Basic); read-only calls (TODO: confirm exact token scopes) | TODO: record the pages and date checked, see `.kiro/specs/jira-adapter` |
 | Google Messages | Matrix client API of the operator's own `mautrix-gmessages` bridge | bridge access token               | TODO |
 | Models          | the operator's configured provider (default: local Ollama)         | n/a                               | TODO |
 

@@ -2,25 +2,31 @@
 
 ## Single choke point
 
-All sends go through one function in the pipeline (`autosend` / the approve path
-in `routes/actions.ts` calling it). Adapters expose `send` but never decide.
-The function:
+All sends go through the gates in `send-gates.ts` and the claim in `send-intent.ts`: the
+automatic path (`autosend`) and the approve path (`routes/actions.ts`). Adapters expose `send`
+but never decide. For one send:
 
-1. Loads the draft and the Direction fresh from the database.
-2. Evaluates gates as a pure function `evaluateGates(input) -> { ok, failed[] }`
-   so each gate is unit-testable on its own.
-3. Writes a `send_intent` (new table, migration) with an idempotency key derived
-   from `thoughtId + draftHash + recipientSet`.
-4. Re-evaluates gates, then calls `adapter.send(draft, idempotencyKey)`.
-5. Records the result on the intent, then writes the `actions` and `events` rows.
+1. The Direction is read fresh from the database.
+2. The gates are evaluated by a pure function that returns `{ allowed, gates, blockedBy }`:
+   `autoSendGates` (five gates) for an automatic send, `approvalGates` (adapter capability, no
+   pause flag, non-empty draft) for an approval. A refusal is recorded as `action.send_blocked`
+   (automatic) or `action.send_refused` (approval), with the gate results and no content.
+3. The action is claimed: one atomic update from `proposed` to `sending` plus an
+   `action.send_intent` event carrying the key `mind-send-<action id>`. No new table.
+4. The gates are read again, then `adapter.send(draft)` is called. The providers take no
+   idempotency key, so the claim is what prevents a duplicate.
+5. The action becomes `sent` or `failed`, and an `action.sent` or `action.failed` event is written.
+
+An approval also carries the `bodyHash` of the draft the operator was shown, and is refused if
+the draft changed since (`draft_changed`, 409) or was edited and no hash was sent (`approval_required`, 428).
 
 ## Idempotency per provider
 
-- Gmail and Graph: store the provider message id on success; on restart look up
-  the Sent folder by a header (`X-Mind-Intent`) before resending.
-- Matrix (gmessages bridge): use the transaction id as the idempotency key.
-- If a provider cannot be queried, the intent is marked `unknown` and surfaces as
-  a Thought for the operator. It is never retried automatically.
+- Built: a send interrupted by a crash is marked `failed` at the next start with an
+  `action.send_interrupted` event. It is never retried automatically, and the operator checks the
+  Sent folder first.
+- Not built: looking up the Sent folder by a header (`X-Mind-Intent`) and using the Matrix
+  transaction id as an idempotency key. The intent is never marked `unknown`.
 
 ## Pause
 

@@ -82,7 +82,7 @@ art in `references.md`, in order of how much they are worth.
 | 2   | **Policy is code** — Directions are YAML in git; a rule can be dry-run before it is enabled                                  | Diffable, revertible, portable, and reviewable in a pull request. Prior art keeps rules  in a database or a vendor UI                                                              | **Shipped**: `POST /directions/preview`, `mind preview`                                        |
 | 3   | **One ledger across channels a mail app cannot follow** — mail + calendar + PRs + SMS                                        | Inbox Zero structurally cannot enter Google Messages; a PR review request is invisible to every mail tool, and a call is invisible to all of them. Calls are the next entry (§2.1) | **Shipped**: `github` adapter added; SMS via the Matrix bridge; several calendars per instance |
 | 4   | **Uncertainty as a first-class state** — `disputed` Thoughts carry the blocker instead of producing a plausible wrong draft  | Competitors resolve ambiguity silently. "I don't know, and here is what would settle it" is the trust posture the send gates already imply                                         | **Shipped**: `decide()` `disputed` path, `thoughts.disputedReason`                             |
-| 5   | **A reproducible eval** — fixture stream + recorded model output → absorb/override report in CI                              | No prior art in this space has an evaluation story. It is also how moves 1 and 2 get checked before real traffic                                                                   | **Planned** (P7)                                                                               |
+| 5   | **A reproducible eval** — fixture stream + recorded model output → absorb/override report in CI                              | No prior art in this space has an evaluation story. It is also how moves 1 and 2 get checked before real traffic                                                                   | **Shipped**: `packages/pipeline/eval`, run in CI with recorded model output; one live run so far (`STATUS.md`) |
 
 Two supporting mechanisms, borrowed and now load-bearing:
 
@@ -98,7 +98,7 @@ Two supporting mechanisms, borrowed and now load-bearing:
 Direction at `autonomy: observe`. Look at:
 
 - absorb rate on **explicit** Directions only — the catch-all is excluded,
-  because "the catch-all matched everything" is not coverage (STATUS gap #8);
+  because "the catch-all matched everything" is not coverage;
 - `absorbedUnanswered` — a rising absorb rate with a rising unanswered count
   means the tool is answering into a void;
 - override rate per Direction — above 20% with five decided actions auto-disables
@@ -128,9 +128,11 @@ draft is approved in the Queue, and `mind doctor` says what is still missing.
 tracking, preview, coverage, undo, explain, GitHub adapter. Specs and status
 updated to match.
 
-**Next:** eval harness (move 5), Direction grouping in the Thoughts tree, the
-`filed` disposition decision (STATUS gap #3), and the adapter contract suite
-(STATUS gap #1) — which matters more now that there are five sources.
+**Built since:** the eval harness (move 5), the `filed` disposition and the Digest,
+the adapter contract suite, a shared poller with backoff, and send gates re-read at
+send time. `STATUS.md` says which of these have run against real accounts.
+
+**Next:** the live observe week.
 
 **Then, by value:** multi-user (§2.1) before call handling. Multi-user changes
 the shape of the metric, so the sooner the per-operator curve exists the less

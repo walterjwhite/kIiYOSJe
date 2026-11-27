@@ -32,9 +32,12 @@ Only the latest release is supported while the project is `0.x`.
 
 ## Design notes for researchers
 
-The server binds to `127.0.0.1`, requires a bearer token on every route, and
-stores config and credentials with mode 600. See `.kiro/steering/security.md` for
-the threat model.
+The server binds to `127.0.0.1` (unless `MIND_BIND_HOST` says otherwise), refuses a
+`Host` that is not `localhost` or an IP address and any request with a browser
+`Origin`, sends no CORS headers, and requires a bearer token on every route except
+device pairing, which takes a one-time code. It stores config and credentials with
+mode 600 and will not start if the token, `credentials.yml` or `ai.yml` is readable
+by others. See `.kiro/steering/security.md` for the threat model.
 
 ## Safe harbor
 

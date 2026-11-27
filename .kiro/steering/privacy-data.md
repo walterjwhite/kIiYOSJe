@@ -13,7 +13,7 @@ egress needs, and let the operator delete or export everything.
 | Data                                 | Location                              | Retention                            | Leaves the machine?                                                                           |
 | ------------------------------------ | ------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- |
 | Signals (normalized message content) | SQLite                                | `MIND_RETENTION_DAYS`                | Only the text of a signal in a classifier or drafting prompt to the configured model provider. A learning run also sends short excerpts (about 300 characters each) of up to 8 recent messages from one sender, with the operator's replies to them, when it drafts a Direction, and of up to 8 corrections for one Direction (the message, the draft mind wrote, and what the operator wrote instead) when it drafts a learning |
-| Thoughts, actions, events            | SQLite                                | same as signals unless kept as audit | No                                                                                            |
+| Thoughts, actions, events            | SQLite                                | rows stay; `actions.original_body` (the first draft kept for learning) is redacted after `MIND_RETENTION_DAYS` | No                                                                                            |
 | Directions                           | `~/.config/kIiYOSJe/mind/directions/` | operator-owned                       | No                                                                                            |
 | Learnings                            | Markdown under `learnings/`           | operator-owned                       | Yes: the text of each applicable learning is added to classifier and drafting prompts         |
 | Goal charter turns                   | SQLite                                | same as signals                      | Yes: operator answers for a linked goal are added to classifier and drafting prompts          |
@@ -31,8 +31,12 @@ egress needs, and let the operator delete or export everything.
 | Open questions on a goal             | SQLite (`goal_questions`)             | same as signals unless kept as audit | Yes, when you press Suggest more: the goal title and notes and about 2,000 characters of one linked signal go to the configured model. Questions you send go out as a reply you approve |
 | Adapter packs                        | `<config dir>/adapters/<id>/`, `adapters.yml` | until you remove them | Only if the pack sends it: a pack is code you installed, mind has not reviewed it and cannot see where it sends what it reads. It gets the messages it reads, the drafts it is asked to send, and its own credentials section, nothing else |
 | Credentials, token                   | `~/.config/kIiYOSJe/mind/`            | until revoked                        | Credentials go only to their own provider                                                     |
-| Logs                                 | stdout / operator's log sink          | operator-owned                       | No, and contain no content                                                                    |
-| Backups                              | operator-chosen path                  | operator-owned                       | No                                                                                            |
+| Logs                                 | `mind.log` in the data directory (JSON mode) or stdout; `server.log` when `scripts/build-server.sh` starts the server | operator-owned; not rotated by mind | No, and contain no content                                                                    |
+| Status file                          | `status.json` in the data directory (mode 600) | rewritten on change; removed by `mind purge` | No. Counts, adapter ids, and flags only                                                       |
+| Backups, snapshots, exports          | `backups/` (nightly copy, 14 kept; `pre-migration-*.db`), `snapshots/` (`mind snapshot`), the file `mind export` writes | operator-owned; `mind purge --all` removes backups and snapshots | No                                                                                            |
+| Paired devices                       | SQLite (`devices`, `pairing_codes`)   | until revoked; codes expire in 10 minutes | No. Only a hash of each device token and pairing code is stored; export leaves the hashes out |
+| Audio summary                        | `data/audio/` (WAV and its text), `data/voices/` | re-made when the summary changes; `mind purge` removes audio | No. A voice model file may be downloaded from huggingface.co once, when the setting allows it; no message content is sent |
+| Other settings                       | `decision.yml`, `autolink.yml`, `audio.yml`, `display.yml`, `notifications.yml` in config | operator-owned | No                                                                                            |
 
 Keep this table current whenever a column, file, or adapter is added.
 
@@ -51,15 +55,19 @@ Keep this table current whenever a column, file, or adapter is added.
 3. **No content in logs, errors, metrics, or issue reports.** Error messages the
    operator may paste into a bug must be safe by construction. A model call's error
    object carries the prompt, so it is logged as type, status, and code only.
-4. **Retention is enforced,** not advisory. The default is finite. Deleting a
-   signal deletes derived content; audit rows keep ids and decisions only.
+4. **Retention is enforced,** not advisory. The default is 30 days. After that a job (every
+   6 hours) replaces the body of a signal, the turns and draft of a charter, and the first
+   draft kept for learning with a redaction marker. The rows stay: sender, subject,
+   summary, decisions, events, and the draft replies in `actions`. `mind purge` removes
+   everything.
 5. **Operator controls:** `mind export`, `mind purge`, backup, and restore exist
    and are tested. Purge removes the database, status file, and caches.
 6. **Provider terms:** before enabling a cloud model, the operator should know
    the provider's data-use terms. Docs state which providers receive content.
 7. **Fixtures and demo data are synthetic.** Never commit real messages, names,
    or addresses, including in screenshots and the demo video.
-8. **Backups inherit sensitivity.** Created with mode 600; the docs say they
+8. **Backups inherit sensitivity.** The `backups/` and `snapshots/` directories are created
+   mode 700, and the pre-migration copy and the export file are mode 600. The docs say they
    contain message content.
 9. **Multi-user is not supported.** Do not add shared-state features without the
    ownership decision recorded.

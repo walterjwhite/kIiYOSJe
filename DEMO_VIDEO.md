@@ -104,10 +104,10 @@ bash scripts/build-extension.sh
 It installs the built `.vsix` into VS Code automatically (`--no-install` to
 package only).
 
-Build and install the Android client (JDK 21, SDK 35):
+Build and install the Android client (JDK 17 or newer, Android SDK platform 37; see `android/README.md`):
 
 ```bash
-cd android && gradle assembleDebug
+cd android && ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -118,7 +118,7 @@ network. This is the one command that binds beyond loopback:
 MIND_BIND_HOST=0.0.0.0 npm run demo:serve
 ```
 
-Then in VS Code: **mind → Devices → name + permissions → Show pairing code**,
+Then in VS Code: **mind → Devices → + Add new Device → name + permissions** (the code appears at once),
 and enter `http://<machine-address>:8787` plus the six digits in the app.
 Grant `read` and `capture` first; grant `send` for the approve/discard part,
 or show a second device that has it.

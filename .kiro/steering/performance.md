@@ -8,7 +8,9 @@
 to an editor and possibly a local model. It must stay quiet on CPU, memory, and
 disk. Performance work is driven by numbers, not guesses: measure, change, measure.
 
-## Budgets (initial targets; replace with measured values from the benchmark)
+## Budgets (initial targets; replace with measured values once a benchmark exists)
+
+None of these is measured yet: there is no benchmark script, so each is a target.
 
 | Measure                                             | Budget                                      |
 | --------------------------------------------------- | ------------------------------------------- |
@@ -23,33 +25,37 @@ Model latency is outside these budgets but is bounded (below).
 
 ## SQLite
 
-- Open with WAL, `foreign_keys=ON`, `busy_timeout`, `synchronous=NORMAL`.
-  Run `PRAGMA optimize` on close and daily.
-- Every list endpoint paginates with a hard cap. No unbounded `SELECT`.
+- Open with WAL, `foreign_keys=ON`, `synchronous=NORMAL`, and `busy_timeout=5000`
+  (`db/client.ts`). `PRAGMA optimize` runs once, at clean
+  shutdown, together with a `wal_checkpoint(TRUNCATE)` (`closeDb`); there is no daily run.
+- List endpoints cap their rows (events 1000, digest 300, resolutions 100, queue a fixed maximum),
+  but `GET /thoughts` and `GET /actions` return every row. Cap them before adding a new list.
 - Index for the queries that exist; check with `EXPLAIN QUERY PLAN`. Indexes
   ship as new migrations.
 - Wrap each signal's writes in one transaction. better-sqlite3 is synchronous:
   keep transactions short and never await inside one.
-- Retention (`MIND_RETENTION_DAYS`) deletes in batches, then `wal_checkpoint`.
-  `VACUUM` only on explicit command or low-activity schedule.
+- Retention (`MIND_RETENTION_DAYS`, default 30) replaces old text with a redaction marker
+  every 6 hours in one synchronous pass. It does not delete rows, batch, or checkpoint.
+  There is no `VACUUM` command.
 
 ## Model calls
 
-- Concurrency cap (default 2), per-call timeout (default 120 s), bounded retry with
-  exponential backoff and jitter (default 2), and a circuit breaker (5 failures in a
+- Concurrency cap (default 1), at most 20 calls a minute, per-call timeout (default 120 s),
+  bounded retry with exponential backoff (default 2), and a circuit breaker (5 failures in a
   row, 60 s). Implemented in `resilience.ts` with `cockatiel`; the operator changes
   them in Settings (`resilience.yml`). Defer, never drop, a signal when the provider
   is unavailable (`deferral.ts`).
 - Dedupe and match before inference; never call the model for a duplicate or for
   a signal a Direction absorbs without needing classification.
-- Truncate and strip quoted history before building prompts. Track token counts.
-- Cloud providers get a daily token ceiling. Local Ollama is the default.
+- Truncate and strip quoted history before building prompts, and fit the message to the
+  context window. Token counts the provider reports are kept in the per-signal trace.
+- A daily token ceiling for cloud providers is not built. Local Ollama is the default.
 - Cache nothing that contains message content outside SQLite.
 
 ## Process
 
-- No work on the event loop that scales with history. Heavy jobs (retention,
-  backup, insight generation) run in small batches with `setImmediate` yields.
+- No work on the event loop that scales with history. Retention currently updates stale rows
+  in one synchronous pass; batching with yields (`setImmediate`) is not built.
 - Adapters poll with backoff and respect provider rate limits and `Retry-After`.
 - Hot-reload of config and directions is mtime-based; do not re-read unchanged files.
 - The extension asks the server for what it displays and caches nothing private.
@@ -59,6 +65,6 @@ Model latency is outside these budgets but is bounded (below).
 
 ## How to change performance-sensitive code
 
-State the metric, the before and after numbers from `scripts/bench.mjs`, and the
-dataset size in the PR. A change that regresses a budget by more than 2x needs a
+State the metric, the before and after numbers, how you measured them (`scripts/bench.mjs`
+does not exist yet), and the dataset size in the PR. A change that regresses a budget by more than 2x needs a
 stated reason.

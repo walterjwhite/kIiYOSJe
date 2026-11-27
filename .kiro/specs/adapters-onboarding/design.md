@@ -3,8 +3,9 @@
 ## Layout
 
 `packages/adapters/src/<source>/` holds `client.ts` (network), `adapter.ts`
-(contract), and pure mapping modules with unit tests. A registry
-(`adapter-registry.ts`) owns lifecycle and `/health` state.
+(contract), and pure mapping modules with unit tests. The registry
+(`pipeline/src/adapter-registry.ts`) owns lifecycle, and `poller.ts` holds the polling loop,
+backoff and the status `/health` shows.
 
 ## State machine per adapter
 
@@ -23,9 +24,9 @@ leaves the credentials file.
 
 | Adapter         | Read                                     | Send                                                      | Notes                                           |
 | --------------- | ---------------------------------------- | --------------------------------------------------------- | ----------------------------------------------- |
-| Gmail           | `gmail.readonly`                         | `gmail.send` or `gmail.compose` only when send is enabled | request send scope only after live verification |
-| Outlook (Graph) | `Mail.Read`                              | `Mail.Send` or draft-only `Mail.ReadWrite`                | draft-then-send flow                            |
-| Calendar        | `calendar.readonly`                      | `calendar.events` only if write is enabled                | ICS URL option needs no OAuth                   |
+| Gmail           | `gmail.modify` (one scope for all)       | same scope                                                | built: wider than the minimum; narrowing is open |
+| Outlook (Graph) | `Mail.ReadWrite`                         | `Mail.Send`                                               | built: requested together, with `offline_access` |
+| Calendar        | `calendar` (same Google token)           | same scope                                                | ICS URL option needs no OAuth                   |
 | Google Messages | Matrix access token on operator's bridge | via bridge                                                | operator installs and runs the bridge           |
 
 Confirm against current provider docs when implementing; scopes change.

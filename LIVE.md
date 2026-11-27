@@ -29,8 +29,9 @@ mind pause                       # optional hard stop for all sends
   blocks it too (HTTP 423).
 - Keep every Direction at `autonomy: observe` or `draft` for the first week.
   `observe` records what it _would_ have done and writes no draft.
-- Full message bodies are kept 30 days (`MIND_RETENTION_DAYS`), then redacted
-  to sender + disposition + match. Set it lower if that matters to you.
+- Full message bodies are kept 30 days (`MIND_RETENTION_DAYS`), then the body is
+  replaced with `[redacted after 30d]`. The row, the sender, the subject and the
+  decision stay. Set the number lower if that matters to you.
 - The only network egress is the model call. Ollama is the default and keeps it
   at zero; a cloud provider is a deliberate choice.
 
@@ -222,7 +223,16 @@ so a reply from the Queue goes back through the same room as an SMS.
 If you are not running the bridge yet, the other three sources still work; SMS is
 the one to add last.
 
-## 6. Day one checklist
+## 6. Jira
+
+Read-only: `canSend` is false. Each poll brings in tickets waiting on you (assigned to
+you, comments, updates on tickets you reported); the first poll looks back seven days.
+Put `site`, `email` and `token` under `jira:` in `credentials.yml` (or `JIRA_SITE_URL`,
+`JIRA_EMAIL` and `JIRA_API_TOKEN`; `accounts:` works as for the other sources). Polling
+every 5 minutes can be changed with `MIND_JIRA_POLL_MS` (at least 60000). Implemented,
+unverified against a live Jira site; see `.kiro/specs/jira-adapter`.
+
+## 7. Day one checklist
 
 ```bash
 npm run dev          # in one terminal; leave it running
@@ -237,7 +247,7 @@ mind doctor          # in another
       catches nothing, the `scope`/`matchPrompt` is wrong, not the model
 - [ ] `mind coverage` returns twelve weeks (mostly empty — that is the baseline)
 
-## 7. Daily rhythm for the week
+## 8. Daily rhythm for the week
 
 1. Open the brief. Read `thoughts.disputed` first: those are the ones the tool
    is confident it _cannot_ answer, and they are where your judgement pays.
@@ -248,13 +258,14 @@ mind doctor          # in another
 4. Weekly: `mind proposals`, accept what you agree with, and hand-edit the YAML —
    the DB row alone would be reverted by the next reload, by design.
 
-## 8. When something looks wrong
+## 9. When something looks wrong
 
 | Symptom                               | First thing to check                                                                                                         |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Nothing arrives from a source         | `mind doctor`; `/health` adapter list; adapter logs (`~/.data/kIiYOSJe/mind/mind.log`)                                       |
-| Everything matches the catch-all      | `mind preview <directionId>` and the Direction's `scope`/`matchPrompt` (STATUS gap #12)                                      |
+| Everything matches the catch-all      | `mind preview <directionId>` and the Direction's `scope`/`matchPrompt` (synonyms are not matched; see Known gaps in STATUS.md)                                      |
 | A decision is inexplicable            | `mind explain <signalId>` — the `signal.processed` event carries intent, confidence, blocker, commitment, guards, and reason |
 | A draft is bad but the match is right | The Direction's `standard`, not the model. Tighten it, then `mind preview`                                                   |
 | The same promise reminds twice        | Should not happen — commitments supersede per thread. If it does, that thread had no `threadId`; check the adapter           |
-| A send happened and should not have   | `mind pause` immediately, then read the `action.sent` event: it records which gates passed                                   |
+| A send happened and should not have   | `mind pause` immediately, then read the `action.send_intent` and `action.sent` events for that action                        |
+| A send did not happen                 | `action.send_refused` (an approval) or `action.send_blocked` (an automatic send) names the closed gates                       |

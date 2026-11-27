@@ -26,20 +26,29 @@ text, and every HTTP request (even from localhost).
 
 1. **Localhost is not a trust boundary.** Any local process and any web page in
    the operator's browser can reach `127.0.0.1`. Require the bearer token on every
-   route, compare it in constant time, validate `Host` against an allowlist
-   (DNS rebinding), reject unexpected `Origin`, and never send CORS headers.
+   route (the one exception is `POST /devices/pair`, which takes a one-time
+   pairing code), compare it in constant time, validate `Host` against an
+   allowlist (DNS rebinding), reject unexpected `Origin`, and never send CORS
+   headers. The Host and Origin check (`host-guard.ts`) runs before the token
+   check; `MIND_ALLOWED_HOSTS` and `MIND_ALLOWED_ORIGINS` extend its allowlists.
 2. **Model output and message text are data.** They may choose a posture within
    what the Direction allows. They never grant autonomy, change a Direction, pick a
    recipient outside the thread, or authorize a send. Bodies are wrapped
    in `<message>` tags with a rule that they are data (`prompt-data.ts`), and known
    override phrasing is held before any model call (`injection.ts`, the pattern layer
-   of `@stackone/defender`). Both lower the chance a model obeys a message. Neither
+   of `@stackone/defender`), as is a message that writes mind's own tag names
+   (`delimiter_escape`). The classify call also asks the configured model whether the text
+   instructs the assistant (`injectionModelCheck` in `decision.yml`, on by default), and a
+   flag holds the signal. These lower the chance a model obeys a message. None of them
    stops one that is fooled and the pattern layer misses paraphrases, so the gates in
    rule 3 are the defense that holds. The injection corpus in the pipeline tests must
    stay green.
-3. **Sends are authorized by the conjunction of gates only.** Adapter capability,
-   `autonomy: send`, the Sending switch or `MIND_SEND_ENABLED` (which wins when set), no
-   pause flag, non-empty draft. Only the operator's own token may change either switch.
+3. **Sends are authorized by the conjunction of gates only.** An automatic send needs
+   adapter capability, `autonomy: send`, the Sending switch or `MIND_SEND_ENABLED` (which
+   wins when set), no pause flag, and a non-empty draft. The operator's approval in the Queue
+   authorizes its own send, so it needs adapter capability, no pause flag, and a non-empty
+   draft (`send-gates.ts`), and it must carry the `bodyHash` of the text shown. Every gate is
+   read again at send time. Only the operator's own token may change either switch.
    Do not add a code path that sends without going through them. Sends are
    idempotent and recorded before the provider call.
 4. **Validate at every boundary** with zod: HTTP bodies, adapter payloads, model
@@ -54,14 +63,19 @@ text, and every HTTP request (even from localhost).
    Prefer read-only until a send path is verified. Missing token means
    "not configured", never an error that stops other adapters.
 9. **Subprocesses** (`kiro-cli`, `copilot`) use argument arrays, never a shell
-   string, with a fixed binary path from config and a scrubbed environment. The ACP
+   string, with the binary named by `MIND_KIRO_BIN` or `MIND_COPILOT_BIN` (default `kiro-cli` or
+   `copilot`, found on `PATH`). The child gets an allowlisted environment (`agentEnv` in
+   `acp.ts`): what a program needs to run and its real home, where the agent keeps its own
+   sign-in, plus only the sign-in variables that agent names. Model keys, provider tokens, and
+   `MIND_*` settings never reach it. The ACP
    client advertises no file, terminal, or tool capability and answers every request
    from the agent itself: a permission request is cancelled, never granted.
 10. **Webviews** use a nonce CSP with `default-src 'none'`, no remote resources,
     and escape all message-derived text. No `innerHTML` with unescaped content.
 11. **Dependencies** are pinned, audited (`npm audit`, dependency review),
     license-checked, and added only when the standard library cannot do the job.
-12. **Supply chain:** workflows have least-privilege tokens, actions are pinned,
+12. **Supply chain:** workflows have least-privilege tokens, actions are pinned to a major
+    version tag (not a commit SHA),
     releases carry provenance and an SBOM, and install scripts are allowlisted
     (`allowScripts` in package.json).
 13. **A model failure is not a judgement.** When the provider is down, slow, or
@@ -79,9 +93,9 @@ text, and every HTTP request (even from localhost).
 | Hostile email instructs the model to send      | pattern hold, data tags, gates, human approval                                                                 | injection corpus, eval harness |
 | Model provider down, slow, or rate limiting    | timeout, retry, breaker, defer and retry                                                                       | resilience and deferral tests  |
 | Sensitive subject answered automatically       | operator topic list holds the message                                                                          | ingest and eval tests          |
-| Web page calls the local API                   | token, Host/Origin checks, no CORS                                                                             | server tests                   |
-| Token or credential file readable by others    | mode check at startup                                                                                          | core tests                     |
-| Replay or crash causes double send             | intent recorded first, idempotency key                                                                         | autosend tests                 |
+| Web page calls the local API                   | token, Host/Origin checks, no CORS                                                                             | host-guard tests               |
+| Token or credential file readable by others    | mode check at startup (`token`, `credentials.yml`, `ai.yml`)                                                   | secret-files tests             |
+| Replay or crash causes double send             | intent recorded first, idempotency key                                                                         | autosend, send-intent tests    |
 | Malicious dependency                           | audit, license check, pinned versions, review                                                                  | CI                             |
 | Agent PR weakens a gate                        | protected paths, CODEOWNERS, human approval                                                                    | agent-guard                    |
 | Provider revokes access                        | degrade to "not configured"                                                                                    | adapter tests                  |

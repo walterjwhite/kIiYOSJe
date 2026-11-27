@@ -35,8 +35,10 @@ design should change, not the prompts.
 
 - New sources default to `observe`: ingest, classify, record what it would have
   done, write nothing.
-- Sending requires the conjunction of adapter capability, `autonomy: send`,
-  `MIND_SEND_ENABLED=true`, and no pause flag. Any one gate stops a send.
+- An automatic send requires the conjunction of adapter capability, `autonomy: send`,
+  the Sending switch (or `MIND_SEND_ENABLED=true`), no pause flag, and a non-empty draft.
+  Any one gate stops it. An approval in the Queue needs adapter capability, no pause flag,
+  and a non-empty draft.
 - Human approval in the Queue is the only place a send is authorized.
 - An empty draft is never auto-sent.
 - A message that mentions one of the operator's sensitive topics (legal, financial,

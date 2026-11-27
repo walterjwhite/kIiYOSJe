@@ -18,7 +18,8 @@
 Semantic versioning, `0.x` until the safety gates, adapters, and migrations are
 verified on live accounts. While `0.x`, a minor bump may break config or the API;
 the changelog says how to migrate. Root and extension `package.json` versions and
-the git tag (`vX.Y.Z`) must match; `release.yml` checks it.
+the git tag (`vX.Y.Z`) must match, and `CHANGELOG.md` must have a `## [X.Y.Z]` heading;
+`release.yml` checks both.
 
 ## Changelog
 

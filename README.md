@@ -24,7 +24,8 @@ the VS Code extension is the only client right now.
   [Audio summary](#audio-summary-piper).
 
 Sources are optional and additive: Gmail, Outlook, Google Calendar, GitHub pull
-requests, and SMS via a self-hosted Google Messages bridge. Each one
+requests and issues, Jira (read-only), and SMS via a self-hosted Google Messages bridge.
+Other sources can be added as adapter packs ([`packages/adapters/PACKS.md`](packages/adapters/PACKS.md)). Each one
 stays idle until its credentials exist, and each can hold several accounts
 belonging to the same person — a signal records which account it came from,
 and a reply leaves from that account. [LIVE.md](LIVE.md) has the setup
@@ -140,6 +141,11 @@ themselves carry no instructions.
   panel: **Details**, **Signals**, and **Charter** — a bounded exchange of at
   most three questions that drafts a Direction at `autonomy: observe` for you
   to preview, accept or abandon.
+- **Digest** — what mind filed instead of queueing: advert, news and newsletter
+  signals you can read once a day, mail moved to Trash because its pull request
+  closed (with **Restore**), and a **Time-sensitive** section for meetings to
+  prepare for, conversations nobody answered, and goals near a deadline. Nothing is
+  pushed.
 - **Signals** — every signal, inbound and outbound; defaults to today, with
   a range control to widen it. Reclassify a signal from here if it matched
   the wrong Direction.
@@ -150,8 +156,9 @@ themselves carry no instructions.
   on it.
 - **Learnings** — your `learnings/*.md` notes (added to the classifier and
   drafter prompts; see `learnings/README.md`), the suggested Direction changes
-  the learning loop works out from what you approved and discarded (it runs once
-  a night, 00:00 to 04:00 by default), and the reclassification log.
+  and notes the learning loop works out from what you approved, discarded and
+  corrected (it runs in a nightly window, 00:00 to 04:00 by default, and when
+  mind has been idle), and the reclassification log.
 - **Analytics** — the coverage curve first: weekly absorb rate against the
   number of Directions in force, with signals absorbed but never answered
   drawn beside it. Then per-Direction rates, the flow diagram and daily
@@ -168,9 +175,12 @@ themselves carry no instructions.
   rotates; enter it on the phone. Each device gets its own credential; revoking
   one, or changing its permissions, takes effect on its next request. The Android client lives in [`android/`](android/);
   CI builds its debug APK and uploads it as an `android-debug-apk` artifact.
-- **Settings** — which signal fields are shown, automatic goal linking (on or
-  off, and the minimum confidence), and the audio summary's voice, speed,
-  tone and Piper command.
+- **Settings** — in tabs. Goals & learning: automatic goal linking, the learning
+  loop window, questions and conversations. Channels: adapters, including installed
+  packs. Triage: the focus set, meetings, and filing of adverts, news and newsletters.
+  Model: model call limits and decision settings. Safety: the Sending switches and
+  sensitive topics. Display & sound: which signal fields are shown, and the audio
+  summary's voice, speed, tone and Piper command.
 
 Each screen is explained in [USAGE.md](USAGE.md): goals, multi-select, the
 transcript and audio, auto-linking, and how to read Model Trace.
@@ -243,15 +253,25 @@ names `demo.db`.
 - `config/display.yml` — which signal fields the extension shows
 - `config/decision.yml` — `confidenceMargin` (0 to 0.2, default 0.05, added to every Direction's threshold) and `injectionModelCheck` (default true: the classify call also asks the model whether a message tries to instruct mind, and a flagged message is held). Also in Settings, Model calls
 - `config/meetings.yml` — when a meeting appears in the Digest: `startTime` and `endTime` (your working day, 24-hour `HH:MM`, defaults `09:00` and `17:00`), `earlyMinutes` (default 60: a meeting starting before your day begins or within this long after it is prepared at the end of the previous working day), `imminentMinutes` (default 120), and `enabled`. Also in Settings, Triage
-- `config/autolink.yml` — automatic goal linking: `enabled`, `threshold`
-- `config/learning.yml` — the nightly window for the learning loop: `windowStart`, `windowEnd` (24-hour `HH:MM`, local time; default `00:00` to `04:00`), and `reproposeAfterDays` (1 to 365, default 30: how long an accepted or rejected suggestion keeps an identical one from coming back). Also in Settings
+- `config/autolink.yml` — automatic goal linking: `enabled`, `threshold` (default 0.8)
+- `config/focus.yml` — the goal focus set: `limit` (1 to 20, default 3), `staleDays` (default 30), `deadlineDays` (default 3), `interruptions` (`breaks`, `never` or `immediately`; default `breaks`), `breakThroughMinutes` (default 30). Also in Settings, Goals & learning
+- `config/triage.yml` — filing to the Digest: `filingEnabled` (default true) and `filingConfidence` (0.5 to 1, default 0.85). Also in Settings, Triage
+- `config/digest.yml` — Digest `interests` and `mute` phrases (up to 100 each)
+- `config/sensitive.yml` — the operator's sensitive topics, each with `name`, `keywords` and `enabled`; a message that matches one is held for you
+- `config/clarify.yml` — conversations with the people a goal's questions go to: `reviewBeforeSend` (default true), `autoAcceptThreshold` (default off), `trustWindow` (20), `maxAgentMessages` (3), `maxAutoPerDay` (10), `expireHours` (72)
+- `config/resilience.yml` — model calls: `timeoutSeconds` (120), `retries` (2), `retryDelayMs` (1000), `breakerFailures` (5), `breakerResetSeconds` (60), `maxConcurrent` (1), `maxPerMinute` (20). Also in Settings, Model
+- `config/adapters.yml` — which installed adapter packs are enabled (none by default)
+- `config/learning.yml` — the nightly window for the learning loop: `windowStart`, `windowEnd` (24-hour `HH:MM`, local time; default `00:00` to `04:00`), and `reproposeAfterDays` (1 to 365, default 30: how long an accepted or rejected suggestion keeps an identical one from coming back). It also runs when mind has been idle: `idleEnabled` (true), `idleMinutes` (10), `minNewDecisions` (5), `minGapMinutes` (60). Also in Settings
 - `config/audio.yml` — voice, speed, tone, speaker, Piper command, voice download
 - `config/sending.yml` — the Sending switches in Settings: `sendEnabled` (Directions at `autonomy: send` may send on their own) and `mailboxWriteEnabled` (mind may move mail to Trash). Both off by default; `MIND_SEND_ENABLED` and `MIND_MAILBOX_WRITE_ENABLED`, when set to `true` or `false`, win and lock the switch
 - `config/directions/` — your Directions (see above)
 - `config/token` — API bearer token
 - `config/paused` — send kill-switch flag
 - `data/mind.db` — database; `data/demo.db` — demo database
-- `data/backups/`, `data/snapshots/` — rotating copies and named archives
+- `data/backups/` — a copy of the database every 24 hours (`mind-<date>.db`, the 14 newest kept) and
+  the copy taken before a migration (`pre-migration-*.db`, never rotated); `data/snapshots/` — named
+  archives from `mind snapshot`
+- `data/eval-candidates.json` — fixture candidates for the evaluation (see Evaluation)
 - `data/voices/` — downloaded Piper voices; `data/audio/` — the rendered
   summary (`summary.wav`) and the text it was made from
 
@@ -260,7 +280,26 @@ Environment overrides: `MIND_AI_PROVIDER`, `MIND_AI_API_KEY`, `MIND_AI_BASE_URL`
 `MIND_SEND_ENABLED`, `MIND_MAILBOX_WRITE_ENABLED`, `MIND_LOG_LEVEL`, `MIND_DIRECTIONS_DIR`, `MIND_DB_PATH`,
 `MIND_ADAPTERS` (set it to `none` to start no live source), `MIND_LEARNINGS_DIR`,
 `MIND_CONFIG_DIR`, `MIND_DATA_DIR`, `MIND_TEST_TOKEN` (honored only under the test runner),
-`MIND_ALLOWED_HOSTS` and `MIND_ALLOWED_ORIGINS` (below).
+`MIND_ALLOWED_HOSTS` and `MIND_ALLOWED_ORIGINS` (below), `MIND_PORT` (1024 to 65535, default 8787),
+`MIND_BIND_HOST` (default `127.0.0.1`; see [`android/README.md`](android/README.md)),
+`MIND_LOG_JSON`, `MIND_DEV_REAL_FIXTURES` (see Evaluation), `MIND_KIRO_BIN` and `MIND_COPILOT_BIN`
+(the `kiro-cli` and `copilot` programs for the ACP providers), `MIND_COPILOT_INTEGRATION_ID`,
+`MIND_GITHUB_POLL_MS` and `MIND_JIRA_POLL_MS` (poll intervals). The provider API key may also come
+from `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`,
+`CEREBRAS_API_KEY` or `GITHUB_COPILOT_TOKEN`. Source credentials have their own variables, listed in
+[`.env.example`](.env.example). `MIND_RETENTION_DAYS` defaults to 30.
+
+**Secret files.** The server will not start if `token`, `credentials.yml` or `ai.yml` is readable by
+group or others. Run `chmod 600` on it; `mind doctor` names the files.
+
+**Your data.** `mind export [file]` writes every table as JSON (mode 600; device token hashes are
+left out). `mind purge` lists what it would delete, and `mind purge --yes` deletes the database,
+status file, rendered audio and fixture candidates; `--all` also deletes backups, snapshots and the
+config directory. Purge refuses to run while the server is up. `mind snapshot [label]`, `mind
+snapshots` and `mind restore <label>` archive and restore the database. `mind orphans [--delete]`
+finds Thoughts nothing refers to. Backups, snapshots and exports hold message content.
+After `MIND_RETENTION_DAYS`, a job (every 6 hours) replaces the body of old signals, charter turns
+and the first draft kept for learning with `[redacted after Nd]`. The rows stay.
 
 **Host and Origin.** The server answers only requests addressed to `localhost` or an IP
 address, and refuses any request that carries a browser `Origin`. That stops a web page from
@@ -274,11 +313,17 @@ a copy to `backups/pre-migration-<time>-<from>-to-<to>.db` in the data directory
 It refuses to start on a database written by a newer version. To roll back, stop the server
 and copy that file over `mind.db`.
 
+**Shutdown.** On SIGINT or SIGTERM the server stops the sources, folds the write-ahead log into
+the database and exits 0. A second signal exits at once.
+
 **Sending.** A send is claimed and recorded before the provider is called, so a double click
 or a retried request sends once. If mind stops mid-send, the next start marks that reply
 failed with an `action.send_interrupted` event; check your Sent folder before writing it
-again. An approval is for the text you were shown: if the draft was edited or steered since,
-the server refuses it and you approve the current text.
+again. An approval is for the text you were shown: the Queue, signal page and Android app send a
+`bodyHash` of the draft, and if the draft was edited or steered since, the server refuses it and you
+approve the current text. An approval without a `bodyHash` is refused for a draft that was edited.
+The gates are read again at send time. A refused approval is recorded as `action.send_refused`; an
+automatic send stopped by a gate is recorded as `action.send_blocked`.
 
 ## Long messages
 
@@ -348,39 +393,50 @@ If outbound traffic goes through an HTTP/HTTPS proxy (`http_proxy`/
 
 ## API
 
-`GET /health`, `GET /brief`, `GET|POST /thoughts`, `PATCH /thoughts/:id`,
-`GET /directions`, `PUT /directions/:id`, `GET /actions`, `PATCH /actions/:id`,
-`POST /actions/:id/send`, `POST /actions/:id/discard`, `POST /signals`,
-`GET /signals`, `PATCH /signals/:id`, `GET /signals/:id/explain`,
-`POST /signals/:id/undo`, `POST /directions/preview`, `GET /metrics`,
-`GET /metrics/signals`, `GET /metrics/coverage`,
-`GET /proposals`, `GET /proposals/:id`, `POST /proposals/run`, `GET /stream/events`
-(`?kindsOnly=1` for kinds only), `GET /events?exclude=<prefix>`, `POST /admin/pause`,
-`POST /admin/resume`, `GET /admin/status`, `GET /admin/ai-config`,
-`PUT /admin/ai-config`, `GET /admin/notifications`,
-`PUT /admin/notifications`, `GET /events`, `GET /queue`, `PUT /queue/order`,
-`PUT /queue/plan`, `GET /queue/:id`, `PUT|DELETE /signals/:id/thought`
-(link a signal to a thought or goal, or unlink it),
-`GET|PUT /admin/display`, `GET|PUT /admin/autolink`, `GET|PUT /admin/audio`,
-`GET /summary` (the transcript), `POST /summary/audio` (render it with Piper),
-`GET /summary/audio` (the WAV). `POST /thoughts` accepts `"state": "goal"` to
-create a goal. Goal charters: `GET|POST /thoughts/:id/charters`,
-`GET /thoughts/:id/charters/:charterId`, and `POST .../ask`, `.../turns`,
-`.../propose`, `.../accept`, `.../abandon`; steering one reply is
-`POST /actions/:id/steer`.
+Every route needs the bearer token (see [Host and Origin](#configuration)). Routes by prefix:
+
+- `GET /health`: process, per-adapter `state` (`ok`, `failing`, `observe`, `not configured`),
+  `lastSuccessAt` and `reason`, model circuit state, and the last pull request resolution pass.
+- `GET /brief`, `GET /summary` (the transcript), `POST /summary/audio` (render it with Piper),
+  `GET /summary/audio` (the WAV).
+- `/thoughts`: `GET`, `POST` (`"state": "goal"` creates a goal), `PATCH /:id`. Goal charters:
+  `GET|POST /:id/charters`, `GET /:id/charters/:charterId`, and `POST .../ask`, `.../turns`,
+  `.../propose`, `.../accept`, `.../abandon`. Open questions: `GET|POST /:id/questions`,
+  `PATCH /:id/questions/:qid`, `POST /:id/questions/suggest`, `POST /:id/questions/ask`;
+  `GET /:id/conversation`.
+- `/goals`: `GET /`, `POST|DELETE /:id/focus`, `POST /:id/prune`, `POST /:id/done`, `DELETE /:id`.
+- `/directions`: `GET /`, `POST /`, `PUT|DELETE /:id`, `GET /source`, `POST /reload`,
+  `POST /preview`.
+- `/actions`: `GET /`, `PATCH /:id`, `POST /:id/send`, `POST /:id/discard`, `POST /:id/steer`.
+  A send body carries the `bodyHash` of the draft the operator approved.
+- `/signals`: `GET /`, `POST /` (returns `disposition`, `signalId`, `thoughtId`, `actionId`, and
+  `reason`), `PATCH /:id`, `GET /:id/explain`, `POST /:id/undo`, `PUT|DELETE /:id/thought` (link or
+  unlink a goal), `PUT|DELETE /:id/reviewed`, `POST /:id/acknowledge`.
+- `/queue`: `GET /`, `PUT /order`, `PUT /plan`, `GET /:id`.
+- `/digest`: `GET /` (filed signals and `timeSensitive` items), `POST /dismiss`, `POST /read`,
+  `POST /:id/unfile`, `POST /summarize`.
+- `/resolutions`: `GET /`, `POST /:id/trash`, `POST /:id/keep`, `POST /:id/restore`.
+- `/metrics`: `GET /`, `/signals`, `/coverage`, `/flow`.
+- `/proposals`: `GET /`, `GET /insights`, `GET /schedule`, `GET /:id`, `POST /run`,
+  `POST /:id/accept`, `POST /:id/reject`. `GET /learnings`.
+- `/events`: `GET /` (`?exclude=<prefix>`), `POST /notes` (the Journal).
+- `/stream`: `GET /signals` and `GET /events` (below).
+- `/adapters`: `GET /`, `POST /inspect`, `POST /install`, `POST /:id/enable`, `POST /:id/disable`,
+  `POST /:id/send`, `DELETE /:id` (built-in sources and adapter packs).
+- `/devices`: `GET /`, `POST /pairing`, `DELETE /pairing/:id`, `POST /pair` (the one route that
+  takes a pairing code instead of a token), `PATCH|DELETE /:id`.
+- `/admin`: `POST /pause`, `/resume`, `/shutdown`, `GET /status`, and `GET|PUT` for `/ai-config`,
+  `/notifications`, `/display`, `/audio`, `/autolink`, `/focus`, `/triage`, `/meetings`, `/digest`,
+  `/resilience`, `/sending`, `/decision`, `/sensitive`, `/clarify`, `/learning`.
 
 `GET /stream/signals` and `GET /stream/events` are Server-Sent Events for other local
 programs (read-only, same bearer token, resume with `Last-Event-ID`, `?since=<ISO>`,
-`?omitBody=1`). The first consumer is a separate extension, Mind Knowledge, which keeps its own
+`?omitBody=1`; on `/stream/events` also `?kindsOnly=1` and `?interval=<ms>`). The first consumer is a separate extension, Mind Knowledge, which keeps its own
 searchable copy of your signals with local embeddings and an `@knowledge` chat. It is a different
 product in a different repository and is not part of this entry. It receives full message bodies
 over this stream, stores them on your machine, and in chat sends retrieved excerpts to whichever
 chat model you pick there. Nothing in mind reads from it yet
 (`.kiro/specs/knowledge-base/tasks.md`).
-
-`POST /signals` returns the full ingest result — `disposition`, `signalId`,
-`thoughtId`, `actionId`, and `reason` — so a caller can follow the ids without
-re-querying by adapter and external id.
 
 ## Tests
 
@@ -400,6 +456,7 @@ npx tsc --build
 node packages/pipeline/dist/eval/cli.js            # text report
 node packages/pipeline/dist/eval/cli.js --json     # JSON report
 node packages/pipeline/dist/eval/cli.js --live     # the configured model; manual, not run in CI
+node packages/pipeline/dist/eval/cli.js --live --only <id>,<id>   # re-check named fixtures
 ```
 
 The report gives surface recall, surface precision, false-absorb rate, direction

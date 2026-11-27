@@ -76,8 +76,9 @@ files by id from the server's list (the webview message carries an id, never a p
 
 ## Not built
 
-- The loop does not write learnings from corrections. That would need its own
-  eval, because it changes prompts from model output.
+- The loop never saves a learning on its own. It drafts a note from repeated corrections
+  (`learning-from-corrections.ts`) and shows it as a suggestion; accepting opens an unsaved
+  file for the operator to edit and save. Whether such notes improve results is not measured.
 - No create or delete of learning files from the extension. Use the editor and git.
 - No per-learning effect measurement. The audit event records which ids were used,
   which is the data a later measurement needs.

@@ -84,7 +84,7 @@ Pack to mind:
 
 ## An example
 
-`examples/hello-pack/` is a pack that emits one made-up ticket. Install it with
+`packages/adapters/examples/hello-pack/` is a pack that emits one made-up ticket. Install it with
 **mind: Install Adapter from Folder…** and choose that folder.
 
 ## Platforms

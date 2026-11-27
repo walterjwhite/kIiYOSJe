@@ -12,6 +12,10 @@ packages/pipeline/src/eval/        code, compiled with the package, covered by t
   runner.ts                        runs fixtures through ingest()
   report.ts                        text and JSON output
   cli.ts                           node packages/pipeline/dist/eval/cli.js [--live] [--json]
+                                   [--only id,id] [--fixtures file]
+  (also src/eval-candidates.ts)    writes candidate fixtures from "Move to Queue" to the data directory
+                                   [--only id,id] [--fixtures file]
+  (also src/eval-candidates.ts)    writes candidate fixtures from "Move to Queue" to the data directory
   eval.test.ts                     the CI guard
 ```
 
