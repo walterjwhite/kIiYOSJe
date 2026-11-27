@@ -29,6 +29,12 @@ versions while the project is `0.x`).
   autonomy (adapter, pause, non-empty) and records them; an empty draft is refused with `action.send_refused`.
 - The server refuses to start when the token, `credentials.yml`, or `ai.yml` can be read by the group or by others, and
   prints the `chmod 600` that fixes it. `mind doctor` shows the same check.
+- The Kiro and Copilot CLI agents run with an allowlisted environment: what a program needs, the real home
+  directory where the agent keeps its sign-in, and for Copilot only its GitHub token variables. Model API keys,
+  provider tokens, and `MIND_*` settings no longer reach them.
+- An unexpected server error answers `{ error: "Internal error", code: "internal_error", ref }` and logs the error
+  type and the same `ref`, never the error's text, which could quote message content. A provider failure answers
+  with its HTTP status only, not the provider's reply or URL.
 - A message that writes one of mind's own data-block tags (`</message>`, `<learnings>`, and the others) is held for you
   as possible prompt injection (pattern `delimiter_escape`), before any model sees it.
 
@@ -40,6 +46,8 @@ versions while the project is `0.x`).
   signal that fails three times for a reason other than the model is handed to you (`signal.handed_over`). Run
   `mind orphans` to see the Thoughts it left, and `mind orphans --delete` (server stopped; a snapshot is taken first)
   to remove them.
+- SQLite now waits up to 5 seconds for a lock (`busy_timeout`) instead of failing at once when a CLI command or a
+  snapshot holds it.
 - Two mailboxes delivering the same message at once no longer log `UNIQUE constraint failed`: the second copy is a
   duplicate and leaves nothing behind.
 
