@@ -1,6 +1,6 @@
 # mind — implementation status
 
-Last updated: 2026-11-26. Measured against [DIRECTION.md](DIRECTION.md) and the specs
+Last updated: 2026-11-26 (review). Measured against [DIRECTION.md](DIRECTION.md) and the specs
 under `.kiro/specs/`. Test counts are not recorded here; run `npm run test:coverage`.
 
 **The short version.** Everything below compiles, and the server, pipeline, and pure
@@ -84,10 +84,37 @@ real mail; that is not a clean baseline. Compare the week against its own first 
   after the Thought was made, on every tick. From 2026-11-23 to 2026-11-26 this left 6,710 Thoughts that nothing
   refers to, which is most of the Thoughts in the operator's database and makes the observe week's signals-per-Thought
   ratio meaningless until they are removed. `mind orphans` lists them; `mind orphans --delete`, with the server
-  stopped, removes them after a snapshot. Not run on the operator's database yet: it deletes data, so it waits for
-  the operator.
+  stopped, removes them after a snapshot. The operator ran it on 2026-11-26; the database now has none.
 - **The same message from two mailboxes at once** raised `UNIQUE constraint failed` (546 log lines). Now the second
   copy is a duplicate.
+
+## Found in review (2026-11-26)
+
+A review of everything changed since 2026-11-25 found these, all fixed with tests:
+
+- **Approving a Gmail, Outlook, or Google Messages draft always failed** (older than this round). The
+  route called the adapter's `send` detached from its object, so the adapter's `this` was undefined,
+  and the action was marked failed. Tests used arrow-function adapters, which hid it.
+- **An injection hold could be absorbed and sent** by a Direction with `confidenceMin: 0` and a margin
+  of 0. Holds now escalate whatever the threshold.
+- **The disclaimer filter dropped the operator's own paragraphs** that used a legal-sounding phrase
+  ("send the legal notice by Friday"), which also skipped the sensitive-topic hold, and it removed a
+  meeting's `Starts:` line when the title said "Legal notice". Now only trailing boilerplate is dropped,
+  and calendar bodies are not normalized.
+- **Retention cleared the "edited" marker** on a draft still waiting for approval, which let it be
+  approved without a fresh look. It now writes the retention marker instead.
+- **Provider error text reached events and logs** on a failed send, and **the first Ctrl-C exited 1**
+  without a clean stop.
+- **A huge `Retry-After` made an adapter poll as fast as it could** (setTimeout fires at once past its
+  limit), rate-limit 403s were read as rejected credentials, and rejected credentials called the
+  provider every interval.
+- **Prompt blocks could be closed by nesting a tag in itself** (`<</x>/x>`), in every block except
+  `<message>`.
+- **Fixture candidates kept the model's wording about the real message**, retried skipped signals on
+  every run, and had no per-run limit.
+- **`mind orphans --delete` could delete a Thought the operator had linked and unlinked**, and did not
+  check that the server was stopped.
+- **A failed automatic send showed nowhere.** It now appears in the Digest.
 
 ## Known gaps
 
@@ -104,13 +131,15 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
    Text that tries to end the block without those exact names (other markup, or plain prose saying "end of message")
    is not detected; the gates hold.
 4. **Forwarded messages and legal disclaimers** are handled by phrase lists, tested on synthetic
-   shapes only. A disclaimer in an unusual wording stays in the text. An Outlook forward with no marker
-   line is read as a forward only when the subject starts with `FW:` or `Fwd:` (`build-vs-buy` 4b).
+   shapes only. A disclaimer in an unusual wording, or one followed by a signature, stays in the text.
+   An Outlook forward with no marker line is read as a forward only when the subject starts with `FW:`
+   or `Fwd:` (`build-vs-buy` 4b).
 5. **Built-in adapters report `ok`, not `observe`,** when every Direction they feed is observe-only: an
    adapter cannot see Directions. Packs report `observe` themselves.
 6. **Meetings** appear in the Digest, not the Queue, and an imminent meeting still does not interrupt
    (`focus-and-triage` requirement 7). The rule has run on synthetic events only; no real calendar has been
-   read through it.
+   read through it. A meeting that is moved or cancelled stays listed at its old time until that time
+   passes: the calendar adapter never retracts an event it has emitted.
 7. **Prompt versions on older actions.** Migration `0020` backfilled `actions.prompt_versions` and
    `model_id` from `signal.processed` events; actions whose event predates recorded prompt versions
    keep them null (on the operator's database, 36 of 162 actions have prompt versions and 51 a model).

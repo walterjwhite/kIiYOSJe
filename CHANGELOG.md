@@ -40,6 +40,36 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Approving a Gmail, Outlook, or Google Messages draft always failed and marked it failed: the send was called
+  detached from the adapter. It is now called on the adapter.
+- A message held for prompt injection is escalated whatever the Direction's threshold; at `confidenceMin: 0` it could
+  have been absorbed and sent.
+- Legal footers are removed only from the end of a message, and only when the paragraph announces a notice or carries
+  two boilerplate phrases. A request that mentions a legal notice keeps its text and its sensitive-topic hold. Calendar
+  event bodies are no longer normalized, so a meeting titled "Legal notice review" keeps its start time.
+- A long forward keeps both its start and its end (where a deadline often is). A forward marker inside a quoted reply
+  chain is no longer read as this message's forward.
+- Retention replaces, instead of clearing, the first draft kept for an edited reply, so a waiting edited draft still
+  needs a fresh approval.
+- A failed send records the error's class and status only, never the provider's text. A send that succeeded is never
+  marked failed by a later error. An undo during a send in progress is refused.
+- The first Ctrl-C stops the server cleanly and exits 0 (it exited 1 before).
+- Request bodies are limited to 2 MiB as they arrive, not only by their `Content-Length`.
+- Adapters: a `Retry-After` beyond the 30-minute ceiling is capped (an absurd one made the adapter poll as fast as it
+  could), Google and GitHub rate limits answered as 403 are treated as rate limits, and rejected credentials back off.
+- Every prompt block escapes its tags instead of deleting them, so nesting a tag inside itself can no longer close the
+  block.
+- Fixture candidates drop the model's free text about the real message, look at five signals per run, use the full
+  signal id, skip redacted signals, and are not re-created after you remove one. Correction notes skip redacted text
+  and stop after three model calls a run.
+- `mind orphans` keeps any Thought an event names (for example one linked to a signal and unlinked), re-checks each
+  delete, and `--delete` refuses while the server runs. `mind export` and `mind orphans` no longer create an empty
+  database when there is none. The "server is running" check treats only a refused connection as stopped.
+- `mind export` writes row by row and sets mode 600 on an existing file.
+- The Digest shows the same meeting from two calendars once, and the spoken summary uses absolute times, so the audio
+  is not marked stale within minutes.
+- The idle learning run also counts edited drafts and signals pulled out of the Digest as new decisions.
+
 - A deferred signal could be retried for ever, writing a new Thought every 30 seconds. It was stored under its
   Message-ID and retried under `adapter:externalId`; when another row held that key, the write failed after the Thought
   was created. Now the retry keeps the stored key, the Thought and the signal are written in one transaction, and a
@@ -65,6 +95,10 @@ versions while the project is `0.x`).
   so and serve as the brief for a pack author. Nothing was added to `packages/adapters`.
 
 ### Added
+
+- The Digest's Time-sensitive section lists replies that failed to send, or were interrupted by a crash, for 14 days
+  (**Send failed**). Check your Sent folder: an interrupted one may have gone out.
+- Migration `0022` adds an index on `events (kind, at)`.
 
 - An adapter contract test suite runs over every built-in adapter and an adapter pack: missing credentials, 401,
   revoked token, 429 with `Retry-After`, 5xx, `stop()`, and `send` only when the adapter can send
