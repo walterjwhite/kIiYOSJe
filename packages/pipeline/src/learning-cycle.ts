@@ -187,7 +187,14 @@ export function scheduledRunDue(db: Db, now: Date, settings: LearningWindow): bo
 }
 
 /** Events that are the operator's decisions, counted toward an idle run. */
-const DECISION_KINDS = ["action.sent", "action.discarded", "signal.reclassified"];
+/** What counts as a new decision for the idle trigger: everything the loop and the correction notes learn from. */
+const DECISION_KINDS = [
+  "action.sent",
+  "action.discarded",
+  "action.edited",
+  "signal.reclassified",
+  "signal.unfiled",
+];
 
 /**
  * True when an idle run is due: the switch is on, no run in the last

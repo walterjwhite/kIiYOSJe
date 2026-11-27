@@ -132,6 +132,10 @@ describe("proposal de-duplication", () => {
     const dir = mkdtempSync(join(tmpdir(), "mind-learning-"));
     const previous = process.env["MIND_CONFIG_DIR"];
     process.env["MIND_CONFIG_DIR"] = dir;
+    // A provider with no key: no model is called, so the test stays offline.
+    writeFileSync(join(dir, "ai.yml"), "provider: openai\n");
+    const savedKey = process.env["OPENAI_API_KEY"];
+    delete process.env["OPENAI_API_KEY"];
     try {
       const db = openTestDb();
       seedNarrowCase(db);
@@ -148,6 +152,7 @@ describe("proposal de-duplication", () => {
     } finally {
       if (previous === undefined) delete process.env["MIND_CONFIG_DIR"];
       else process.env["MIND_CONFIG_DIR"] = previous;
+      if (savedKey !== undefined) process.env["OPENAI_API_KEY"] = savedKey;
       rmSync(dir, { recursive: true, force: true });
     }
   });

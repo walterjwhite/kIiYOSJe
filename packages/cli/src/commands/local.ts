@@ -211,6 +211,15 @@ export async function doctor(): Promise<void> {
   );
 }
 
+/** The commands that read the database must not create an empty one by accident. */
+function openExistingDb(): ReturnType<typeof openDb> {
+  const path = dbPath();
+  if (!existsSync(path)) {
+    throw new Error(`no database at ${path}; start the server once, or set MIND_DB_PATH`);
+  }
+  return openDb();
+}
+
 /**
  * `mind orphans` lists the Thoughts the retry bug left behind (orphan-thoughts.ts), by day.
  * `mind orphans --delete` takes a snapshot first, then deletes them. Stop the server first:
@@ -218,7 +227,7 @@ export async function doctor(): Promise<void> {
  */
 export async function orphans(args: readonly string[]): Promise<void> {
   const remove = args.includes("--delete");
-  const db = openDb();
+  const db = openExistingDb();
   const found = findOrphanThoughts(db);
   print(found);
   if (found.count === 0) {
@@ -244,7 +253,7 @@ export async function orphans(args: readonly string[]): Promise<void> {
 /** `mind export [file]`: every table as JSON, mode 600. Default file: mind-export-<date>.json here. */
 export function exportData(args: readonly string[]): void {
   const out = args[0] ?? `mind-export-${new Date().toISOString().slice(0, 10)}.json`;
-  openDb();
+  openExistingDb();
   const result = exportBundle(getRawDb(), out);
   print(result.tables);
   console.log(`written: ${result.path} (mode 600). It holds your messages: keep it private.`);
