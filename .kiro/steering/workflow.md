@@ -18,20 +18,27 @@ agent judgment alone.
    was applied by a maintainer, that **Acceptance criteria** exist as checkboxes,
    and that the issue is not `security` or `needs-human-decision`. Otherwise it
    removes the label and says why.
-4. **Implement (agent).** The wired-up agent is Gemini CLI, run by
-   `gemini-agent.yml` on a GitHub-hosted runner with the `google-github-actions/run-gemini-cli`
-   action. `agent-intake.yml` starts it when `ai-ready` passes, passing a hash of
-   the approved issue body (an edit before the run stops it). A maintainer can also
-   start it by hand from the Actions tab. The workflow has two jobs:
+4. **Implement (agent).** Two agent workflows share the same two-job shape:
+   - `gemini-agent.yml` runs Gemini CLI directly (the `run-gemini-cli` action
+     has no retry, so the workflow invokes `gemini --yolo` itself) with up to 5
+     attempts and exponential backoff for free-tier quota errors.
+   - `copilot-agent.yml` runs GitHub Copilot CLI (`@github/copilot`) the same
+     way, maintainer-dispatched.
+   Both run on GitHub-hosted runners. `agent-intake.yml` starts
+   `gemini-agent.yml` when `ai-ready` passes, passing a hash of the approved
+   issue body (an edit before the run stops it). A maintainer can also start
+   either workflow by hand from the Actions tab. Each has two jobs:
    - _implement_ runs the model with a read-only token and an allowlist of tools
      (read, edit, list, search, and a fixed set of `npm`, `npx biome`, `npx vitest`,
      `git status`, and `git diff` commands). It cannot push, comment, or open a PR.
      Its output is a patch.
-   - _publish_ never runs the model. It applies the patch, runs the guard scripts
-     from the base branch (protected paths, dependency changes, secrets, at most 60
-     files), then pushes `agent/<issue>-<slug>` and opens a **draft** PR with
-     `Closes #<n>` and `ai-generated`, using a GitHub App token (or a PAT fallback)
-     so CI runs on the PR.
+   - _publish_ never runs the model. It lives in the shared reusable workflow
+     `agent-publish.yml` so every agent gets identical enforcement. It applies
+     the patch, runs the guard scripts from the base branch (protected paths,
+     dependency changes, secrets, at most 60 files), then pushes
+     `agent/<issue>-<slug>` and opens a **draft** PR with `Closes #<n>` and
+     `ai-generated`, using a GitHub App token (or a PAT fallback) so CI runs on
+     the PR.
      Other agents (Kiro, a local tool) use the same branch naming and rules.
      Every agent reads the issue, the linked specs, and the relevant steering files,
      writes the failing test first, and keeps to the issue's scope.
@@ -103,17 +110,49 @@ One-time, by the repository admin:
    `gh secret set APP_PRIVATE_KEY < key.pem`. Fallback: a fine-grained PAT limited
    to this repository (Contents, Pull requests, Issues: write) stored as
    `AGENT_GITHUB_TOKEN`.
-3. **Optional variables:** `GEMINI_CLI_VERSION` (default `0.70.0`), `GEMINI_MODEL`
-   (default: the CLI's own default), `GEMINI_DEBUG`.
+3. **Optional variables:** `GEMINI_CLI_VERSION` (default `0.70.0`; must be an
+   npm version or dist-tag such as `latest` — git refs are not supported),
+   `GEMINI_MODEL` (default: the CLI's own default), `GEMINI_DEBUG`.
 4. Run `scripts/setup-github.sh` for labels, rules, and the `release` environment.
-5. Merge `gemini-agent.yml` to the default branch. `workflow_dispatch` only works
+5. Merge the workflow files to the default branch. `workflow_dispatch` only works
    from the default branch.
+
+The implement job retries Gemini up to 5 times with exponential backoff
+(60s, 120s, 240s, 480s) and resets the working tree between attempts, because
+the free tier loses capacity first under load. `GEMINI_CLI_VERSION`,
+`GEMINI_MODEL`, and `GEMINI_DEBUG` keep their meaning.
+
+### Copilot agent setup
+
+`copilot-agent.yml` does the same job with GitHub Copilot CLI. One-time, by the
+repository admin:
+
+1. **Credentials.** Copilot CLI bills AI usage to a Copilot seat.
+   - Personal repository: create a fine-grained PAT with **Copilot Requests:
+     read** (Account permissions) and store it as the `COPILOT_GITHUB_TOKEN`
+     repository secret. The workflow refuses to run on a personal repo without
+     it, because the built-in `GITHUB_TOKEN` cannot authenticate Copilot CLI
+     there.
+   - Organization repository: no secret needed if the org owner enables
+     **Allow use of Copilot CLI billed to the organization**; the workflow
+     falls back to `GITHUB_TOKEN` automatically.
+   Either way you need a Copilot seat/subscription that includes CLI usage.
+2. **Write identity:** the same GitHub App (`APP_ID` + `APP_PRIVATE_KEY`) or
+   `AGENT_GITHUB_TOKEN` PAT used by the Gemini workflow — the shared publish
+   job needs it.
+3. **Optional variables:** `COPILOT_CLI_VERSION` (empty = latest; set a release
+   version to pin), `COPILOT_MODEL` (empty = account default).
+4. Run it from **Actions → Copilot agent → Run workflow** with an `ai-ready`
+   issue number. It is not wired into `agent-intake.yml`, so `ai-ready` alone
+   still starts Gemini; choose Copilot deliberately per issue.
 
 ### Data and privacy
 
 Issue text, the files the agent reads, and its tool output are sent to Google's
-Gemini API with your key. Google's terms for unpaid API use allow content to be
-used to improve its products (check the current terms). That is acceptable for
+Gemini API with your key, or to GitHub's Copilot service with your Copilot
+seat/token when the Copilot workflow runs. Google's terms for unpaid API use
+allow content to be used to improve its products (check the current terms), and
+Copilot's terms are governed by your Copilot agreement. That is acceptable for
 public code and public issues. Never put credentials, real messages, or personal
 data in an issue, a fixture, or a file the agent might read. This is development
 tooling and does not change the runtime egress rule in `privacy-data.md`.
