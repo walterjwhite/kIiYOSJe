@@ -92,10 +92,18 @@ export function runRetention(db: Db): void {
 
   const charterCount = redactStaleCharters(db, cutoff, marker);
 
-  // The first draft kept for learning from corrections is message-derived text too.
+  // The first draft kept for learning from corrections is message-derived text too. A draft still
+  // waiting for approval keeps it: its presence is what says "edited, approve again" (actions.ts).
+  // The marker replaces the text, so the field stays non-null and the rule still holds.
   db.update(actions)
-    .set({ originalBody: null })
-    .where(and(isNotNull(actions.originalBody), lt(actions.createdAt, cutoff)))
+    .set({ originalBody: marker })
+    .where(
+      and(
+        isNotNull(actions.originalBody),
+        notLike(actions.originalBody, `${redactedPrefix}%`),
+        lt(actions.createdAt, cutoff),
+      ),
+    )
     .run();
 
   if (count === 0 && charterCount === 0) {

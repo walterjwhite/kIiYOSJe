@@ -229,7 +229,7 @@ describe("runRetention: the first draft kept for learning from corrections", () 
       })
       .run();
 
-  it("clears the original draft once it is past the window, and keeps the action", () => {
+  it("replaces the original draft with the marker once it is past the window, and keeps the action", () => {
     const db = openTestDb();
     insertAction(db, "a-old", at(RETENTION_DAYS + 1));
     insertAction(db, "a-new", at(1));
@@ -243,8 +243,28 @@ describe("runRetention: the first draft kept for learning from corrections", () 
         .all()
         .map((a) => [a.id, a]),
     );
-    expect(rows.get("a-old")?.originalBody).toBeNull();
+    expect(rows.get("a-old")?.originalBody).toBe(`[redacted after ${RETENTION_DAYS}d]`);
     expect(rows.get("a-old")?.status).toBe("sent");
     expect(rows.get("a-new")?.originalBody).toBe("What mind first drafted");
+  });
+
+  it("keeps an edited, still-waiting draft marked as edited, so it still needs a new approval", () => {
+    const db = openTestDb();
+    db.insert(actions)
+      .values({
+        id: "a-waiting",
+        kind: "reply",
+        payload: JSON.stringify({ body: "Edited text" }),
+        status: "proposed",
+        adapter: "test",
+        originalBody: "What mind first drafted",
+        createdAt: at(RETENTION_DAYS + 10),
+      })
+      .run();
+    runRetention(db);
+    runRetention(db);
+    const row = db.select().from(actions).all()[0];
+    expect(row?.originalBody).not.toBeNull();
+    expect(row?.originalBody).not.toContain("What mind first drafted");
   });
 });

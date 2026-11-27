@@ -20,6 +20,7 @@ export * from "./learning-settings.js";
 export * from "./logger.js";
 export * from "./orphan-thoughts.js";
 export * from "./resilience-settings.js";
+export * from "./safe-error.js";
 export * from "./schemas.js";
 export * from "./secret-files.js";
 export * from "./sending-settings.js";

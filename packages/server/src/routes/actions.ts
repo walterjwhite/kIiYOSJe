@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
-import type { Db, OutboundDraft } from "@mind/core";
+import type { Db, OutboundDraft, SendResult } from "@mind/core";
 import {
   actions,
+  describeError,
   directions,
   draftHash,
   events,
-  isPaused,
   logger,
   newId,
   signals,
@@ -93,6 +93,10 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
   // POST /actions/:id/send — human approval
   app.post("/:id/send", async (c) => {
     const { id } = c.req.param();
+    // Read the request first: everything from reading the action to claiming it is then
+    // synchronous, so an edit cannot land between the check and the send.
+    const approved = SendActionSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!approved.success) return c.json({ error: "Invalid approval" }, 400);
     const action = db.select().from(actions).where(eq(actions.id, id)).get();
 
     if (!action) return c.json({ error: "Not found" }, 404);
@@ -100,8 +104,6 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
       return c.json({ error: "Action is not in proposed state" }, 409);
 
     // An approval is for the text the operator was shown. Edited text needs a new approval.
-    const approved = SendActionSchema.safeParse(await c.req.json().catch(() => ({})));
-    if (!approved.success) return c.json({ error: "Invalid approval" }, 400);
     const shownHash = approved.data.bodyHash;
     let currentBody = "";
     try {
@@ -174,28 +176,33 @@ export function actionsRouter(db: Db, adapters: AdapterRegistry) {
     }
 
     const now = new Date().toISOString();
-    const sender = adapter.send;
     // One atomic claim, recorded before the provider is called (send-intent.ts). A second
     // request for the same draft finds it already claimed and does not send.
-    // The pause flag is read once more just before the claim, so a pause set while this request
-    // was being checked still stops it.
-    if (isPaused()) {
-      return c.json({ error: "Sends are paused. Run `mind resume` first." }, 423);
-    }
-    if (claimSend(db, id, "user", { adapter: action.adapter, gates: gates.gates }) === null) {
+    const claimed = claimSend(db, id, "user", { adapter: action.adapter, gates: gates.gates });
+    if (claimed === null) {
+      db.insert(events)
+        .values({
+          id: newId(),
+          actor: "user",
+          kind: "action.send_refused",
+          payload: JSON.stringify({ actionId: id, reason: "already_claimed" }),
+        })
+        .run();
       return c.json({ error: "Action is not in proposed state" }, 409);
     }
-    let result: Awaited<ReturnType<typeof sender>>;
+    let result: SendResult;
     try {
-      result = await sender(draft);
+      // Called on the adapter, not detached: the adapters' send methods use `this`.
+      result = await adapter.send(draft);
     } catch (err) {
       markSendFailed(db, id);
+      // The provider's message can quote the recipient or the text: record its class and status only.
       db.insert(events)
         .values({
           id: newId(),
           actor: "user",
           kind: "action.failed",
-          payload: JSON.stringify({ actionId: id, error: String(err) }),
+          payload: JSON.stringify({ actionId: id, error: describeError(err) }),
         })
         .run();
       return c.json({ error: "Send failed" }, 502);

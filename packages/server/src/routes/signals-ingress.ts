@@ -14,25 +14,25 @@
  *              correction alongside override-driven proposals.
  */
 
-import { Hono } from "hono";
-import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, desc, sql } from "drizzle-orm";
-import { acknowledgeSignal, ingest } from "@mind/pipeline";
-import type { AdapterRegistry } from "@mind/pipeline";
+import type { Db, NewSignal, SignalAction } from "@mind/core";
 import {
-  signals,
-  directions,
-  thoughts,
   actions,
+  directions,
   events,
+  LinkThoughtRequestSchema,
   newId,
   parseCommitment,
   ReclassifySignalRequestSchema,
-  LinkThoughtRequestSchema,
   SignalActionSchema,
+  signals,
+  thoughts,
 } from "@mind/core";
-import type { Db, NewSignal, SignalAction } from "@mind/core";
+import type { AdapterRegistry } from "@mind/pipeline";
+import { acknowledgeSignal, ingest } from "@mind/pipeline";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
 
 const NewSignalSchema = z.object({
   adapter: z.string(),
@@ -239,7 +239,10 @@ export function signalsRouter(db: Db, adapters: AdapterRegistry) {
 
     const relatedActions = db.select().from(actions).where(eq(actions.signalId, id)).all();
 
-    const sent = relatedActions.filter((action) => action.status === "sent");
+    // A reply being handed to the provider right now counts as sent: it cannot be called back.
+    const sent = relatedActions.filter(
+      (action) => action.status === "sent" || action.status === "sending",
+    );
     if (sent.length > 0) {
       return c.json(
         {

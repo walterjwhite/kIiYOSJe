@@ -169,7 +169,18 @@ export async function retryDeferred(
       // the operator so one bad row cannot be retried for ever.
       const errorType = err instanceof Error ? err.name : typeof err;
       logger.error({ signalId: row.id, errorType }, "deferred retry failed");
-      recordRetryFailure(db, row.id, errorType);
+      try {
+        recordRetryFailure(db, row.id, errorType);
+      } catch (recordErr) {
+        // Recording must not stop the rest of the batch.
+        logger.error(
+          {
+            signalId: row.id,
+            errorType: recordErr instanceof Error ? recordErr.name : typeof recordErr,
+          },
+          "deferred retry: could not record the failure",
+        );
+      }
     }
   }
   return tried;

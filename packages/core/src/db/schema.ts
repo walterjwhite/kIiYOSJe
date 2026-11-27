@@ -309,10 +309,15 @@ export const pairingCodes = sqliteTable(
 
 // ── events (append-only audit log) ───────────────────────────────────────────
 
-export const events = sqliteTable("events", {
-  id: text("id").primaryKey(),
-  at: text("at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
-  actor: text("actor").notNull(), // "system" | "user"
-  kind: text("kind").notNull(),
-  payload: text("payload").notNull(), // JSON
-});
+export const events = sqliteTable(
+  "events",
+  {
+    id: text("id").primaryKey(),
+    at: text("at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+    actor: text("actor").notNull(), // "system" | "user"
+    kind: text("kind").notNull(),
+    payload: text("payload").notNull(), // JSON
+  },
+  // Most reads pick events by kind, newest first (migration 0022).
+  (t) => [index("events_kind_at_idx").on(t.kind, t.at)],
+);

@@ -26,6 +26,7 @@ import {
   aiConfigured,
   autolinkSettings,
   decisionSettings,
+  describeError,
   effectiveConfidenceMin,
   events,
   isOpenCommitment,
@@ -426,8 +427,14 @@ export async function ingest(
         Math.round((confidenceMin - dir.confidenceMin) * 100) / 100
       } of the ${dir.confidenceMin} threshold`;
     }
-    if (injection) reason = "possible prompt injection";
-    else if (sensitive.length > 0 && disposition === "absorbed") {
+    if (injection) {
+      // Held whatever the Direction says. The zero confidence of INJECTION_HOLD escalates it in
+      // decide() only while the threshold is above 0; a Direction at confidenceMin 0 must not
+      // turn a hostile message into a draft or a send.
+      disposition = "escalated";
+      shouldSend = false;
+      reason = "possible prompt injection";
+    } else if (sensitive.length > 0 && disposition === "absorbed") {
       // A sensitive topic is never absorbed, drafted, or sent. Applied after
       // decide() so the send gates themselves are untouched.
       disposition = "escalated";
@@ -695,8 +702,24 @@ export async function ingest(
         });
       }
       if (claimed && sender?.send) {
+        // Only the provider call is in the try: a failure after it must not mark a sent reply failed.
+        let result: Awaited<ReturnType<NonNullable<typeof sender.send>>> | null = null;
         try {
-          const result = await sender.send(outbound);
+          result = await sender.send(outbound);
+        } catch (err) {
+          markSendFailed(db, actionId);
+          const error = describeError(err);
+          db.insert(events)
+            .values({
+              id: newId(),
+              actor: "system",
+              kind: "action.failed",
+              payload: JSON.stringify({ actionId, autonomous: true, error }),
+            })
+            .run();
+          log.error({ actionId, ...error }, "autonomous send failed");
+        }
+        if (result !== null) {
           markSent(db, actionId, now);
           // A send is not absorption until the other side answers: start the
           // clock the two-sided metric is computed from.
@@ -715,21 +738,6 @@ export async function ingest(
               }),
             })
             .run();
-        } catch (err) {
-          markSendFailed(db, actionId);
-          db.insert(events)
-            .values({
-              id: newId(),
-              actor: "system",
-              kind: "action.failed",
-              payload: JSON.stringify({
-                actionId,
-                autonomous: true,
-                error: String(err),
-              }),
-            })
-            .run();
-          log.error({ err, actionId }, "autonomous send failed");
         }
       }
     }

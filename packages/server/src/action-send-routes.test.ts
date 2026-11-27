@@ -249,3 +249,62 @@ describe("an approval still passes the gates that are not about autonomy", () =>
     expect(intent.gates).toEqual({ adapterCanSend: true, notPaused: true, nonEmpty: true });
   });
 });
+
+describe("an approval with a real, class-based adapter", () => {
+  // Gmail, Outlook, and Google Messages implement send as a method that reads `this`.
+  class MethodAdapter implements Adapter {
+    readonly id = "test";
+    readonly capabilities = { canSend: true, canStream: false };
+    readonly sent: string[] = [];
+    constructor(private readonly fail = false) {}
+    async start() {}
+    async stop() {}
+    async send(draft: OutboundDraft): Promise<SendResult> {
+      if (this.fail) throw new Error("550 mailbox pat@example.test does not exist");
+      this.sent.push(draft.body);
+      return { externalId: "ext" };
+    }
+  }
+
+  function withAdapter(adapter: MethodAdapter) {
+    const sqlite = new Database(":memory:");
+    sqlite.pragma("foreign_keys = ON");
+    const db = drizzle(sqlite, { schema });
+    migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+    const adapters = new AdapterRegistry();
+    adapters.register(adapter);
+    db.insert(actions)
+      .values({
+        id: "a1",
+        kind: "reply",
+        payload: JSON.stringify({ to: ["x@example.test"], threadId: null, body: "Hello." }),
+        status: "proposed",
+        adapter: "test",
+      })
+      .run();
+    return { db, app: buildApp(db, adapters) };
+  }
+
+  it("sends through the adapter's own method", async () => {
+    const adapter = new MethodAdapter();
+    const { db, app } = withAdapter(adapter);
+    expect((await post(app)).status).toBe(200);
+    expect(adapter.sent).toEqual(["Hello."]);
+    expect(db.select().from(actions).get()?.status).toBe("sent");
+  });
+
+  it("records a failed send by class only, without the provider's text", async () => {
+    const { db, app } = withAdapter(new MethodAdapter(true));
+    expect((await post(app)).status).toBe(502);
+    const failed = db
+      .select()
+      .from(events)
+      .all()
+      .find((e) => e.kind === "action.failed");
+    expect(JSON.parse(failed?.payload ?? "{}")).toEqual({
+      actionId: "a1",
+      error: { errorType: "Error" },
+    });
+    expect(failed?.payload).not.toContain("pat@example.test");
+  });
+});

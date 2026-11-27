@@ -140,14 +140,16 @@ const STOP_TIMEOUT_MS = 5_000;
 function installShutdown(adapters: AdapterRegistry, packs: { stopAll(): Promise<void> }): void {
   let stopping = false;
   const stop = async (signal: NodeJS.Signals) => {
+    // A second signal while stopping means "now".
     if (stopping) process.exit(1);
     stopping = true;
     logger.info({ signal }, "shutting down");
     const within = (p: Promise<unknown>) =>
       Promise.race([p, new Promise((resolve) => setTimeout(resolve, STOP_TIMEOUT_MS).unref())]);
+    // Promise.resolve().then(...) turns a synchronous throw from a stop() into a rejection.
     await Promise.allSettled([
-      within(packs.stopAll()),
-      ...adapters.all().map((a) => within(a.stop())),
+      within(Promise.resolve().then(() => packs.stopAll())),
+      ...adapters.all().map((a) => within(Promise.resolve().then(() => a.stop()))),
     ]);
     try {
       closeDb(getRawDb());
@@ -160,9 +162,6 @@ function installShutdown(adapters: AdapterRegistry, packs: { stopAll(): Promise<
     logger.info("stopped");
     process.exit(0);
   };
-  process.once("SIGINT", (s) => void stop(s));
-  process.once("SIGTERM", (s) => void stop(s));
-  process.on("SIGINT", () => {
-    if (stopping) process.exit(1);
-  });
+  process.on("SIGINT", (s) => void stop(s));
+  process.on("SIGTERM", (s) => void stop(s));
 }

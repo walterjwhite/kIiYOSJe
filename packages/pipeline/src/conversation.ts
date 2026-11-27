@@ -18,12 +18,13 @@
  * recipient (always the person asked) or authorize a send.
  */
 
-import type { Adapter, Db, NewSignal, OutboundDraft } from "@mind/core";
+import type { Adapter, Db, NewSignal, OutboundDraft, SendResult } from "@mind/core";
 import {
   actions,
   aiConfigured,
   type ClarifySettings,
   clarifySettings,
+  describeError,
   directions,
   events,
   goalConversations,
@@ -606,8 +607,17 @@ export async function handleConversationReply(
       gates: gates.gates,
     }) !== null
   ) {
+    let result: SendResult | null = null;
     try {
-      const result = await adapter.send(outbound);
+      result = await adapter.send(outbound);
+    } catch (err) {
+      // Back to the Queue for the operator (conversations requirement 5: a send that fails stays
+      // proposed). The operator decides whether to send it; the event says the automatic try failed.
+      releaseSend(db, actionId);
+      logger.warn({ ...describeError(err) }, "conversation: automatic send failed");
+      event(db, "conversation.auto_send_failed", { conversationId: convo.id, actionId });
+    }
+    if (result !== null) {
       markSent(db, actionId, now);
       db.update(signals).set({ reviewedAt: now }).where(eq(signals.id, signalId)).run();
       onConversationMessageSent(db, actionId, now, settings);
@@ -618,11 +628,6 @@ export async function handleConversationReply(
         externalId: result.externalId,
         closing,
       });
-    } catch (err) {
-      // Left proposed: the operator sees it in the Queue and can send it.
-      releaseSend(db, actionId);
-      logger.warn({ error: describeModelError(err) }, "conversation: automatic send failed");
-      event(db, "conversation.auto_send_failed", { conversationId: convo.id, actionId });
     }
   }
   return {

@@ -6,17 +6,21 @@
 
 import { HttpError, logger, ValidationError } from "@mind/core";
 import type { Context, MiddlewareHandler } from "hono";
+import { bodyLimit as honoBodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 
-const MAX_BODY_BYTES = 2 * 1024 * 1024;
+export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
-export const bodyLimit: MiddlewareHandler = async (c, next) => {
-  const declared = Number(c.req.header("content-length") ?? "0");
-  if (declared > MAX_BODY_BYTES) {
+/**
+ * Caps every request body at 2 MiB. Hono's limiter counts the bytes as they arrive, so a request
+ * with no Content-Length (chunked) or one that understates it is stopped too.
+ */
+export const bodyLimit: MiddlewareHandler = honoBodyLimit({
+  maxSize: MAX_BODY_BYTES,
+  onError: () => {
     throw new ValidationError("request body too large");
-  }
-  await next();
-};
+  },
+});
 
 export function errorResponse(err: Error, c: Context): Response {
   // Hono's validators throw HTTPException for malformed or invalid bodies.
