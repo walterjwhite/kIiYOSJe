@@ -25,6 +25,7 @@ import {
   resume,
   SERVER_HOST,
   SERVER_PORT,
+  serverBindHost,
   snapshot,
   tokenPath,
 } from "@mind/core";
@@ -230,6 +231,11 @@ export async function orphans(args: readonly string[]): Promise<void> {
     );
     return;
   }
+  if (await serverIsRunning()) {
+    throw new Error(
+      "the server is running; stop it first (Ctrl-C where `mind start` runs, or mind: Stop Server in the editor)",
+    );
+  }
   const path = await snapshot("before-orphan-cleanup");
   console.log(`snapshot written: ${path}`);
   console.log(`removed ${deleteOrphanThoughts(db)} orphan Thoughts`);
@@ -244,14 +250,21 @@ export function exportData(args: readonly string[]): void {
   console.log(`written: ${result.path} (mode 600). It holds your messages: keep it private.`);
 }
 
+/**
+ * True unless the server's port refuses the connection. A slow answer or a timeout counts as
+ * running: a busy server is still writing the database. The address is the one the server binds.
+ */
 async function serverIsRunning(): Promise<boolean> {
+  const bound = serverBindHost();
+  const host = bound === "0.0.0.0" || bound === "::" ? SERVER_HOST : bound;
   try {
-    await fetch(`http://${SERVER_HOST}:${SERVER_PORT}/health`, {
-      signal: AbortSignal.timeout(1_000),
+    await fetch(`http://${host.includes(":") ? `[${host}]` : host}:${SERVER_PORT}/health`, {
+      signal: AbortSignal.timeout(3_000),
     });
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    const code = (err as { cause?: { code?: unknown } }).cause?.code;
+    return code !== "ECONNREFUSED";
   }
 }
 

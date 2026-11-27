@@ -8,7 +8,8 @@
  *   - no signal and no action refers to it, and it is no goal's parent;
  *   - it has no charter, question, or conversation;
  *   - it is not a goal and not closed;
- *   - the operator did not create it (no `thought.created` event names it);
+ *   - no event names it (`thoughtId` or `goalId`): the operator did not create it by hand, link
+ *     a signal to it, or act on it;
  *   - it has a Direction, which ingest always sets and a hand-made Thought may not.
  */
 
@@ -24,10 +25,20 @@ const ORPHAN_WHERE = sql`
   and not exists (select 1 from charters h where h.thought_id = t.id)
   and not exists (select 1 from goal_questions q where q.thought_id = t.id)
   and not exists (select 1 from goal_conversations v where v.thought_id = t.id)
-  and not exists (
-    select 1 from events e
-    where e.kind = 'thought.created' and json_valid(e.payload)
-      and json_extract(e.payload, '$.thoughtId') = t.id
+  and not exists (select 1 from named n where n.id = t.id)
+`;
+
+/**
+ * Every Thought id any event names. Built once per query as a common table expression, so the
+ * events are read once rather than once per Thought.
+ */
+const NAMED = sql`
+  with named(id) as (
+    select json_extract(payload, '$.thoughtId') from events
+      where json_valid(payload) and json_extract(payload, '$.thoughtId') is not null
+    union
+    select json_extract(payload, '$.goalId') from events
+      where json_valid(payload) and json_extract(payload, '$.goalId') is not null
   )
 `;
 
@@ -39,7 +50,7 @@ export interface OrphanSummary {
 
 export function findOrphanThoughts(db: Db): OrphanSummary {
   const byDay = db.all<{ day: string; count: number }>(
-    sql`select substr(t.created_at, 1, 10) as day, count(*) as count from thoughts t where ${ORPHAN_WHERE} group by day order by day`,
+    sql`${NAMED} select substr(t.created_at, 1, 10) as day, count(*) as count from thoughts t where ${ORPHAN_WHERE} group by day order by day`,
   );
   return { count: byDay.reduce((n, d) => n + d.count, 0), byDay };
 }
@@ -50,14 +61,21 @@ export function deleteOrphanThoughts(db: Db, batch = 500): number {
   for (;;) {
     const ids = db
       .all<{ id: string }>(
-        sql`select t.id as id from thoughts t where ${ORPHAN_WHERE} limit ${batch}`,
+        sql`${NAMED} select t.id as id from thoughts t where ${ORPHAN_WHERE} limit ${batch}`,
       )
       .map((r) => r.id);
     if (ids.length === 0) break;
+    // Checked again as it is deleted, in case something started to refer to it meanwhile.
+    let removed = 0;
     db.transaction((tx) => {
-      for (const id of ids) tx.run(sql`delete from thoughts where id = ${id}`);
+      for (const id of ids) {
+        removed += tx.run(
+          sql`${NAMED} delete from thoughts where id = ${id} and id in (select t.id from thoughts t where ${ORPHAN_WHERE})`,
+        ).changes;
+      }
     });
-    total += ids.length;
+    total += removed;
+    if (removed === 0) break;
   }
   if (total > 0) {
     db.run(

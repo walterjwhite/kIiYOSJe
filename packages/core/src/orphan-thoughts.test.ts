@@ -86,3 +86,25 @@ describe("orphan Thoughts", () => {
     expect(deleteOrphanThoughts(db)).toBe(0);
   });
 });
+
+describe("a Thought the operator touched is never an orphan", () => {
+  it("keeps a Thought an event names, such as one linked to a signal and then unlinked", () => {
+    const { db, sqlite } = openTestDb();
+    thought(sqlite, "linked-then-unlinked");
+    sqlite.exec(`INSERT INTO events (id, actor, kind, payload) VALUES
+      ('e1', 'user', 'signal.thought_linked', '{"signalId":"s9","thoughtId":"linked-then-unlinked","createdThought":true}'),
+      ('e2', 'user', 'signal.thought_unlinked', '{"signalId":"s9","thoughtId":"linked-then-unlinked"}')`);
+    thought(sqlite, "a-goal-event", { state: "active" });
+    sqlite.exec(
+      `INSERT INTO events (id, actor, kind, payload) VALUES ('e3', 'user', 'goal.done', '{"goalId":"a-goal-event"}')`,
+    );
+    thought(sqlite, "orphan");
+
+    expect(findOrphanThoughts(db).count).toBe(1);
+    expect(deleteOrphanThoughts(db)).toBe(1);
+    expect(sqlite.prepare("SELECT id FROM thoughts ORDER BY id").all()).toEqual([
+      { id: "a-goal-event" },
+      { id: "linked-then-unlinked" },
+    ]);
+  });
+});

@@ -10,7 +10,7 @@
  *   closeDb       checkpoints the WAL, runs PRAGMA optimize, and closes, for a clean shutdown.
  */
 
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fchmodSync, openSync, rmSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import type Database from "better-sqlite3";
 import { backupDir, configDir, dataDir, dbPath, snapshotDir, statusPath } from "./config.js";
@@ -40,34 +40,43 @@ function userTables(sqlite: Database.Database): string[] {
   ).map((r) => r.name);
 }
 
+/**
+ * Written row by row, so a large database is never held in memory or in one string. The file is
+ * created readable by the operator only, and an existing file is set to that mode before writing.
+ */
 export function exportBundle(
   sqlite: Database.Database,
   path: string,
   now = new Date(),
 ): ExportResult {
-  const tables: Record<string, unknown[]> = {};
   const counts: Record<string, number> = {};
-  for (const name of userTables(sqlite)) {
-    // The name comes from sqlite_master, not from input.
-    const rows = sqlite.prepare(`SELECT * FROM "${name.replace(/"/g, '""')}"`).all() as Array<
-      Record<string, unknown>
-    >;
-    const omit = OMITTED[name] ?? [];
-    tables[name] = rows.map((row) => {
-      const copy = { ...row };
-      for (const column of omit) delete copy[column];
-      return copy;
+  const fd = openSync(path, "w", 0o600);
+  try {
+    fchmodSync(fd, 0o600);
+    const write = (s: string) => writeSync(fd, s);
+    write(
+      `{\n  "format": "mind-export",\n  "version": ${EXPORT_FORMAT_VERSION},\n  "exportedAt": ${JSON.stringify(
+        now.toISOString(),
+      )},\n  "note": "Holds your messages and decisions. Keep it private.",\n  "tables": {`,
+    );
+    userTables(sqlite).forEach((name, ti) => {
+      // The name comes from sqlite_master, not from input.
+      const statement = sqlite.prepare(`SELECT * FROM "${name.replace(/"/g, '""')}"`);
+      const omit = OMITTED[name] ?? [];
+      write(`${ti === 0 ? "" : ","}\n    ${JSON.stringify(name)}: [`);
+      let n = 0;
+      for (const row of statement.iterate() as Iterable<Record<string, unknown>>) {
+        for (const column of omit) delete row[column];
+        write(`${n === 0 ? "" : ","}\n      ${JSON.stringify(row)}`);
+        n += 1;
+      }
+      write(n === 0 ? "]" : "\n    ]");
+      counts[name] = n;
     });
-    counts[name] = rows.length;
+    write("\n  }\n}\n");
+  } finally {
+    closeSync(fd);
   }
-  const bundle = {
-    format: "mind-export",
-    version: EXPORT_FORMAT_VERSION,
-    exportedAt: now.toISOString(),
-    note: "Holds your messages and decisions. Keep it private.",
-    tables,
-  };
-  writeFileSync(path, `${JSON.stringify(bundle, null, 2)}\n`, { mode: 0o600 });
   return { path, tables: counts };
 }
 

@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -67,6 +68,16 @@ describe("exportBundle", () => {
     expect(bundle.tables.devices[0]).toMatchObject({ id: "d1", name: "phone" });
     expect(JSON.stringify(bundle)).not.toContain("fake-hash-value");
     expect(Object.keys(bundle.tables)).not.toContain("__drizzle_migrations");
+  });
+
+  it("makes an existing file private before writing to it", () => {
+    const sqlite = fileDb(join(root, "data", "mind.db"));
+    const out = join(root, "old-export.json");
+    writeFileSync(out, "stale");
+    chmodSync(out, 0o644);
+    exportBundle(sqlite, out);
+    expect(statSync(out).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(readFileSync(out, "utf8")).format).toBe("mind-export");
   });
 });
 
