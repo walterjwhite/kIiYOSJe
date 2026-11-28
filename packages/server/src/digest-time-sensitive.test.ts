@@ -47,6 +47,7 @@ interface Item {
   kind: string;
   level: string;
   title: string;
+  goalTitle: string | null;
 }
 const items = async (app: S["app"]) =>
   ((await (await app.request("/digest")).json()) as { timeSensitive: Item[] }).timeSensitive;
@@ -115,9 +116,9 @@ describe("/digest time-sensitive items", () => {
       })
       .run();
     const found = await items(app);
-    expect(found.map((i) => [i.kind, i.level])).toEqual([
-      ["thought", "overdue"],
-      ["conversation", "soon"],
+    expect(found.map((i) => [i.kind, i.level, i.goalTitle])).toEqual([
+      ["thought", "overdue", "Send the form"],
+      ["conversation", "soon", "Book the venue"],
     ]);
   });
 

@@ -157,6 +157,9 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
    marked Now. Each item SHALL say its level and kind in words, never by colour alone.
 5. An item SHALL be removable with Dismiss, which records `digest.dismissed` with the item id
    and changes nothing else. A dismissed item does not return.
+5a. Clicking an item SHALL open its signal, or its goal when it has no signal. When the goal's
+   name is not already the item's title, it SHALL sit on the right of the card and open the
+   goal.
 6. The section SHALL be pulled, never pushed: nothing is sent, notified, or counted.
 7. Meetings SHALL be switchable off (`enabled`), and all four settings SHALL be edited in
    Settings, Triage, Meetings, and through `GET` and `PUT /admin/meetings`.

@@ -10,6 +10,7 @@ const item = (over: Partial<TimeSensitiveView>): TimeSensitiveView => ({
   at: "2026-11-25T08:00:00.000Z",
   signalId: "m1",
   thoughtId: null,
+  goalTitle: null,
   ...over,
 });
 
@@ -55,6 +56,35 @@ describe("renderTimeSensitive", () => {
     expect(html).toContain('data-action="goal" data-id="t3"');
     expect(html).not.toContain('data-action="queue"');
     expect(html.match(/data-action="dismiss"/g)).toHaveLength(3);
+  });
+
+  it("names the goal on the right when the title does not already say it", () => {
+    const html = renderTimeSensitive([
+      item({
+        kind: "conversation",
+        signalId: null,
+        thoughtId: "t2",
+        id: "conversation:c",
+        title: "No reply from pat@example.com",
+        goalTitle: "Book the venue",
+      }),
+      item({
+        kind: "thought",
+        signalId: null,
+        thoughtId: "t3",
+        id: "thought:t3",
+        title: "Renew passport",
+        goalTitle: "Renew passport",
+      }),
+    ]);
+    // The conversation card shows the goal name beside it, opening the goal.
+    expect(html).toContain(
+      'data-action="goal" data-id="t2" title="Open the goal this item is about">Book the venue</button>',
+    );
+    // The deadline card's title already is the goal name: it is not repeated.
+    expect(html.match(/Renew passport/g)).toHaveLength(1);
+    // Both cards still open their goal when clicked.
+    expect(html.match(/class="clickable" data-action="goal"/g)).toHaveLength(2);
   });
 
   it("escapes text that came from a message", () => {

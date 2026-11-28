@@ -32,6 +32,8 @@ export interface TimeSensitiveItem {
   readonly at: string;
   readonly signalId: string | null;
   readonly thoughtId: string | null;
+  /** The goal the item is about, when it has one. The Digest shows it beside the card. */
+  readonly goalTitle: string | null;
 }
 
 const MINUTE = 60_000;
@@ -179,6 +181,7 @@ export function meetingItems(
       at: start.toISOString(),
       signalId: event.id,
       thoughtId: null,
+      goalTitle: null,
     });
   }
   return items;
@@ -216,6 +219,7 @@ export function expiredConversationItems(
       at: c.expiredAt,
       signalId: null,
       thoughtId: c.thoughtId,
+      goalTitle: c.goalTitle,
     };
   });
 }
@@ -245,6 +249,7 @@ export function dueThoughtItems(rows: readonly DueThought[], now: Date): TimeSen
       at: new Date(due).toISOString(),
       signalId: null,
       thoughtId: t.id,
+      goalTitle: t.title,
     });
   }
   return items;
@@ -272,5 +277,6 @@ export function failedSendItems(rows: readonly FailedSend[]): TimeSensitiveItem[
     at: r.at,
     signalId: r.signalId,
     thoughtId: null,
+    goalTitle: null,
   }));
 }

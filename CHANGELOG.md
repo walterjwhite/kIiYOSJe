@@ -139,8 +139,9 @@ versions while the project is `0.x`).
   so and serve as the brief for a pack author. Nothing was added to `packages/adapters`.
 - The Queue's "Needs a look" section is split: goals a new signal brought back sit under "New signal arrived" with no
   per-goal "Why" line, and the Digest gains a "New signals" section listing the actual signals — click one for its
-  details, or the goal name on the right for the goal. The Time-sensitive cards no longer offer "Open Queue"; an item
-  with a goal opens the goal instead.
+  details, or the goal name on the right for the goal. Time-sensitive cards no longer offer "Open Queue" or "Open
+  goal": clicking the card opens its signal (or its goal when there is no signal), and the goal's name sits on the
+  right of the card, opening the goal.
 - The goal detail header gains Done and Focus/Later buttons next to Delete (renamed from "Delete goal"), sharing the
   Queue's confirmations.
 

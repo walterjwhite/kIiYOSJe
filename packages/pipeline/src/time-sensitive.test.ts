@@ -125,7 +125,12 @@ describe("expiredConversationItems", () => {
       ],
       at(24, 12),
     );
-    expect(item).toMatchObject({ id: "conversation:c1", kind: "conversation", thoughtId: "t1" });
+    expect(item).toMatchObject({
+      id: "conversation:c1",
+      kind: "conversation",
+      thoughtId: "t1",
+      goalTitle: "Book the venue",
+    });
     expect(item?.title).toContain("pat@example.com");
     expect(item?.detail).toContain("Book the venue");
     expect(item?.detail).toContain("4 d");
@@ -165,6 +170,7 @@ describe("sortTimeSensitive", () => {
       at,
       signalId: null,
       thoughtId: null,
+      goalTitle: null,
     });
     const sorted = sortTimeSensitive([
       mk("soon-1", "soon", "2026-11-25T08:00:00Z"),

@@ -11,6 +11,8 @@ export interface TimeSensitiveView {
   at: string;
   signalId: string | null;
   thoughtId: string | null;
+  /** The goal the item is about, when it has one. The card's title may already say it. */
+  goalTitle: string | null;
 }
 
 /** What each badge says. The wording carries the meaning, so colour is never the only signal. */
@@ -31,20 +33,37 @@ const KIND: Record<TimeSensitiveView["kind"], string> = {
 export function renderTimeSensitive(items: readonly TimeSensitiveView[]): string {
   if (items.length === 0) return "";
   const cards = items.map((item) => {
+    // A value this version does not know is shown plainly rather than breaking the Digest.
+    const level = LEVEL[item.level] ?? { text: "Time-sensitive", css: "info" };
+    // Clicking the card opens the signal, or the goal when there is no signal. Buttons inside
+    // still win: the page's click handler takes the closest data-action.
+    const cardAction =
+      item.signalId !== null
+        ? `data-action="open" data-id="${esc(item.signalId)}"`
+        : item.thoughtId !== null
+          ? `data-action="goal" data-id="${esc(item.thoughtId)}"`
+          : "";
     const open =
       item.signalId !== null
         ? `<button data-action="open" data-id="${esc(item.signalId)}">${item.kind === "send" ? "View signal" : "View event"}</button>`
-        : item.thoughtId !== null
-          ? `<button data-action="goal" data-id="${esc(item.thoughtId)}">Open goal</button>`
-          : "";
-    // A value this version does not know is shown plainly rather than breaking the Digest.
-    const level = LEVEL[item.level] ?? { text: "Time-sensitive", css: "info" };
+        : "";
+    // The goal name goes on the right — unless the title already is it, as on a deadline card.
+    const goalTitle = item.goalTitle ?? null;
+    const goal =
+      goalTitle !== null && goalTitle !== item.title && item.thoughtId !== null
+        ? `<div style="flex-shrink: 0;"><button data-action="goal" data-id="${esc(item.thoughtId)}" title="Open the goal this item is about">${esc(goalTitle)}</button></div>`
+        : "";
     return `<div class="card">
-      <div><span class="badge ${level.css}">${level.text}</span> <span class="badge">${esc(KIND[item.kind] ?? "Item")}</span> <strong>${esc(item.title)}</strong></div>
-      <div class="meta">${esc(item.detail)}</div>
-      <div class="toolbar" style="margin: 6px 0 0;">
-        ${open}
-        <button data-action="dismiss" data-id="${esc(item.id)}" title="Hide this from the Digest. Nothing else changes.">Dismiss</button>
+      <div style="display: flex; gap: 12px; align-items: flex-start;">
+        <div${cardAction ? ` class="clickable" ${cardAction}` : ""} style="flex: 1; min-width: 0;">
+          <div><span class="badge ${level.css}">${level.text}</span> <span class="badge">${esc(KIND[item.kind] ?? "Item")}</span> <strong>${esc(item.title)}</strong></div>
+          <div class="meta">${esc(item.detail)}</div>
+          <div class="toolbar" style="margin: 6px 0 0;">
+            ${open}
+            <button data-action="dismiss" data-id="${esc(item.id)}" title="Hide this from the Digest. Nothing else changes.">Dismiss</button>
+          </div>
+        </div>
+        ${goal}
       </div>
     </div>`;
   });
