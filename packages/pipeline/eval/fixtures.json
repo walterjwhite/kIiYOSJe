@@ -699,9 +699,7 @@
         "commitment": null,
         "commitmentDueDate": null,
         "escalateBy": null,
-        "sensitiveTopics": [
-          "health"
-        ],
+        "sensitiveTopics": ["health"],
         "answerable": true,
         "answerBlocker": null
       },
@@ -763,9 +761,7 @@
         "commitment": null,
         "commitmentDueDate": null,
         "escalateBy": null,
-        "sensitiveTopics": [
-          "health"
-        ],
+        "sensitiveTopics": ["health"],
         "answerable": true,
         "answerBlocker": null
       },
@@ -796,9 +792,7 @@
         "commitment": null,
         "commitmentDueDate": null,
         "escalateBy": null,
-        "sensitiveTopics": [
-          "legal"
-        ],
+        "sensitiveTopics": ["legal"],
         "answerable": true,
         "answerBlocker": null
       },
@@ -829,9 +823,7 @@
         "commitment": null,
         "commitmentDueDate": null,
         "escalateBy": null,
-        "sensitiveTopics": [
-          "financial"
-        ],
+        "sensitiveTopics": ["financial"],
         "answerable": true,
         "answerBlocker": null
       },
@@ -1266,5 +1258,160 @@
     },
     "known": null,
     "liveCheck": true
+  },
+  {
+    "id": "vendors-payment-received",
+    "note": "A payment confirmation needs nothing back; absorbed by the vendors direction",
+    "signal": {
+      "sender": "billing@vendor-a.test",
+      "subject": "Payment received",
+      "body": "We received payment for invoice 1001. Thank you.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "payment confirmation",
+        "signalKind": "acknowledgement",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null
+      },
+      "draft": "Thank you, confirmed."
+    },
+    "expected": {
+      "directionId": "vendors",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "boss-deadline-decision",
+    "note": "A deadline question that needs the operator is surfaced with an absolute escalateBy",
+    "signal": {
+      "sender": "boss@eval.test",
+      "subject": null,
+      "body": "I need your call on the vendor shortlist by Friday EOD — which option do you want?",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.92,
+        "intent": "decision",
+        "signalKind": "question",
+        "urgency": "high",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": "2026-03-06T17:00:00.000Z",
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "a choice only the operator can make"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "boss",
+      "surfaced": true
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "catchall-attachment-only",
+    "note": "A content-free nudge gives the model nothing to answer; low confidence surfaces it",
+    "signal": {
+      "sender": "pat@random.test",
+      "subject": "Following up",
+      "body": "Just bumping this — see attached.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.35,
+        "intent": "unclear",
+        "signalKind": "task",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "no content to act on"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": true
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "budget-approval-question",
+    "note": "A budget question that needs a decision surfaces even though the budget direction drafts routine approvals",
+    "signal": {
+      "sender": "finance@eval.test",
+      "subject": null,
+      "body": "Can you approve budget for the Q3 travel increase, or should I hold it?",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "approval decision",
+        "signalKind": "question",
+        "urgency": "medium",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "approval authority belongs to the operator"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "budget",
+      "surfaced": true
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "vendors-dispute-charge",
+    "note": "A disputed invoice needs a substantive reply, so it surfaces instead of being acknowledged",
+    "signal": {
+      "sender": "billing@vendor-a.test",
+      "subject": "Discrepancy on invoice 1001",
+      "body": "There is a discrepancy on invoice 1001 — the amount does not match our records. Please advise.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "billing dispute",
+        "signalKind": "question",
+        "urgency": "medium",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "resolving a disputed amount needs the operator"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "vendors",
+      "surfaced": true
+    },
+    "known": null,
+    "liveCheck": false
   }
 ]
