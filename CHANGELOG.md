@@ -180,6 +180,9 @@ versions while the project is `0.x`).
 - Settings gains a filter box: type to search setting names and help text across
   all tabs (case-insensitive), with matches highlighted and a no-results state.
   The query survives saves and refreshes.
+- Model Trace names the signal behind each model call in flight: the pulsing
+  step shows the sender and subject (or "signal being processed" until the
+  signal lookup catches up), while "Running now" keeps the full per-call list.
 - Every data table in the extension (Signals, System events, Learnings, Directions, Devices, Analytics,
   Goal detail, Settings adapters) now sorts on any column and filters on cell values Logseq-style: click a
   cell in a filterable column for `=`/`≠` on enums or `contains`/`doesn't contain` on text. Active filters

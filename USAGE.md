@@ -220,7 +220,9 @@ A graph of every model call, drawn from the audit log.
   column. Click a row to open the signal. Click
   the node again, or **clear**, to remove the filter.
 - **Replay** animates the last 40 matching calls. **Live** polls every few
-  seconds and animates new calls as they arrive.
+  seconds and animates new calls as they arrive. While a call is in flight, its
+  step and model pulse and the signal being processed is named under the step
+  (`signal being processed` until the signal lookup catches up).
 - **Check Ollama** asks a local Ollama which models are installed and which are
   loaded in memory, and flags a model that recent calls used but is not
   installed. It only contacts localhost.

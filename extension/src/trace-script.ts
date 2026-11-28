@@ -31,6 +31,10 @@ export const TRACE_STYLE = `
   /* A call in flight right now: the step and model nodes pulse blue. */
   .node.live rect { stroke: var(--mind-accent); stroke-width: 3; animation: livepulse 1.1s ease-in-out infinite; }
   @keyframes livepulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: 0.3; } }
+  /* The signal behind a call in flight, drawn under its pulsing step. */
+  .live-tag { pointer-events: none; }
+  .live-tag rect { fill: var(--vscode-editor-background); stroke: var(--mind-accent); stroke-width: 1; }
+  .live-tag text { fill: var(--vscode-editor-foreground); font-size: 11px; text-anchor: middle; opacity: 0.9; }
   .node text { fill: var(--vscode-editor-foreground); pointer-events: none; text-anchor: middle; }
   .node .t1 { font-weight: 700; font-size: 13px; }
   .node .t2 { font-size: 11px; opacity: 0.75; }
@@ -257,6 +261,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       ? [{ x: MODEL_CENTER, y: MY + H / 2 }]
       : models.map(function (m) { return { x: pos[m.key], y: MY + H / 2 + 10 }; });
     drawDestinations(sources);
+    drawLiveLabels(stepX);
     graph.setAttribute('viewBox', '0 0 ' + graphW + ' ' + ${TRACE_VIEWBOX.height});
     graph.style.width = graphW + 'px';
   }
@@ -295,6 +300,28 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       txt(g, DX, y - 2, 't1', clip(title, Math.floor((DW - 16) / CHAR_PX)));
       txt(g, DX, y + 12, 't2', (isGoal ? 'goal \\u00b7 ' : '') + d.count + (d.count === 1 ? ' signal' : ' signals'));
       g.addEventListener('click', function () { setFilter({ type: 'dest', value: d.key, members: d.members }); });
+    });
+  }
+
+  // Names the signal behind each pipeline step with a call in flight. Labels
+  // stack under their step, capped so a busy graph stays readable; the Running
+  // now list below still has every call.
+  function drawLiveLabels(stepX) {
+    var counts = {};
+    running.forEach(function (r) {
+      var label = liveSignal(r);
+      var x = label ? stepX[r.operation] : undefined;
+      if (typeof x !== 'number') return;
+      var key = 'op:' + r.operation;
+      var n = counts[key] || 0;
+      if (n >= 3) return;
+      counts[key] = n + 1;
+      var y = 102 + n * 14;
+      var w = Math.min(220, Math.max(96, label.length * 6 + 16));
+      var shown = clip(label, Math.floor((w - 12) / 6));
+      var g = mk('g', { 'class': 'live-tag', 'aria-label': label }, graph);
+      mk('rect', { x: x - w / 2, y: y - 13, width: w, height: 16, rx: 4 }, g);
+      txt(g, x, y, 'live-tag-text', shown);
     });
   }
 
@@ -341,6 +368,12 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     var s = signalId && data && data.signals ? data.signals[signalId] : null;
     if (!s) return signalId ? '(signal no longer stored)' : '';
     return s.sender + (s.subject ? ' \u2014 ' + s.subject : '');
+  }
+
+  function liveSignal(r) {
+    if (!r.signalId) return '';
+    var w = who(r.signalId);
+    return w === '(signal no longer stored)' ? 'signal being processed' : w;
   }
 
   function filterLabel() {
