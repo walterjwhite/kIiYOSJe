@@ -525,6 +525,7 @@ export class DevicesPanel extends SectionPanel {
   }
 
   private render(): void {
+    if (this.isDisposed) return;
     const rows = this.devices
       .map((device) => {
         const revoked = device.revokedAt !== null;

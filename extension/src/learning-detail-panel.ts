@@ -123,6 +123,7 @@ export class LearningDetailPanel extends SectionPanel {
   }
 
   private render(): void {
+    if (this.isDisposed) return;
     if (this.error || !this.data) {
       this.panel.webview.html = this.shell(
         "Suggested change",

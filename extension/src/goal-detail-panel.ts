@@ -784,6 +784,7 @@ export class GoalDetailPanel extends SectionPanel {
   }
 
   private render(): void {
+    if (this.isDisposed) return;
     if (this.error) {
       this.panel.webview.html = this.shell(
         "Goal",

@@ -135,6 +135,7 @@ export class QueueDetailPanel extends SectionPanel {
   }
 
   private render(): void {
+    if (this.isDisposed) return;
     if (this.error) {
       this.panel.webview.html = this.shell(
         "Queue item",

@@ -13,6 +13,13 @@ import { matchesKind, RefreshGate } from "./live-events-core.js";
 export abstract class SectionPanel {
   protected readonly panel: vscode.WebviewPanel;
 
+  /**
+   * True once the panel's webview is gone. An async load() can finish after
+   * the panel closed; render() must check this before touching
+   * `panel.webview`, whose getter throws "Webview is disposed".
+   */
+  protected isDisposed = false;
+
   private static readonly openPanels = new Set<SectionPanel>();
   private static lastShown: SectionPanel | undefined;
 
@@ -41,6 +48,7 @@ export abstract class SectionPanel {
       if (this.panel.active) SectionPanel.lastShown = this;
     });
     this.panel.onDidDispose(() => {
+      this.isDisposed = true;
       SectionPanel.openPanels.delete(this);
       if (SectionPanel.lastShown === this) SectionPanel.lastShown = undefined;
       for (const stop of this.followers.splice(0)) stop();

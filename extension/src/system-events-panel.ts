@@ -98,6 +98,7 @@ export class SystemEventsPanel extends SectionPanel {
   }
 
   private render(): void {
+    if (this.isDisposed) return;
     if (this.loadError) {
       this.panel.webview.html = this.shell(
         "System Events",

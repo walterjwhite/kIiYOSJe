@@ -211,6 +211,7 @@ export class ModelTracePanel extends SectionPanel {
   }
 
   private renderShell(): void {
+    if (this.isDisposed) return;
     const rangeButtons = (Object.keys(RANGE_LABEL) as TraceRange[])
       .map(
         (r) =>
