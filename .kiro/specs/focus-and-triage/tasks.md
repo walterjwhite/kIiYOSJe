@@ -20,3 +20,4 @@
 - [ ] 13. A model for resurfacing, only if the rules prove too blunt
 - [x] 14. Policy steering and docs: `product.md` (focus, filing), `privacy-data.md` (`focus.yml`, `triage.yml`, `digest.yml`), `structure.md`. Add them to `.kiro/specs/steering-updates`.
 - [ ] 15. Measure on the live week: how many filed signals the operator moved to the Queue (`signal.unfiled`). Each one is a wrong filing; raise the confidence if there are any.
+- [x] 16. "New signal arrived" section on the Queue (split from "Needs a look", no per-goal why line), the signals themselves in the Digest (`newSignals` on `GET /digest`, click for signal details, goal name for goal details), no "Open Queue" on Time-sensitive cards, and Done / Focus / Later on the goal page next to Delete

@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { ago } from "./format.js";
+import { ago, channelLabel } from "./format.js";
 import { acknowledgeSignal } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { type Resolution, recentMoves, resolutionWhat } from "./resolutions.js";
@@ -18,6 +18,19 @@ interface DigestItem {
   muted: boolean;
 }
 
+/** A signal that arrived for a Later goal — the reason the goal needs a look. */
+interface GoalSignal {
+  id: string;
+  adapter: string;
+  account: string | null;
+  sender: string;
+  subject: string | null;
+  summary: string | null;
+  receivedAt: string;
+  goalId: string;
+  goalTitle: string;
+}
+
 interface Digest {
   forYou: DigestItem[];
   news: DigestItem[];
@@ -25,6 +38,8 @@ interface Digest {
   total: number;
   /** Meetings to prepare for, conversations nobody answered, deadlines near or past. */
   timeSensitive: TimeSensitiveView[];
+  /** Signals that arrived for goals in Later. */
+  newSignals: GoalSignal[];
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -44,7 +59,14 @@ const CATEGORY_LABEL: Record<string, string> = {
  */
 export class DigestPanel extends SectionPanel {
   private static current: DigestPanel | undefined;
-  private digest: Digest = { forYou: [], news: [], adverts: [], total: 0, timeSensitive: [] };
+  private digest: Digest = {
+    forYou: [],
+    news: [],
+    adverts: [],
+    total: 0,
+    timeSensitive: [],
+    newSignals: [],
+  };
   private moved: Resolution[] = [];
   private loadError: string | undefined;
   private busy = false;
@@ -92,7 +114,7 @@ export class DigestPanel extends SectionPanel {
     else if (m.command === "dismiss" && m.id) void this.dismiss(m.id);
     else if (m.command === "goal" && m.id) {
       void vscode.commands.executeCommand("mind.goal.open", m.id);
-    } else if (m.command === "queue") void vscode.commands.executeCommand("mind.queue");
+    }
   }
 
   /** Hides one time-sensitive item. The meeting, conversation, or Thought itself is untouched. */
@@ -202,6 +224,24 @@ export class DigestPanel extends SectionPanel {
     </div>`;
   }
 
+  /**
+   * A signal that arrived for a Later goal. Clicking the signal opens its
+   * details; the goal name on the right opens the goal.
+   */
+  private goalSignalCard(s: GoalSignal): string {
+    const title = s.subject ?? s.summary ?? "(no subject)";
+    return `<div class="card">
+      <div style="display: flex; gap: 12px; align-items: flex-start;">
+        <div class="clickable" data-action="open" data-id="${esc(s.id)}" style="flex: 1; min-width: 0;">
+          <div><strong>${esc(title)}</strong></div>
+          <div class="meta">${esc([channelLabel(s.adapter, s.account), s.sender, ago(s.receivedAt)].join(" · "))}</div>
+          ${s.summary && s.summary !== s.subject ? `<div>${esc(s.summary)}</div>` : ""}
+        </div>
+        <div style="flex-shrink: 0;"><button data-action="goal" data-id="${esc(s.goalId)}" title="Open the goal this signal is linked to">${esc(s.goalTitle)}</button></div>
+      </div>
+    </div>`;
+  }
+
   private movedCard(r: Resolution): string {
     return `<div class="card">
       <div><strong>${esc(r.subject ?? "(no subject)")}</strong></div>
@@ -237,10 +277,16 @@ export class DigestPanel extends SectionPanel {
         <button data-action="markRead"${d.total === 0 ? " disabled" : ""}>Mark all read</button>
       </div>
       ${
-        d.total === 0 && this.moved.length === 0 && d.timeSensitive.length === 0
+        d.total === 0 &&
+        this.moved.length === 0 &&
+        d.timeSensitive.length === 0 &&
+        d.newSignals.length === 0
           ? '<p class="empty">Nothing waiting. Anything filed will appear here.</p>'
           : [
               renderTimeSensitive(d.timeSensitive),
+              d.newSignals.length === 0
+                ? ""
+                : `<h2>New signals</h2><p class="sub">Signals that arrived for goals in Later. Open a signal for its details, or the goal name for the goal.</p>${d.newSignals.map((s) => this.goalSignalCard(s)).join("")}`,
               section(
                 "For you",
                 "These match your interests (Settings, Adverts, news, and newsletters).",

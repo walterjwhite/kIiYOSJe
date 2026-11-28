@@ -81,6 +81,13 @@ type Digest = {
   news: { id: string }[];
   adverts: { id: string }[];
   total: number;
+  newSignals: {
+    id: string;
+    goalId: string;
+    goalTitle: string;
+    sender: string;
+    subject: string | null;
+  }[];
 };
 const read = async (app: S["app"]) => (await (await app.request("/digest")).json()) as Digest;
 
@@ -124,6 +131,67 @@ describe("/digest", () => {
     filed(db, "nl", { body: "PRIVATE BODY TEXT" });
     const raw = await (await app.request("/digest")).text();
     expect(raw).not.toContain("PRIVATE BODY TEXT");
+  });
+});
+
+describe("/digest newSignals", () => {
+  const old = () => new Date(Date.now() - 5 * 86_400_000).toISOString();
+  const now = () => new Date().toISOString();
+  function goal(db: S["db"], id: string, over: Partial<typeof schema.thoughts.$inferInsert> = {}) {
+    db.insert(schema.thoughts)
+      .values({ id, title: `Goal ${id}`, body: "", state: "goal", updatedAt: old(), ...over })
+      .run();
+  }
+  function linked(
+    db: S["db"],
+    id: string,
+    goalId: string,
+    over: Partial<typeof schema.signals.$inferInsert> = {},
+  ) {
+    db.insert(schema.signals)
+      .values({
+        id,
+        adapter: "t",
+        externalId: id,
+        sender: "pat@example.test",
+        recipients: "[]",
+        kind: "email",
+        subject: `Subject ${id}`,
+        body: "PRIVATE GOAL BODY",
+        receivedAt: now(),
+        disposition: "escalated",
+        thoughtId: goalId,
+        dedupeKey: id,
+        ...over,
+      })
+      .run();
+  }
+
+  it("lists signals that arrived for a Later goal, with the goal's name", async () => {
+    const { db, app } = setup();
+    goal(db, "g1");
+    linked(db, "s1", "g1", { subject: "The invoice" });
+    const d = await read(app);
+    expect(d.newSignals).toEqual([
+      expect.objectContaining({
+        id: "s1",
+        goalId: "g1",
+        goalTitle: "Goal g1",
+        sender: "pat@example.test",
+        subject: "The invoice",
+      }),
+    ]);
+    // The body stays on the signal; the digest never carries it.
+    expect(JSON.stringify(d)).not.toContain("PRIVATE GOAL BODY");
+  });
+
+  it("leaves out signals for goals in focus, and signals from before the last touch", async () => {
+    const { db, app } = setup();
+    goal(db, "focused", { focusedAt: now() });
+    linked(db, "s1", "focused");
+    goal(db, "touched", { updatedAt: now() });
+    linked(db, "s2", "touched", { receivedAt: old() });
+    expect((await read(app)).newSignals).toEqual([]);
   });
 });
 

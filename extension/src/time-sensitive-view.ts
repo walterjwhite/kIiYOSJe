@@ -34,9 +34,9 @@ export function renderTimeSensitive(items: readonly TimeSensitiveView[]): string
     const open =
       item.signalId !== null
         ? `<button data-action="open" data-id="${esc(item.signalId)}">${item.kind === "send" ? "View signal" : "View event"}</button>`
-        : item.kind === "conversation" && item.thoughtId !== null
+        : item.thoughtId !== null
           ? `<button data-action="goal" data-id="${esc(item.thoughtId)}">Open goal</button>`
-          : `<button data-action="queue">Open Queue</button>`;
+          : "";
     // A value this version does not know is shown plainly rather than breaking the Digest.
     const level = LEVEL[item.level] ?? { text: "Time-sensitive", css: "info" };
     return `<div class="card">

@@ -1,9 +1,10 @@
 /**
  * /digest — what was filed instead of reaching the Queue, read once a day.
  *
- * GET  /digest              unread filed signals, grouped (For you, news, adverts), and
+ * GET  /digest              unread filed signals, grouped (For you, news, adverts),
  *                           `timeSensitive`: meetings to prepare for, conversations nobody
- *                           answered, and Thoughts past or near a deadline, most pressing first
+ *                           answered, and Thoughts past or near a deadline, most pressing first,
+ *                           and `newSignals`: signals that arrived for a Later goal
  * POST /digest/dismiss      hide time-sensitive items you have dealt with (by item id)
  * POST /digest/read         mark items (or all unread) as read
  * POST /digest/:id/unfile   move a filed signal into the Queue as a Thought
@@ -15,9 +16,19 @@
 
 import { zValidator } from "@hono/zod-validator";
 import type { CalendarSnapshot, Db } from "@mind/core";
-import { aiConfigured, digestPreferences, events, newId, signals, thoughts } from "@mind/core";
+import {
+  aiConfigured,
+  digestPreferences,
+  events,
+  focusSettings,
+  type GoalFacts,
+  newId,
+  resurfaceReasons,
+  signals,
+  thoughts,
+} from "@mind/core";
 import { buildDigest, summarizeForDigest } from "@mind/pipeline";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { timeSensitiveItems } from "../time-sensitive-query.js";
@@ -61,6 +72,92 @@ const toDigestSignal = (r: typeof signals.$inferSelect) => ({
   summary: r.transformedSummary,
 });
 
+/** A signal that arrived for a Later goal, with the goal it belongs to. No body: the detail panel has it. */
+export interface GoalSignal {
+  id: string;
+  adapter: string;
+  account: string | null;
+  sender: string;
+  subject: string | null;
+  summary: string | null;
+  receivedAt: string;
+  goalId: string;
+  goalTitle: string;
+}
+
+/** Most goal signals one digest lists. */
+const GOAL_SIGNAL_LIMIT = 100;
+
+/**
+ * The signals behind "a new signal arrived" on the Queue: every signal linked to
+ * a Later goal that came in after the operator last touched that goal — the same
+ * rule `resurfaceReasons` uses for `new_signal`, per signal rather than only the
+ * newest. Only goals currently resurfacing for that reason are listed.
+ */
+function newGoalSignals(db: Db, now: Date): GoalSignal[] {
+  const goalRows = db.select().from(thoughts).where(eq(thoughts.state, "goal")).all();
+  const later = goalRows.filter((g) => g.focusedAt === null);
+  if (later.length === 0) return [];
+
+  const last = new Map<string, string>();
+  for (const r of db
+    .select({ id: signals.thoughtId, at: sql<string>`max(${signals.receivedAt})` })
+    .from(signals)
+    .where(
+      inArray(
+        signals.thoughtId,
+        later.map((g) => g.id),
+      ),
+    )
+    .groupBy(signals.thoughtId)
+    .all()) {
+    if (r.id) last.set(r.id, r.at);
+  }
+
+  const deadlineDays = focusSettings().deadlineDays;
+  const look = new Map<string, (typeof later)[number]>();
+  for (const g of later) {
+    const facts: GoalFacts = {
+      id: g.id,
+      focusedAt: g.focusedAt,
+      updatedAt: g.updatedAt,
+      reviewAt: g.reviewAt,
+      escalateBy: g.escalateBy,
+      lastSignalAt: last.get(g.id) ?? null,
+    };
+    if (resurfaceReasons(facts, now, deadlineDays).includes("new_signal")) look.set(g.id, g);
+  }
+  if (look.size === 0) return [];
+
+  const out: GoalSignal[] = [];
+  const rows = db
+    .select()
+    .from(signals)
+    .where(inArray(signals.thoughtId, [...look.keys()]))
+    .orderBy(desc(signals.receivedAt))
+    .limit(500)
+    .all();
+  for (const s of rows) {
+    const goal = s.thoughtId === null ? undefined : look.get(s.thoughtId);
+    if (!goal) continue;
+    const touched = Date.parse(goal.updatedAt);
+    if (!Number.isNaN(touched) && Date.parse(s.receivedAt) <= touched) continue;
+    out.push({
+      id: s.id,
+      adapter: s.adapter,
+      account: s.account,
+      sender: s.sender,
+      subject: s.subject,
+      summary: s.transformedSummary,
+      receivedAt: s.receivedAt,
+      goalId: goal.id,
+      goalTitle: goal.title,
+    });
+    if (out.length >= GOAL_SIGNAL_LIMIT) break;
+  }
+  return out;
+}
+
 function record(db: Db, kind: string, payload: Record<string, unknown>): void {
   db.insert(events)
     .values({ id: newId(), actor: "user", kind, payload: JSON.stringify(payload) })
@@ -75,6 +172,7 @@ export function digestRouter(db: Db, deps: DigestDeps = { summarize: summarizeFo
     return c.json({
       ...buildDigest(unread(db).map(toDigestSignal), digestPreferences()),
       timeSensitive: timeSensitiveItems(db, clock(), deps.calendar?.() ?? null),
+      newSignals: newGoalSignals(db, clock()),
     });
   });
 

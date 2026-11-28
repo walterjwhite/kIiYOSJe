@@ -5,6 +5,7 @@ import { ago, channelLabel, timingLabel } from "./format.js";
 import { goalDateIso } from "./goal-dates.js";
 import { confirmAndDeleteGoal } from "./goal-delete.js";
 import { GoalDetailPanel } from "./goal-detail-panel.js";
+import { doneGoal, setGoalFocused } from "./goal-lifecycle.js";
 import {
   canMoveUnder,
   focusModeView,
@@ -13,7 +14,6 @@ import {
   goalFlags,
   goalTree,
   itemsForGoal,
-  parseFocusFull,
   reasonText,
   sortGoals,
   unlinkedItems,
@@ -834,39 +834,12 @@ export class QueuePanel extends SectionPanel {
 
   /** Puts a Goal in focus. When the set is full, asks which Goal to move to Later. */
   private async focusGoal(goalId: string): Promise<void> {
-    try {
-      await apiFetch(`/goals/${encodeURIComponent(goalId)}/focus`, { method: "POST" });
-    } catch (err) {
-      const full = parseFocusFull(err);
-      if (!full) {
-        vscode.window.showErrorMessage(`mind: could not focus the goal. ${String(err)}`);
-        this.load();
-        return;
-      }
-      const choice = await vscode.window.showQuickPick(
-        full.focused.map((g) => ({ label: g.title, id: g.id })),
-        {
-          placeHolder: `Focus is full (${full.limit}). Move which goal to Later?`,
-        },
-      );
-      if (choice) {
-        try {
-          await apiFetch(`/goals/${encodeURIComponent(choice.id)}/focus`, { method: "DELETE" });
-          await apiFetch(`/goals/${encodeURIComponent(goalId)}/focus`, { method: "POST" });
-        } catch (swapErr) {
-          vscode.window.showErrorMessage(`mind: could not swap the goals. ${String(swapErr)}`);
-        }
-      }
-    }
+    await setGoalFocused(goalId, true);
     this.load();
   }
 
   private async laterGoal(goalId: string): Promise<void> {
-    try {
-      await apiFetch(`/goals/${encodeURIComponent(goalId)}/focus`, { method: "DELETE" });
-    } catch (err) {
-      vscode.window.showErrorMessage(`mind: could not move the goal to Later. ${String(err)}`);
-    }
+    await setGoalFocused(goalId, false);
     this.load();
   }
 
@@ -1014,9 +987,12 @@ export class QueuePanel extends SectionPanel {
     const shownTree = goalTree(fv.shown, now);
     const goalCards = shownTree.map((n) => this.renderGoal(n.goal, n.depth, today, now)).join("");
     const pruneCards = fv.prune.map((g) => this.renderPrune(g)).join("");
-    const lookCards = fv.needsLook
-      .map((g) => this.renderGoal(g, 0, today, now, true, true))
-      .join("");
+    // Later goals that resurfaced: ones a new signal brought back get their own
+    // heading (the signals themselves are in the Digest); the rest keep "Needs a look".
+    const signalLook = fv.needsLook.filter((g) => g.resurfaced?.includes("new_signal"));
+    const otherLook = fv.needsLook.filter((g) => !g.resurfaced?.includes("new_signal"));
+    const lookCards = (goals: Goal[]) =>
+      goals.map((g) => this.renderGoal(g, 0, today, now, true, true)).join("");
     // The second goals column is only somewhere to drop records, so it shows no records.
     const dropGoalCards = tree
       .map((n) => this.renderGoal(n.goal, n.depth, today, now, false))
@@ -1049,7 +1025,8 @@ export class QueuePanel extends SectionPanel {
               : ""
           }
           ${primary && pruneCards ? `<div class="prune"><h4 class="col-sub">Still want these?</h4>${pruneCards}</div>` : ""}
-          ${primary && lookCards ? `<div class="look"><h4 class="col-sub">Needs a look</h4>${lookCards}</div>` : ""}
+          ${primary && signalLook.length ? `<div class="look"><h4 class="col-sub">New signal arrived</h4>${lookCards(signalLook)}</div>` : ""}
+          ${primary && otherLook.length ? `<div class="look"><h4 class="col-sub">Needs a look</h4>${lookCards(otherLook)}</div>` : ""}
           ${
             primary && fv.choosing
               ? `<p class="sub">Choose up to ${this.focusLimit} goals to focus on with Focus. The rest move to Later, and come back when a signal arrives or a date nears.</p>`
@@ -1270,39 +1247,7 @@ export class QueuePanel extends SectionPanel {
   private async goalDone(goalId: string): Promise<void> {
     const goal = this.goals.find((g) => g.id === goalId);
     if (!goal) return;
-    const parent = goal.parentId ? this.goals.find((g) => g.id === goal.parentId) : undefined;
-    let subGoals: "done" | "parent" = "parent";
-    if (this.goals.some((g) => g.parentId === goalId)) {
-      const done = "Mark them done too";
-      const up = parent ? `Move them under “${parent.title}”` : "Make them top-level goals";
-      const pick = await vscode.window.showWarningMessage(
-        `“${goal.title}” has open sub-goals.`,
-        { modal: true },
-        done,
-        up,
-      );
-      if (!pick) return;
-      subGoals = pick === done ? "done" : "parent";
-    }
-    if (itemsForGoal(this.items, goalId).length > 0) {
-      const handled = "Mark them handled";
-      const pick = await vscode.window.showWarningMessage(
-        `Signals are still waiting on “${goal.title}”. Marking the goal done marks them handled.`,
-        { modal: true },
-        handled,
-      );
-      // Cancel leaves the goal open and the signals waiting.
-      if (pick !== handled) return;
-    }
-    try {
-      await apiFetch(`/goals/${encodeURIComponent(goalId)}/done`, {
-        method: "POST",
-        body: JSON.stringify({ subGoals }),
-      });
-    } catch (err) {
-      vscode.window.showErrorMessage(`mind: could not mark the goal done. ${String(err)}`);
-      return;
-    }
+    if (!(await doneGoal(goal, this.goals, itemsForGoal(this.items, goalId).length))) return;
     QueuePanel.pendingBreak = true;
     await this.load();
   }
@@ -1396,6 +1341,8 @@ export class QueuePanel extends SectionPanel {
     const flags = goalFlags(goal, now)
       .map((f) => `<span class="flag ${f}">${f === "overdue" ? "Overdue" : "Review due"}</span>`)
       .join(" ");
+    // "A new signal arrived" is said by the section heading and the Digest, not per card.
+    const why = (goal.resurfaced ?? []).filter((r) => r !== "new_signal");
     // Sub-goals are siblings in the DOM (indented), not nested, so a drop on a
     // sub-goal never also fires on its parent. Linked records are always
     // rendered; CSS hides them unless the Goals column has `show-linked`.
@@ -1404,7 +1351,7 @@ export class QueuePanel extends SectionPanel {
         <strong class="goal-title" title="Click for details, double-click to rename">${esc(goal.title)}</strong>
         <span>${flags}</span>
       </div>
-      ${showWhy && goal.resurfaced?.length ? `<div class="meta">Why: ${esc(reasonText(goal.resurfaced))}</div>` : ""}
+      ${showWhy && why.length ? `<div class="meta">Why: ${esc(reasonText(why))}</div>` : ""}
       ${goal.nextAction ? `<div class="meta">Next: ${esc(goal.nextAction)}</div>` : ""}
       ${
         withRecords

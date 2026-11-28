@@ -14,14 +14,15 @@ import { pickDay } from "./date-choices.js";
 import { ago, channelLabel, formatTimestamp, stamp } from "./format.js";
 import { goalDateIso } from "./goal-dates.js";
 import { confirmAndDeleteGoal } from "./goal-delete.js";
-import type { Goal } from "./goals.js";
+import { doneGoal, setGoalFocused } from "./goal-lifecycle.js";
+import { type Goal, itemsForGoal } from "./goals.js";
 import {
   MARKDOWN_FIELD_SCRIPT,
   MARKDOWN_FIELD_STYLE,
   markdownField,
   monacoBundle,
 } from "./monaco-field.js";
-import { acknowledgeSignal } from "./queue-actions.js";
+import { acknowledgeSignal, type QueueItem } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { localDate } from "./queue-view.js";
 import { editableField, esc, SectionPanel } from "./webview-base.js";
@@ -268,6 +269,10 @@ export class GoalDetailPanel extends SectionPanel {
       void this.askQuestions(m.text);
     } else if (m.command === "deleteGoal") {
       void this.deleteGoal();
+    } else if (m.command === "goalDone") {
+      void this.markDone();
+    } else if (m.command === "toggleFocus") {
+      void this.toggleFocus();
     } else if (m.command === "ackSignals" && Array.isArray(m.ids)) {
       void this.ackSignals(m.ids.filter((i): i is string => typeof i === "string"));
     } else if (m.command === "unlinkSignals" && Array.isArray(m.ids)) {
@@ -498,6 +503,35 @@ export class GoalDetailPanel extends SectionPanel {
       vscode.window.showErrorMessage(`mind: could not ask. ${String(err)}`);
     }
     this.questionsBusy = false;
+    await this.load();
+  }
+
+  /**
+   * Marks this goal done after the same confirmations the Queue asks: where its
+   * sub-goals go, and that signals still waiting on it are marked handled.
+   */
+  private async markDone(): Promise<void> {
+    const goal = this.goal;
+    if (!goal) return;
+    // The count only shapes the confirmation; fetched on demand, not on every load.
+    let waiting = 0;
+    try {
+      waiting = itemsForGoal(await apiFetch<QueueItem[]>("/queue"), goal.id).length;
+    } catch {
+      /* the prompt just will not mention waiting signals */
+    }
+    if (!(await doneGoal(goal, this.goals, waiting))) return;
+    QueuePanel.refreshIfOpen();
+    GoalDetailPanel.refreshIfOpen();
+    this.panel.dispose();
+  }
+
+  /** Puts this goal in the focus set, or moves it to Later when it is in it. */
+  private async toggleFocus(): Promise<void> {
+    const goal = this.goal;
+    if (!goal) return;
+    await setGoalFocused(goal.id, goal.focused !== true);
+    QueuePanel.refreshIfOpen();
     await this.load();
   }
 
@@ -867,7 +901,11 @@ export class GoalDetailPanel extends SectionPanel {
     const body = `
       <div class="toolbar" style="justify-content: space-between; margin-bottom: 4px;">
         <h2 style="margin: 0;">${editableField(goal.title, "renameGoal", {})}</h2>
-        <button data-action="deleteGoal" title="Delete this goal, made by mistake. Its sub-goals are deleted too; its signals are unlinked, not deleted.">Delete goal</button>
+        <span style="display: inline-flex; gap: 6px;">
+          <button data-action="goalDone" title="You finished this goal. It is closed and leaves the Queue; signals still waiting on it are marked handled.">Done</button>
+          <button data-action="toggleFocus" title="${goal.focused ? "Move this goal to Later" : "Put this goal in focus"}">${goal.focused ? "Later" : "Focus"}</button>
+          <button data-action="deleteGoal" title="Delete this goal, made by mistake. Its sub-goals are deleted too; its signals are unlinked, not deleted.">Delete</button>
+        </span>
       </div>
       <div class="tabs" role="tablist" aria-label="Goal sections">${tabButton("details", "Details")}${tabButton("signals", `Signals (${this.signals.length})`)}${tabButton("questions", `Open questions${waitingQuestions > 0 ? ` (${waitingQuestions})` : ""}`)}${tabButton("charter", `Guidance${pending}`)}</div>
       <div class="pane" role="tabpanel" id="pane-details" aria-labelledby="tab-details" data-pane="details"${this.tab === "details" ? "" : " hidden"}>${details}</div>

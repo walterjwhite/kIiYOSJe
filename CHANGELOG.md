@@ -137,6 +137,12 @@ versions while the project is `0.x`).
   1.147 typings yet, and VS Code 1.147 added no extension API of its own.
 - Bitbucket and Jenkins are to be provided as externally installed adapter packs, not built in. Their specs now say
   so and serve as the brief for a pack author. Nothing was added to `packages/adapters`.
+- The Queue's "Needs a look" section is split: goals a new signal brought back sit under "New signal arrived" with no
+  per-goal "Why" line, and the Digest gains a "New signals" section listing the actual signals — click one for its
+  details, or the goal name on the right for the goal. The Time-sensitive cards no longer offer "Open Queue"; an item
+  with a goal opens the goal instead.
+- The goal detail header gains Done and Focus/Later buttons next to Delete (renamed from "Delete goal"), sharing the
+  Queue's confirmations.
 
 ### Added
 

@@ -52,7 +52,8 @@ describe("renderTimeSensitive", () => {
     ]);
     expect(html).toContain('data-action="open" data-id="m1"');
     expect(html).toContain('data-action="goal" data-id="t2"');
-    expect(html).toContain('data-action="queue"');
+    expect(html).toContain('data-action="goal" data-id="t3"');
+    expect(html).not.toContain('data-action="queue"');
     expect(html.match(/data-action="dismiss"/g)).toHaveLength(3);
   });
 

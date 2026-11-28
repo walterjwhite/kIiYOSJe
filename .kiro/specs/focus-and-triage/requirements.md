@@ -74,15 +74,18 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
 
 ## Requirement 2 — Later Goals resurface for a reason
 
-1. A Later Goal SHALL be listed under "Needs a look", above the focus set, when at least
-   one of these holds:
+1. A Later Goal SHALL be listed above the focus set when at least one of these holds:
    - a signal linked to it arrived after the operator last touched the Goal (`new_signal`);
    - its deadline (`escalateBy`) has passed (`deadline_passed`) or is within the deadline
      window (`deadline_near`, setting `deadlineDays`, default 3);
    - its review date (`reviewAt`) has passed (`review_due`).
-2. Each listed Goal SHALL say why, in words.
-3. A Goal SHALL leave "Needs a look" when the operator touches it: focuses it, keeps it, or
-   edits it. Touching a Goal updates its `updatedAt`.
+   Goals brought back by `new_signal` SHALL be listed under "New signal arrived"; the rest
+   under "Needs a look". The Digest SHALL list the signals behind `new_signal`, each with
+   its goal.
+2. A Goal listed for a reason other than `new_signal` SHALL say why, in words; a new signal
+   is said by the section heading, and the signal itself is in the Digest.
+3. A Goal SHALL leave the resurfacing lists when the operator touches it: focuses it, keeps
+   it, or edits it. Touching a Goal updates its `updatedAt`.
 4. Resurfacing SHALL be rule based. A model SHALL NOT decide it in this version (see
    "Not decided").
 5. Resurfacing SHALL NOT notify. It is visible only when the Queue is open.
