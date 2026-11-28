@@ -141,17 +141,25 @@ and nothing else — no signal, thought or action is changed.
 
 ## Learnings
 
-Three things. **Your learnings** are the notes in `learnings/` (see
-`learnings/README.md`), listed as a table — click a row for the full note, its
-path, and Edit file. **Suggested changes** are narrow and widen proposals for a
-Direction. They are rule-based: a periodic pass counts how often drafts were
-overridden against approved unedited, and proposes a change only when that rate
-crosses a fixed threshold. A model is asked afterwards for a short explanation,
-shown as an Insight, but it never decides a proposal. Accepting one returns the
-YAML edit to make by hand. A note can also be suggested: after three corrections
-for one Direction in 30 days, the model drafts a note for you to edit and save, or
-reject. The reclassification log lists signals moved to a different Direction
-after the first match.
+One table holds everything mind knows you might want to check, with a **Type**
+column saying where each row came from — filter or sort by it like any other
+column. **mine** rows are the notes in `learnings/` (see
+`learnings/README.md`); click one for the full note, its path, and Edit file.
+**suggested** and **already answered** rows are the Direction proposals: they
+are rule-based — a periodic pass counts how often drafts were overridden
+against approved unedited, and proposes a change only when that rate crosses a
+fixed threshold. A model is asked afterwards for a short explanation (**AI
+explanation** rows), but it never decides a proposal. A row's details page has
+the evidence and the Accept/Reject buttons; accepting a narrow/widen proposal
+returns the YAML edit to make by hand. A note can also be suggested: after
+three corrections for one Direction in 30 days, the model drafts a note for
+you to edit and save, or reject. **moved** rows are signals you reclassified
+to a different Direction after the first match, and **problem** rows are
+learning files that failed to load.
+
+The loop runs by itself once a night and when you have been idle with enough
+new decisions — the window and idle trigger are under Settings → Goals &
+learning — or on demand with **Run learning loop now**.
 
 ## Activity
 

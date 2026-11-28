@@ -138,6 +138,11 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Learnings is now a single sortable, filterable table. Every kind of row —
+  your notes, files that failed to load, suggested and answered Direction
+  changes, AI explanations, and signals you moved to another Direction — sits
+  in one list with a Type column, instead of separate card sections. Clicking
+  a row still opens its details, where Accept/Reject live for suggestions.
 - Built-in adapters poll one call at a time with backoff and jitter after a failure (capped at 30 minutes), wait at
   least as long as a `Retry-After` asks, and log one line per backoff window with the failure class only. A source with
   missing or rejected credentials keeps checking once per interval, so credentials added later are picked up (Jira still

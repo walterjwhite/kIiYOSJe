@@ -759,7 +759,8 @@ describe("Learnings: dates and the details of a suggestion", () => {
 
     LearningsPanel.show();
     await waitFor(() => host.state.html.includes("vendor@example.test"), "the Learnings list");
-    expect(host.state.html).toContain(`Suggested ${formatTimestamp(iso(100))} (3 h ago)`);
+    expect(host.state.html).toContain(">suggested<");
+    expect(host.state.html).toContain(`${formatTimestamp(iso(100))} (3 h ago)`);
     expect(host.state.html).toContain('data-action="openProposal" data-id="lp-proposal"');
 
     send({ command: "openProposal", id: "lp-proposal" });
@@ -781,6 +782,71 @@ describe("Learnings: dates and the details of a suggestion", () => {
     expect(answered.status).toBe("accepted");
     expect(answered.resolvedAt).not.toBeNull();
     expect(host.state.errors).toEqual([]);
+  });
+});
+
+describe("Learnings: one table for everything", () => {
+  it("lists every kind of learning in a single sortable table with a Type column", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mind-learnings-"));
+    writeFileSync(
+      join(dir, "tone.md"),
+      "---\ntitle: Tone note\napplies: both\ndirection: work/alice\nenabled: true\n---\nBody text.\n",
+    );
+    writeFileSync(join(dir, "bad.md"), "---\napplies: sideways\n---\nBody.\n");
+    const prevDir = process.env["MIND_LEARNINGS_DIR"];
+    process.env["MIND_LEARNINGS_DIR"] = dir;
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    db.insert(events)
+      .values({
+        id: "lr-proposal",
+        actor: "vendor@example.test",
+        kind: "direction.proposal",
+        at,
+        payload: JSON.stringify({
+          kind: "new",
+          directionId: null,
+          field: "scope",
+          proposedValue: "someone@example.test",
+          evidence: ["s1"],
+          yamlChange: "directions/work/someone/CHARJES.md",
+        }),
+      })
+      .run();
+    db.insert(events)
+      .values({
+        id: "lr-reclass",
+        actor: "operator",
+        kind: "signal.reclassified",
+        at,
+        payload: JSON.stringify({
+          signalId: "s9",
+          fromDirectionId: "work/alice",
+          toDirectionId: "work/bob",
+          reason: "wrong Direction",
+        }),
+      })
+      .run();
+    try {
+      LearningsPanel.show();
+      await waitFor(() => host.state.html.includes("table"), "the learnings table");
+      await send({ command: "refresh" });
+      await waitFor(() => host.state.html.includes("Tone note"), "the seeded learning row");
+      const html = host.state.html;
+      expect((html.match(/<table class="sortable">/g) ?? []).length).toBe(1);
+      expect(html).toContain(">Type</th>");
+      for (const type of ["mine", "suggested", "already answered", "AI explanation", "moved"]) {
+        expect(html).toContain(`>${type}<`);
+      }
+      expect(html).toContain('data-filter="enum"');
+      expect(html).toContain('data-action="openLearning"');
+      expect(html).toContain('data-action="openProposal"');
+      expect(html).not.toContain("proposal-card");
+      expect(html).not.toContain('class="card insight-card"');
+      expect(host.state.errors).toEqual([]);
+    } finally {
+      if (prevDir === undefined) delete process.env["MIND_LEARNINGS_DIR"];
+      else process.env["MIND_LEARNINGS_DIR"] = prevDir;
+    }
   });
 });
 

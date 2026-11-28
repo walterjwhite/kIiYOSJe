@@ -64,16 +64,21 @@ nightly, and is the operator's to edit.
    treatment), and the graph's own node/edge/destination filters SHALL keep working
    unchanged.
 
-## Requirement 5 — Learnings as a table with a detail screen
+## Requirement 5 — Learnings as one table with detail screens
 
-1. "Your learnings" SHALL render as a `table.sortable`: Title, Applies, Direction,
-   State (on/off), Last edited — all filterable/sortable — with the body no longer
-   inlined, which is what made the list huge.
-2. Clicking a row SHALL open a detail panel for that learning: its metadata, full
-   body, path, and the Edit file action. Files that failed to load SHALL still be
-   listed, marked as problems.
-3. Suggested changes, the AI explanation, and the reclassification table SHALL be
-   unchanged.
+1. The Learnings screen SHALL render everything it lists — learnings files,
+   files that failed to load, suggested and answered Direction proposals, AI
+   explanations, and reclassifications — in a single `table.sortable` with a
+   Type column distinguishing them (`mine`, `problem`, `suggested`,
+   `already answered`, `AI explanation`, `moved`) plus When, Item, Direction,
+   and Detail columns. Every column SHALL be sortable and filterable.
+2. Clicking a row SHALL open the matching detail: the learning's own panel
+   (metadata, full body, path, Edit file) for a file, the proposal detail
+   (evidence, Accept/Reject, next-step YAML) for a suggestion, and the file
+   itself for a problem.
+3. Panels SHALL NOT carry documentation prose — what the Type values mean or
+   when the learning loop runs belongs in USAGE.md and learnings/README.md,
+   not in the UI.
 
 ## Requirement 6 — Acknowledge can move mail to Trash (opt-in)
 
