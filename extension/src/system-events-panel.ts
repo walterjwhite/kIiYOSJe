@@ -138,7 +138,7 @@ export class SystemEventsPanel extends SectionPanel {
       ${
         this.events.length > 0
           ? `<table class="sortable">
-              <thead><tr><th data-sort="text">When</th><th data-sort="text">Actor</th><th data-sort="text">Kind</th><th data-sort="text">Detail</th></tr></thead>
+              <thead><tr><th data-sort="text" data-filter="text">When</th><th data-sort="text" data-filter="enum">Actor</th><th data-sort="text" data-filter="enum">Kind</th><th data-sort="text" data-filter="text">Detail</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>`
           : '<p class="empty">Nothing in this range.</p>'

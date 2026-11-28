@@ -273,6 +273,130 @@ export abstract class SectionPanel {
       outline: 2px solid var(--vscode-focusBorder, var(--mind-accent));
       outline-offset: -2px;
     }
+
+    /* Sortable data tables (table.sortable): the shared rules near the bottom
+       of this sheet give headers the pointer cursor, the faint ⇅ affordance,
+       and the ▲/▼ direction arrows; here the sorted column also reads in the
+       accent colour, a filtered column carries a dot, and cells in a filterable
+       column show a faint dot on row hover as the affordance for the value
+       filter popup (see the table script at the end of the body). */
+    table.sortable th[data-sort] { cursor: pointer; user-select: none; }
+    table.sortable th[data-sort]:hover {
+      background: color-mix(in srgb, var(--mind-accent) 20%, var(--mind-row-alt));
+    }
+    table.sortable th[aria-sort] {
+      color: var(--mind-accent);
+      border-bottom-color: var(--mind-accent);
+    }
+    table.sortable th.filtered::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--mind-accent);
+      margin-right: 5px;
+      vertical-align: 1px;
+    }
+    table.sortable td.filtercell { position: relative; }
+    table.sortable tbody tr:hover td.filtercell::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--mind-accent);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .mind-fbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin: 0 0 0.6em;
+    }
+    .mind-fchip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--mind-border);
+      background: color-mix(in srgb, var(--mind-accent) 12%, var(--mind-surface));
+      color: var(--vscode-foreground);
+      font-size: 0.85em;
+      cursor: pointer;
+    }
+    .mind-fchip:hover { border-color: var(--mind-accent); }
+    .mind-fchip .x { color: var(--mind-accent); font-weight: 700; }
+    .mind-fclear {
+      border: none;
+      background: none;
+      color: var(--mind-accent);
+      font-size: 0.85em;
+      cursor: pointer;
+      padding: 3px 6px;
+    }
+    .mind-fclear:hover { text-decoration: underline; }
+    .mind-fpop {
+      position: fixed;
+      z-index: 1000;
+      min-width: 200px;
+      max-width: 320px;
+      padding: 8px;
+      border-radius: var(--mind-radius);
+      border: 1px solid var(--mind-border);
+      background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      font-size: 0.9em;
+    }
+    .mind-fpop .fp-col { opacity: 0.7; font-size: 0.82em; text-transform: uppercase; letter-spacing: 0.4px; }
+    .mind-fpop .fp-val {
+      font-weight: 600;
+      margin: 2px 0 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .mind-fpop .fp-ops { display: flex; flex-direction: column; gap: 4px; }
+    .mind-fpop .fp-ops button {
+      text-align: left;
+      padding: 5px 8px;
+      border: 1px solid var(--mind-border);
+      border-radius: var(--mind-radius-sm);
+      background: none;
+      color: var(--vscode-foreground);
+      cursor: pointer;
+      font-size: 0.9em;
+    }
+    .mind-fpop .fp-ops button:hover { border-color: var(--mind-accent); background: var(--mind-row-hover); }
+    .mind-fpop .fp-ops button.fp-active { border-color: var(--mind-accent); color: var(--mind-accent); }
+    .mind-fpop .fp-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid var(--mind-border);
+    }
+    .mind-fpop .fp-foot button {
+      border: none;
+      background: none;
+      color: var(--mind-accent);
+      cursor: pointer;
+      font-size: 0.85em;
+      padding: 2px 4px;
+    }
+    .mind-fpop .fp-foot button:hover { text-decoration: underline; }
+    .mind-fnomatch td {
+      text-align: center;
+      opacity: 0.7;
+      font-style: italic;
+      padding: 14px;
+    }
     /* Individual cells inside a clickable row still read as part of one
        target, but a cell that carries its own data-action (e.g. the
        Directions "Signals handled" drill-down cell) gets its own
@@ -883,28 +1007,283 @@ export abstract class SectionPanel {
       switchEl.click();
     }
   });
-  document.addEventListener('click', function(e) {
-    var th = e.target.closest('table.sortable th[data-sort]');
-    if (!th) return;
-    var table = th.closest('table');
-    var body = table.tBodies[0];
-    var col = Array.prototype.indexOf.call(th.parentNode.children, th);
-    var asc = th.getAttribute('aria-sort') !== 'ascending';
-    var numeric = th.getAttribute('data-sort') === 'num';
-    function key(row) {
-      var cell = row.children[col];
-      var v = cell.hasAttribute('data-sort-value') ? cell.getAttribute('data-sort-value') : cell.textContent.trim();
-      return numeric ? (parseFloat(v) || 0) : v.toLowerCase();
+  // Data tables (table.sortable). A column sorts on header click; a column
+  // opts into Logseq-style value filtering with data-filter="enum|text" on its
+  // <th>. enum offers = and != on the exact value; text offers contains and
+  // doesn't contain. The match value is td[data-filter-value] when present,
+  // else the cell text; the sort key is td[data-sort-value] the same way.
+  // Filters AND across columns, show as chips above the table, and mark the
+  // column header. A cell that is itself a control (button, link, input,
+  // switch, editable, details summary) or carries its own data-action keeps
+  // that behavior; a row-level action is offered inside the filter popup.
+  (function () {
+    var pops = [];
+
+    function closePops() {
+      pops.forEach(function (p) { p.remove(); });
+      pops = [];
     }
-    var rows = Array.prototype.slice.call(body.rows).map(function(r, i) { return { r: r, k: key(r), i: i }; });
-    rows.sort(function(a, b) {
-      var c = a.k < b.k ? -1 : a.k > b.k ? 1 : 0;
-      return (asc ? c : -c) || a.i - b.i;
+    document.addEventListener('click', function (e) {
+      if (pops.length && !e.target.closest('.mind-fpop')) closePops();
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closePops();
     });
-    rows.forEach(function(x) { body.appendChild(x.r); });
-    Array.prototype.forEach.call(th.parentNode.children, function(h) { h.removeAttribute('aria-sort'); });
-    th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
-  });
+    // The popup is position:fixed; a scroll would leave it floating over the
+    // wrong cell, so any scroll closes it.
+    window.addEventListener('scroll', closePops, true);
+
+    function norm(s) { return String(s).replace(/\\s+/g, ' ').trim().toLowerCase(); }
+
+    function cellValue(td) {
+      return td.hasAttribute('data-filter-value') ? td.getAttribute('data-filter-value') : td.textContent;
+    }
+
+    function filterState(tbody) {
+      if (!tbody._mindFilters) tbody._mindFilters = {};
+      return tbody._mindFilters;
+    }
+
+    function noMatchRow(tbody, colspan) {
+      var tr = tbody.querySelector('tr.mind-fnomatch');
+      if (!tr) {
+        tr = document.createElement('tr');
+        tr.className = 'mind-fnomatch';
+        var td = document.createElement('td');
+        td.colSpan = colspan;
+        td.textContent = 'No rows match the filters.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+      tr.querySelector('td').colSpan = colspan;
+      return tr;
+    }
+
+    function applyFilters(table) {
+      var thead = table.tHead;
+      var tbody = table.tBodies[0];
+      if (!thead || !tbody) return;
+      var state = filterState(tbody);
+      var cols = thead.rows[0] ? thead.rows[0].children : [];
+      var active = [];
+      for (var k in state) if (Object.prototype.hasOwnProperty.call(state, k)) active.push(parseInt(k, 10));
+      // Header dots and the chip bar.
+      Array.prototype.forEach.call(cols, function (h, i) { h.classList.toggle('filtered', active.indexOf(i) >= 0); });
+      renderChips(table, state);
+      var rows = Array.prototype.slice.call(tbody.rows).filter(function (r) { return !r.classList.contains('mind-fnomatch'); });
+      var visible = 0;
+      rows.forEach(function (row) {
+        var show = true;
+        for (var n = 0; n < active.length && show; n++) {
+          var i = active[n], f = state[i], td = row.children[i];
+          if (!td) continue;
+          var v = norm(cellValue(td));
+          if (f.op === 'eq') show = v === norm(f.value);
+          else if (f.op === 'ne') show = v !== norm(f.value);
+          else if (f.op === 'contains') show = v.indexOf(norm(f.value)) >= 0;
+          else if (f.op === 'ncontains') show = v.indexOf(norm(f.value)) < 0;
+        }
+        row.style.display = show ? '' : 'none';
+        if (show) visible++;
+      });
+      var placeholder = tbody.querySelector('tr.mind-fnomatch');
+      if (active.length && visible === 0) noMatchRow(tbody, cols.length).style.display = '';
+      else if (placeholder) placeholder.style.display = 'none';
+    }
+
+    function renderChips(table, state) {
+      var tbody = table.tBodies[0];
+      var bar = table._mindFbar || null;
+      var entries = [];
+      var cols = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0].children : [];
+      for (var i in state) {
+        if (!Object.prototype.hasOwnProperty.call(state, i)) continue;
+        var f = state[i];
+        entries.push({ i: parseInt(i, 10), f: f, label: (cols[f.i] ? cols[f.i].textContent.trim() : 'col ' + f.i) });
+      }
+      if (entries.length === 0) {
+        if (bar) bar.style.display = 'none';
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'mind-fbar';
+        bar.setAttribute('role', 'toolbar');
+        bar.setAttribute('aria-label', 'Active filters');
+        table.parentNode.insertBefore(bar, table);
+        table._mindFbar = bar;
+      }
+      bar.innerHTML = '';
+      bar.style.display = '';
+      entries.forEach(function (en) {
+        var chip = document.createElement('button');
+        chip.className = 'mind-fchip';
+        chip.type = 'button';
+        chip.innerHTML = escChip(en.label) + ' <span class="meta">' + escChip(opWord(en.f.op)) + '</span> “' + escChip(en.f.value) + '” <span class="x">×</span>';
+        chip.addEventListener('click', function () {
+          var st = filterState(tbody);
+          delete st[en.i];
+          applyFilters(table);
+        });
+        bar.appendChild(chip);
+      });
+      if (entries.length > 1) {
+        var clear = document.createElement('button');
+        clear.className = 'mind-fclear';
+        clear.type = 'button';
+        clear.textContent = 'Clear all';
+        clear.addEventListener('click', function () {
+          tbody._mindFilters = {};
+          applyFilters(table);
+        });
+        bar.appendChild(clear);
+      }
+    }
+
+    function escChip(s) {
+      var d = document.createElement('span');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function opWord(op) {
+      return { eq: '=', ne: '≠', contains: 'contains', ncontains: "doesn't contain" }[op] || op;
+    }
+
+    function openPop(td, table, col, mode) {
+      closePops();
+      var tbody = table.tBodies[0];
+      var state = filterState(tbody);
+      var th = table.tHead.rows[0].children[col];
+      var colLabel = th ? th.textContent.trim() : '';
+      var value = (td.getAttribute('data-filter-value') || td.textContent || '').replace(/\\s+/g, ' ').trim();
+      var shown = value.length > 60 ? value.slice(0, 57) + '…' : value;
+      var ops = mode === 'enum'
+        ? [['eq', '='], ['ne', '≠']]
+        : [['contains', 'contains'], ['ncontains', "doesn't contain"]];
+      var pop = document.createElement('div');
+      pop.className = 'mind-fpop';
+      var html = '<div class="fp-col"></div><div class="fp-val"></div><div class="fp-ops"></div>';
+      pop.innerHTML = html;
+      pop.querySelector('.fp-col').textContent = colLabel;
+      pop.querySelector('.fp-val').textContent = shown;
+      var opsEl = pop.querySelector('.fp-ops');
+      var active = state[col];
+      ops.forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = pair[1] + ' “' + shown + '”';
+        if (active && active.op === pair[0] && norm(active.value) === norm(value)) b.classList.add('fp-active');
+        b.addEventListener('click', function () {
+          state[col] = { op: pair[0], value: value, i: col };
+          applyFilters(table);
+          closePops();
+        });
+        opsEl.appendChild(b);
+      });
+      var foot = document.createElement('div');
+      foot.className = 'fp-foot';
+      if (active) {
+        var clr = document.createElement('button');
+        clr.type = 'button';
+        clr.textContent = 'Clear this column';
+        clr.addEventListener('click', function () {
+          delete state[col];
+          applyFilters(table);
+          closePops();
+        });
+        foot.appendChild(clr);
+      } else {
+        foot.appendChild(document.createElement('span'));
+      }
+      var tr = td.closest('tr');
+      var actionEl = tr && tr.hasAttribute('data-action') ? tr : null;
+      if (actionEl) {
+        var open = document.createElement('button');
+        open.type = 'button';
+        open.textContent = 'Open ↗';
+        open.addEventListener('click', function () {
+          var msg = { command: actionEl.getAttribute('data-action') };
+          for (var n = 0; n < actionEl.attributes.length; n++) {
+            var at = actionEl.attributes[n];
+            if (at.name.indexOf('data-') === 0 && at.name !== 'data-action' && at.name !== 'data-value-from') {
+              msg[at.name.slice(5).replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); })] = at.value;
+            }
+          }
+          closePops();
+          post(msg);
+        });
+        foot.appendChild(open);
+      }
+      pop.appendChild(foot);
+      document.body.appendChild(pop);
+      pops.push(pop);
+      var r = td.getBoundingClientRect();
+      var pw = pop.offsetWidth, ph = pop.offsetHeight;
+      var left = Math.min(Math.max(4, r.left), window.innerWidth - pw - 4);
+      var top = r.bottom + 4;
+      if (top + ph > window.innerHeight - 4) top = Math.max(4, r.top - ph - 4);
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+    }
+
+    // Capture phase so a filtered cell wins over the row's own click action.
+    document.addEventListener('click', function (e) {
+      var td = e.target.closest('td');
+      if (!td) return;
+      var table = td.closest('table.sortable');
+      if (!table || !table.tHead || !table.tBodies[0]) return;
+      if (e.target.closest('button, a, input, select, textarea, summary, .editable, .switch, [contenteditable="true"], label')) return;
+      if (td.hasAttribute('data-action') || td.classList.contains('clickable')) return;
+      var col = Array.prototype.indexOf.call(td.parentNode.children, td);
+      var th = table.tHead.rows[0] && table.tHead.rows[0].children[col];
+      var mode = th && th.getAttribute('data-filter');
+      if (!mode) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openPop(td, table, col, mode);
+    }, true);
+
+    // Mark filterable cells once the DOM is parsed.
+    document.querySelectorAll('table.sortable').forEach(function (table) {
+      var ths = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0].children : [];
+      Array.prototype.forEach.call(ths, function (th, i) {
+        if (!th.getAttribute('data-filter')) return;
+        Array.prototype.forEach.call(table.tBodies[0] ? table.tBodies[0].rows : [], function (row) {
+          var td = row.children[i];
+          if (td && !td.hasAttribute('data-action') && !td.classList.contains('clickable')) td.classList.add('filtercell');
+        });
+      });
+    });
+
+    // Sorting (was a standalone handler; kept identical semantics).
+    document.addEventListener('click', function(e) {
+      var th = e.target.closest('table.sortable th[data-sort]');
+      if (!th) return;
+      var table = th.closest('table');
+      var body = table.tBodies[0];
+      var col = Array.prototype.indexOf.call(th.parentNode.children, th);
+      var asc = th.getAttribute('aria-sort') !== 'ascending';
+      var numeric = th.getAttribute('data-sort') === 'num';
+      function key(row) {
+        var cell = row.children[col];
+        var v = cell.hasAttribute('data-sort-value') ? cell.getAttribute('data-sort-value') : cell.textContent.trim();
+        return numeric ? (parseFloat(v) || 0) : v.toLowerCase();
+      }
+      var rows = Array.prototype.slice.call(body.rows)
+        .filter(function (r) { return !r.classList.contains('mind-fnomatch'); })
+        .map(function(r, i) { return { r: r, k: key(r), i: i }; });
+      rows.sort(function(a, b) {
+        var c = a.k < b.k ? -1 : a.k > b.k ? 1 : 0;
+        return (asc ? c : -c) || a.i - b.i;
+      });
+      rows.forEach(function(x) { body.appendChild(x.r); });
+      var placeholder = body.querySelector('tr.mind-fnomatch');
+      if (placeholder) body.appendChild(placeholder);
+      Array.prototype.forEach.call(th.parentNode.children, function(h) { h.removeAttribute('aria-sort'); });
+      th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+    });
+  })();
 ${extraScript}
 </script>
 </body>

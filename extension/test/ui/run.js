@@ -5,8 +5,11 @@
  *
  * Usage: npm run test:ui -w extension   (builds dist/ first)
  *
- * Set MIND_VSCODE_EXECUTABLE to a `code` binary to reuse an installed VS Code
- * instead of downloading a test build into ~/.vscode-test.
+ * Set MIND_VSCODE_EXECUTABLE to a VS Code executable to reuse an installed
+ * build instead of downloading a test build into ~/.vscode-test. Point it at
+ * the Electron binary itself (e.g. lib/vscode/code inside the install), not a
+ * `bin/code` CLI wrapper: the wrapper spawns VS Code detached and exits
+ * immediately, which the runner would misread as a passing run.
  */
 const os = require("node:os");
 const path = require("node:path");

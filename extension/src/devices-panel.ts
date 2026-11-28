@@ -540,8 +540,8 @@ export class DevicesPanel extends SectionPanel {
           <tr>
             <td>${name}</td>
             <td>${esc(device.kind)}</td>
-            <td title="${esc(formatTimestamp(device.pairedAt))}">${esc(ago(device.pairedAt))}</td>
-            <td${device.lastSeenAt ? ` title="${esc(formatTimestamp(device.lastSeenAt))}"` : ""}>${revoked ? "revoked" : esc(lastSeen)}</td>
+            <td data-sort-value="${esc(device.pairedAt)}" data-filter-value="${esc(device.pairedAt)}" title="${esc(formatTimestamp(device.pairedAt))}">${esc(ago(device.pairedAt))}</td>
+            <td data-sort-value="${esc(device.lastSeenAt ?? "")}" data-filter-value="${revoked ? "revoked" : esc(device.lastSeenAt ?? "never")}"${device.lastSeenAt ? ` title="${esc(formatTimestamp(device.lastSeenAt))}"` : ""}>${revoked ? "revoked" : esc(lastSeen)}</td>
             ${scopes}
             <td>
               ${
@@ -555,8 +555,8 @@ export class DevicesPanel extends SectionPanel {
       .join("");
 
     const table = this.devices.length
-      ? `<table>
-          <thead><tr><th>Name</th><th>Kind</th><th>Paired</th><th>Last seen</th><th>Permissions</th><th></th></tr></thead>
+      ? `<table class="sortable">
+          <thead><tr><th data-sort="text" data-filter="text">Name</th><th data-sort="text" data-filter="enum">Kind</th><th data-sort="text" data-filter="text">Paired</th><th data-sort="text" data-filter="text">Last seen</th><th data-sort="text" data-filter="text">Permissions</th><th></th></tr></thead>
           <tbody>${rows}</tbody>
         </table>`
       : `<div class="empty">No device is paired yet.</div>`;

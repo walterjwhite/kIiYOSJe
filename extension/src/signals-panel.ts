@@ -157,7 +157,7 @@ export class SignalsPanel extends SectionPanel {
           <td>${s.transformedSummary ? esc(s.transformedSummary) + ' <span class="badge">rewritten</span>' : esc(s.body.slice(0, 100))}</td>
           <td>${esc(s.disposition)}</td>
           <td>${esc(s.directionId ?? "—")}</td>
-          <td>${esc(formatTimestamp(s.receivedAt))}</td>
+          <td data-sort-value="${esc(s.receivedAt)}">${esc(formatTimestamp(s.receivedAt))}</td>
           <td><button data-action="reclassify" data-id="${esc(s.id)}">Reclassify</button></td>
         </tr>`,
       )
@@ -171,8 +171,8 @@ export class SignalsPanel extends SectionPanel {
       </div>
       ${
         this.signals.length > 0
-          ? `<table>
-              <thead><tr><th>Channel</th><th>From</th>${this.showSubject ? "<th>Subject</th>" : ""}<th>Body</th><th>Status</th><th>Direction</th><th>Received</th><th></th></tr></thead>
+          ? `<table class="sortable">
+              <thead><tr><th data-sort="text" data-filter="enum">Channel</th><th data-sort="text" data-filter="enum">From</th>${this.showSubject ? '<th data-sort="text" data-filter="text">Subject</th>' : ""}<th data-sort="text" data-filter="text">Body</th><th data-sort="text" data-filter="enum">Status</th><th data-sort="text" data-filter="enum">Direction</th><th data-sort="text" data-filter="text">Received</th><th></th></tr></thead>
               <tbody>${rows}</tbody>
             </table>`
           : '<p class="empty">No signals in this range.</p>'

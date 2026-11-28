@@ -275,7 +275,7 @@ export class LearningsPanel extends SectionPanel {
           /* show what we can */
         }
         return `<tr>
-          <td>${esc(formatTimestamp(e.at))}</td>
+          <td data-sort-value="${esc(e.at)}">${esc(formatTimestamp(e.at))}</td>
           <td>${esc(detail.signalId ?? "—")}</td>
           <td>${esc(detail.fromDirectionId ?? "—")} → ${esc(detail.toDirectionId ?? "—")}</td>
           <td class="meta">${esc(detail.reason ?? "—")}</td>
@@ -312,8 +312,8 @@ export class LearningsPanel extends SectionPanel {
       <h2>Moved to a different Direction by you</h2>
       ${
         this.reclassifications.length > 0
-          ? `<table>
-              <thead><tr><th>When</th><th>Signal</th><th>Moved</th><th>Reason</th></tr></thead>
+          ? `<table class="sortable">
+              <thead><tr><th data-sort="text" data-filter="text">When</th><th data-sort="text" data-filter="text">Signal</th><th data-sort="text" data-filter="text">Moved</th><th data-sort="text" data-filter="text">Reason</th></tr></thead>
               <tbody>${reclassRows}</tbody>
             </table>`
           : '<p class="empty">No reclassifications yet.</p>'

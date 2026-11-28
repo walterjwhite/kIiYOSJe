@@ -151,7 +151,11 @@ const SCRIPT = `
     if (count) count.textContent = n === 0 ? '' : n + ' selected';
     if (all) all.checked = picks.length > 0 && n === picks.length;
   }
-  picks.forEach(function (p) { p.addEventListener('change', sync); });
+  picks.forEach(function (p) {
+    p.addEventListener('change', sync);
+    // The row opens the signal on click; a checkbox click must not bubble up to it.
+    p.addEventListener('click', function (e) { e.stopPropagation(); });
+  });
   if (all) all.addEventListener('change', function () {
     picks.forEach(function (p) { p.checked = all.checked; });
     sync();
@@ -865,18 +869,17 @@ export class GoalDetailPanel extends SectionPanel {
       </div>
       </div>`;
 
-    // The cells carry the open action, not the row, so a click on the checkbox
-    // does not also open the signal.
+    // The row carries the open action so its cells can offer the shared
+    // sort/filter behavior; checkbox clicks are stopped from bubbling up to it.
     const rows = this.signals
       .map((s) => {
-        const open = `class="clickable" style="cursor: pointer;" data-action="open" data-id="${esc(s.id)}"`;
-        return `<tr>
+        return `<tr class="clickable" data-action="open" data-id="${esc(s.id)}">
           <td><input type="checkbox" class="sig-pick" data-id="${esc(s.id)}" aria-label="Select this signal"></td>
-          <td ${open}>${esc(channelLabel(s.adapter, s.account))}</td>
-          <td ${open}>${esc(s.sender)}</td>
-          <td ${open}>${esc(s.subject ?? s.transformedSummary ?? s.body.slice(0, 100))}</td>
-          <td ${open}>${esc(s.disposition)}${s.reviewedAt ? " · handled" : ""}</td>
-          <td ${open} title="${esc(formatTimestamp(s.receivedAt))}">${esc(ago(s.receivedAt))}</td>
+          <td>${esc(channelLabel(s.adapter, s.account))}</td>
+          <td>${esc(s.sender)}</td>
+          <td>${esc(s.subject ?? s.transformedSummary ?? s.body.slice(0, 100))}</td>
+          <td data-filter-value="${esc(s.disposition)}">${esc(s.disposition)}${s.reviewedAt ? " · handled" : ""}</td>
+          <td data-sort-value="${esc(s.receivedAt)}" data-filter-value="${esc(s.receivedAt)}" title="${esc(formatTimestamp(s.receivedAt))}">${esc(ago(s.receivedAt))}</td>
         </tr>`;
       })
       .join("");
@@ -888,7 +891,7 @@ export class GoalDetailPanel extends SectionPanel {
           <button id="sig-move" disabled title="Attach the selected signals to a different goal instead.">Move to another goal…</button>
           <span class="meta" id="sig-count" role="status"></span>
         </div>
-        <table><thead><tr><th></th><th>Channel</th><th>From</th><th>Subject</th><th>Status</th><th>Received</th></tr></thead><tbody>${rows}</tbody></table>`
+        <table class="sortable"><thead><tr><th></th><th data-sort="text" data-filter="enum">Channel</th><th data-sort="text" data-filter="enum">From</th><th data-sort="text" data-filter="text">Subject</th><th data-sort="text" data-filter="enum">Status</th><th data-sort="text" data-filter="text">Received</th></tr></thead><tbody>${rows}</tbody></table>`
       : '<p class="empty">No signals are linked to this goal.</p>';
 
     const waitingQuestions = this.questions.filter(

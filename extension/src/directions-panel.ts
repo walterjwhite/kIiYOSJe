@@ -307,7 +307,7 @@ export class DirectionsPanel extends SectionPanel {
     const rows = view.rows
       .map(
         (r) => `<tr>
-          <td>${esc(formatDate(r.day))}</td>
+          <td data-sort-value="${esc(r.day)}">${esc(formatDate(r.day))}</td>
           <td>${esc(r.sender)}</td>
           <td>${esc(r.adapter)}</td>
           <td>${esc(r.disposition)}</td>
@@ -321,8 +321,8 @@ export class DirectionsPanel extends SectionPanel {
       <p class="sub">${esc(view.caption)}</p>
       ${
         view.rows.length > 0
-          ? `<table>
-              <thead><tr><th>Received</th><th>From</th><th>Channel</th><th>Status</th><th>Matched</th><th>Would match</th><th>Notes</th></tr></thead>
+          ? `<table class="sortable">
+              <thead><tr><th data-sort="text" data-filter="text">Received</th><th data-sort="text" data-filter="enum">From</th><th data-sort="text" data-filter="enum">Channel</th><th data-sort="text" data-filter="enum">Status</th><th data-sort="text" data-filter="text">Matched</th><th data-sort="text" data-filter="enum">Would match</th><th data-sort="text" data-filter="text">Notes</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>`
           : ""
@@ -370,7 +370,7 @@ export class DirectionsPanel extends SectionPanel {
           <td class="clickable" data-action="open" data-id="${esc(d.id)}">${esc(d.name)}</td>
           <td>${esc(d.posture)}</td>
           <td>${esc(d.autonomy)}</td>
-          <td>${d.confidenceMin.toFixed(2)}</td>
+          <td data-sort-value="${d.confidenceMin}">${d.confidenceMin.toFixed(2)}</td>
           <td class="clickable" data-action="drilldownSignals" data-id="${esc(d.id)}">${d.signals} (${d.overrideRate != null ? (d.overrideRate * 100).toFixed(0) + "% overridden" : "no actions yet"})</td>
         </tr>`,
       )
@@ -379,8 +379,8 @@ export class DirectionsPanel extends SectionPanel {
     const drilldown =
       this.drilldownRows.length > 0 || this.drilldownLabel
         ? `<h2>${esc(this.drilldownLabel)}</h2>
-           <table>
-             <thead><tr><th>From</th><th>Channel</th><th>Status</th><th>Body</th></tr></thead>
+           <table class="sortable">
+             <thead><tr><th data-sort="text" data-filter="enum">From</th><th data-sort="text" data-filter="enum">Channel</th><th data-sort="text" data-filter="enum">Status</th><th data-sort="text" data-filter="text">Body</th></tr></thead>
              <tbody>
                ${this.drilldownRows
                  .map(
@@ -401,8 +401,8 @@ export class DirectionsPanel extends SectionPanel {
         <button data-action="refresh">↺ Refresh</button>
         <button data-action="newDirection">+ New direction</button>
       </div>
-      <table>
-        <thead><tr><th>Enabled</th><th>Name</th><th>Posture</th><th>Autonomy</th><th>Confidence</th><th>Signals handled</th></tr></thead>
+      <table class="sortable">
+        <thead><tr><th></th><th data-sort="text">Name</th><th data-sort="text" data-filter="enum">Posture</th><th data-sort="text" data-filter="enum">Autonomy</th><th data-sort="num">Confidence</th><th data-sort="num">Signals handled</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
       ${drilldown}

@@ -831,8 +831,8 @@ export class SettingsPanel extends SectionPanel {
       <div class="setsec" data-sec="channels">
       <h2>Adapters</h2>
       <p class="sub">Built-in sources read your accounts with your own credentials. An adapter pack adds another source without changing mind: it is a folder with an <code>adapter.json</code>, installed off, run as its own program only after you enable it, and it starts with sending off. mind has not reviewed any pack and cannot see where it sends what it reads, so install only code you trust. Works on Linux, macOS, and Windows (this computer: ${esc(ad.platform)}). Settings for a pack are read from <code>adapters.yml</code> in your mind folder.</p>
-      <table>
-        <thead><tr><th>Built in</th><th>State</th><th>Can send</th></tr></thead>
+      <table class="sortable">
+        <thead><tr><th data-sort="text" data-filter="text">Built in</th><th data-sort="text" data-filter="enum">State</th><th data-sort="text" data-filter="enum">Can send</th></tr></thead>
         <tbody>${
           ad.builtIn
             .map(
@@ -845,8 +845,8 @@ export class SettingsPanel extends SectionPanel {
       ${
         ad.packs.length === 0
           ? '<p class="empty">No adapter packs installed.</p>'
-          : `<table>
-        <thead><tr><th>Adapter pack</th><th>State</th><th></th></tr></thead>
+          : `<table class="sortable">
+        <thead><tr><th data-sort="text" data-filter="text">Adapter pack</th><th data-sort="text" data-filter="enum">State</th><th></th></tr></thead>
         <tbody>${ad.packs
           .map((p) => {
             const name = p.summary
@@ -862,7 +862,7 @@ export class SettingsPanel extends SectionPanel {
               p.enabled && p.summary?.canSend
                 ? `<button data-action="sendPack" data-id="${esc(p.id)}" data-enabled="${p.sendEnabled ? "false" : "true"}">${p.sendEnabled ? "Stop sending" : "Allow sending…"}</button>`
                 : "";
-            return `<tr><td>${name}</td><td>${esc(stateLabel(p.status))}${reason}${p.sendEnabled ? " · sending allowed" : ""}</td><td>${power} ${send} <button data-action="removePack" data-id="${esc(p.id)}">Remove…</button></td></tr>`;
+            return `<tr><td>${name}</td><td data-filter-value="${esc(stateLabel(p.status))}">${esc(stateLabel(p.status))}${reason}${p.sendEnabled ? " · sending allowed" : ""}</td><td>${power} ${send} <button data-action="removePack" data-id="${esc(p.id)}">Remove…</button></td></tr>`;
           })
           .join("")}</tbody>
       </table>`

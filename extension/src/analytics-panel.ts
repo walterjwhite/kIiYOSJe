@@ -322,9 +322,9 @@ export class AnalyticsPanel extends SectionPanel {
     const directionRows = m.byDirection
       .map(
         (d) => `<tr class="clickable" data-action="drilldown" data-direction-id="${esc(d.id)}">
-          <td>${esc(d.name)}</td><td>${d.signals}</td>
-          <td>${d.absorbRate != null ? (d.absorbRate * 100).toFixed(0) + "%" : "—"}</td>
-          <td>${d.overrideRate != null ? (d.overrideRate * 100).toFixed(0) + "%" : "—"}</td>
+          <td>${esc(d.name)}</td><td data-sort-value="${d.signals}">${d.signals}</td>
+          <td data-sort-value="${d.absorbRate ?? ""}">${d.absorbRate != null ? (d.absorbRate * 100).toFixed(0) + "%" : "—"}</td>
+          <td data-sort-value="${d.overrideRate ?? ""}">${d.overrideRate != null ? (d.overrideRate * 100).toFixed(0) + "%" : "—"}</td>
         </tr>`,
       )
       .join("");
@@ -343,8 +343,8 @@ export class AnalyticsPanel extends SectionPanel {
     const drilldown =
       this.drilldownRows.length > 0 || this.drilldownLabel
         ? `<h2>${esc(this.drilldownLabel)}</h2>
-           <table>
-             <thead><tr><th>From</th><th>Channel</th><th>Status</th><th>Body</th></tr></thead>
+           <table class="sortable">
+             <thead><tr><th data-sort="text" data-filter="enum">From</th><th data-sort="text" data-filter="enum">Channel</th><th data-sort="text" data-filter="enum">Status</th><th data-sort="text" data-filter="text">Body</th></tr></thead>
              <tbody>
                ${this.drilldownRows
                  .map(
@@ -378,8 +378,8 @@ export class AnalyticsPanel extends SectionPanel {
       ${this.renderCoverage()}
 
       <h2>By direction</h2>
-      <table>
-        <thead><tr><th>Direction</th><th>Signals</th><th>Absorb rate</th><th>Override rate</th></tr></thead>
+      <table class="sortable">
+        <thead><tr><th data-sort="text" data-filter="text">Direction</th><th data-sort="num">Signals</th><th data-sort="num">Absorb rate</th><th data-sort="num">Override rate</th></tr></thead>
         <tbody>${directionRows}</tbody>
       </table>
 

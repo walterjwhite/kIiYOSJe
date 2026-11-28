@@ -156,6 +156,10 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Every data table in the extension (Signals, System events, Learnings, Directions, Devices, Analytics,
+  Goal detail, Settings adapters) now sorts on any column and filters on cell values Logseq-style: click a
+  cell in a filterable column for `=`/`≠` on enums or `contains`/`doesn't contain` on text. Active filters
+  show as chips above the table.
 - `npm run test:ui` launches a real VS Code via `@vscode/test-electron` and opens every
   section panel in the extension host, verifying commands register and panels render.
   Set `MIND_VSCODE_EXECUTABLE` to reuse an installed VS Code.
