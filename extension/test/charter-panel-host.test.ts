@@ -784,6 +784,31 @@ describe("Learnings: dates and the details of a suggestion", () => {
   });
 });
 
+describe("Settings search", () => {
+  it("renders a filter box and the script that filters setting groups", async () => {
+    SettingsPanel.show();
+    await waitFor(
+      () => host.state.html.includes("Questions and conversations"),
+      "the Settings page",
+    );
+    const html = host.state.html;
+    expect(html).toContain('id="settings-search"');
+    expect(html).toContain('type="search"');
+    expect(html).toContain('id="settings-search-count"');
+    expect(html).toContain('id="settings-no-results"');
+    expect(html).toContain("No settings match");
+
+    const scripts = [...html.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g)].map(
+      (m) => m[1] ?? "",
+    );
+    const searchScript = scripts.find((code) => code.includes("settings-search")) ?? "";
+    expect(searchScript).toContain("settings-no-results");
+    expect(searchScript).toContain("set-hit");
+    expect(searchScript).toContain("vscode.setState");
+    for (const code of scripts) expect(() => new Function(code)).not.toThrow();
+  });
+});
+
 describe("Settings: questions and conversations", () => {
   const stored = () =>
     apiFetch<{

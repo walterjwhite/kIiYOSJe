@@ -177,6 +177,9 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Settings gains a filter box: type to search setting names and help text across
+  all tabs (case-insensitive), with matches highlighted and a no-results state.
+  The query survives saves and refreshes.
 - Every data table in the extension (Signals, System events, Learnings, Directions, Devices, Analytics,
   Goal detail, Settings adapters) now sorts on any column and filters on cell values Logseq-style: click a
   cell in a filterable column for `=`/`≠` on enums or `contains`/`doesn't contain` on text. Active filters

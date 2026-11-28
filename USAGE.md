@@ -227,7 +227,9 @@ A graph of every model call, drawn from the audit log.
 
 ## Settings
 
-Six tabs.
+Six tabs. The filter box searches setting names and help text across all tabs,
+highlights the matches, and shows a no-results state; clearing it returns to the
+selected tab.
 
 - **Goals & learning.** **Auto-link to goals:** on or off, and the minimum
   confidence from 0.5 to 1. Higher links less often and is wrong less often.

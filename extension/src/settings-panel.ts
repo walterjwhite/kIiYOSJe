@@ -138,6 +138,10 @@ const SETTINGS_STYLE = `
   .setab:hover:not(:disabled) { background: var(--mind-surface); opacity: 1; box-shadow: none; }
   .setab.on { background: var(--mind-surface); border-color: var(--mind-border); opacity: 1; font-weight: 600; }
   .setsec h2:first-child { margin-top: 0.6em; }
+  .setsearch { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; }
+  .setsearch input { flex: 1; min-width: 0; }
+  .setsearch-count { flex: none; }
+  mark.set-hit { background: color-mix(in srgb, var(--mind-accent) 30%, transparent); color: inherit; padding: 0 1px; border-radius: 3px; }
 `;
 
 /**
@@ -263,31 +267,192 @@ const SETTINGS_SCRIPT = `
   });
 })();
 
-// Section tabs: show one group at a time without a round trip, so form edits
-// in other groups survive. The choice is kept in the webview's own state, so
-// it survives the re-render that follows a save.
+// Section tabs and settings search. Tabs show one group at a time without a
+// round trip, so form edits in other groups survive. Search instead shows the
+// matching h2 groups across every tab, highlights the matched text, and keeps
+// the query in the webview's own state so a save or refresh does not lose it.
 (function () {
   var bar = document.querySelector('.setabs');
-  if (!bar) return;
+  var input = document.getElementById('settings-search');
+  var count = document.getElementById('settings-search-count');
+  var none = document.getElementById('settings-no-results');
   var state = vscode.getState() || {};
-  function show(id) {
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.setsec'));
+  var groups = [];
+  var firstId = sections.length ? sections[0].getAttribute('data-sec') : '';
+
+  function norm(s) { return String(s).replace(/\\s+/g, ' ').trim().toLowerCase(); }
+  function tabLabel(sec) {
+    var b = bar && bar.querySelector('.setab[data-sec="' + sec.getAttribute('data-sec') + '"]');
+    return b ? norm(b.textContent) : '';
+  }
+  function cleanText(el) {
+    var clone = el.cloneNode(true);
+    clone.querySelectorAll('button,input,textarea,select,script,style,noscript').forEach(function (n) {
+      n.remove();
+    });
+    return norm(clone.textContent);
+  }
+  function eachChild(fn) {
+    sections.forEach(function (sec) {
+      Array.prototype.forEach.call(sec.children, function (child) {
+        if (child.nodeType === 1) fn(child);
+      });
+    });
+  }
+  function showTab(id) {
     document.querySelectorAll('.setsec').forEach(function (s) {
       s.hidden = s.getAttribute('data-sec') !== id;
     });
-    bar.querySelectorAll('.setab').forEach(function (b) {
-      b.classList.toggle('on', b.getAttribute('data-sec') === id);
-    });
+    if (bar) {
+      bar.querySelectorAll('.setab').forEach(function (b) {
+        b.classList.toggle('on', b.getAttribute('data-sec') === id);
+      });
+    }
     state.section = id;
     vscode.setState(state);
   }
-  bar.addEventListener('click', function (e) {
-    var b = e.target.closest('.setab');
-    if (!b) return;
-    e.stopPropagation();
-    show(b.getAttribute('data-sec'));
+  function clearMarks() {
+    document.querySelectorAll('.setsec mark.set-hit').forEach(function (mark) {
+      var parent = mark.parentNode;
+      while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+      parent.removeChild(mark);
+    });
+  }
+  function eachText(node, fn) {
+    if (node.nodeType === 3) {
+      fn(node);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    var tag = node.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'BUTTON' ||
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'MARK') return;
+    for (var i = 0; i < node.childNodes.length; i++) eachText(node.childNodes[i], fn);
+  }
+  function wrapMatches(node, terms) {
+    var text = node.nodeValue || '';
+    var lower = text.toLowerCase();
+    var ranges = [];
+    terms.forEach(function (term) {
+      var start = 0;
+      while (start < lower.length && (start = lower.indexOf(term, start)) >= 0) {
+        ranges.push({ start: start, end: start + term.length });
+        start += term.length;
+      }
+    });
+    if (!ranges.length) return;
+    ranges.sort(function (a, b) { return a.start - b.start || a.end - b.end; });
+    var merged = [];
+    ranges.forEach(function (r) {
+      var last = merged[merged.length - 1];
+      if (last && r.start <= last.end) last.end = Math.max(last.end, r.end);
+      else merged.push({ start: r.start, end: r.end });
+    });
+    var frag = document.createDocumentFragment();
+    var pos = 0;
+    merged.forEach(function (r) {
+      if (r.start > pos) frag.appendChild(document.createTextNode(text.slice(pos, r.start)));
+      var mark = document.createElement('mark');
+      mark.className = 'set-hit';
+      mark.textContent = text.slice(r.start, r.end);
+      frag.appendChild(mark);
+      pos = r.end;
+    });
+    if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+    node.parentNode.replaceChild(frag, node);
+  }
+  function highlight(root, terms) {
+    var nodes = [];
+    eachText(root, function (node) { nodes.push(node); });
+    nodes.forEach(function (node) { wrapMatches(node, terms); });
+  }
+
+  sections.forEach(function (sec) {
+    var current = null;
+    Array.prototype.forEach.call(sec.children, function (child) {
+      if (child.nodeType !== 1) return;
+      if (child.tagName === 'H2') {
+        current = { sec: sec, nodes: [child] };
+        groups.push(current);
+      } else if (current) {
+        current.nodes.push(child);
+      }
+    });
   });
-  var first = document.querySelector('.setsec');
-  show(state.section || (first && first.getAttribute('data-sec')) || '');
+  groups.forEach(function (g) {
+    var text = tabLabel(g.sec);
+    g.nodes.forEach(function (n) { text += ' ' + cleanText(n); });
+    g.text = norm(text);
+    g.nodes.forEach(function (n) { n._mindSettingsGroup = g; });
+  });
+
+  function applySearch() {
+    var raw = input ? String(input.value || '').slice(0, 200) : '';
+    var query = norm(raw);
+    var terms = query ? query.split(/\\s+/) : [];
+    var searching = terms.length > 0;
+    state.search = raw;
+    vscode.setState(state);
+    clearMarks();
+
+    var hits = 0;
+    groups.forEach(function (g) {
+      g.hit = searching && terms.every(function (term) { return g.text.indexOf(term) >= 0; });
+      if (g.hit) hits++;
+    });
+
+    if (!searching) {
+      if (bar) bar.hidden = false;
+      eachChild(function (child) { child.hidden = false; });
+      showTab(state.section || firstId);
+      if (count) count.textContent = '';
+      if (none) none.hidden = true;
+      return;
+    }
+
+    if (bar) bar.hidden = true;
+    sections.forEach(function (sec) {
+      var any = false;
+      Array.prototype.forEach.call(sec.children, function (child) {
+        if (child.nodeType !== 1) return;
+        var g = child._mindSettingsGroup;
+        var show = !!(g && g.hit);
+        child.hidden = !show;
+        if (show) any = true;
+      });
+      sec.hidden = !any;
+    });
+    groups.forEach(function (g) {
+      if (g.hit) g.nodes.forEach(function (n) { highlight(n, terms); });
+    });
+    if (count) count.textContent = hits + (hits === 1 ? ' setting' : ' settings');
+    if (none) {
+      none.hidden = hits !== 0;
+      none.textContent = 'No settings match “' + raw.trim() + '”.';
+    }
+  }
+
+  if (bar) {
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('.setab');
+      if (!b) return;
+      e.stopPropagation();
+      showTab(b.getAttribute('data-sec'));
+    });
+  }
+  if (input) {
+    input.value = state.search || '';
+    input.addEventListener('input', applySearch);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && input.value) {
+        input.value = '';
+        applySearch();
+        e.stopPropagation();
+      }
+    });
+  }
+  applySearch();
 })();
 `;
 
@@ -774,6 +939,11 @@ export class SettingsPanel extends SectionPanel {
     ).join("");
 
     const body = `
+      <div class="setsearch">
+        <input id="settings-search" type="search" maxlength="200" placeholder="Filter settings" aria-label="Filter settings" autocomplete="off" />
+        <span id="settings-search-count" class="meta setsearch-count" aria-live="polite"></span>
+      </div>
+      <p id="settings-no-results" class="empty" hidden>No settings match your search.</p>
       <nav class="setabs" aria-label="Settings sections">${tabs}</nav>
 
       <div class="setsec" data-sec="goals">

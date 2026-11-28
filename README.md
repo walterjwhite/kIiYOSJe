@@ -208,7 +208,8 @@ themselves carry no instructions.
   rotates; enter it on the phone. Each device gets its own credential; revoking
   one, or changing its permissions, takes effect on its next request. The Android client lives in [`android/`](android/);
   CI builds its debug APK and uploads it as an `android-debug-apk` artifact.
-- **Settings** — in tabs. Goals & learning: automatic goal linking, the learning
+- **Settings** — in tabs, with a filter box that searches every tab and
+  highlights matches. Goals & learning: automatic goal linking, the learning
   loop window, questions and conversations. Channels: adapters, including installed
   packs. Triage: the focus set, meetings, and filing of adverts, news and newsletters.
   Model: model call limits and decision settings. Safety: the Sending switches and
