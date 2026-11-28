@@ -164,6 +164,9 @@ versions while the project is `0.x`).
   (Today/Backlog, reorder, due banner), and the interruption settings are gone: there is no mode to
   manage because signals never share the screen with goals. `focus.yml` loses `interruptions` and
   `breakThroughMinutes`; old files still load.
+- Map's signal list gains the data tables' Logseq-style filters: **Source** (`=`/`≠`, e.g.
+  `gmail:evalacct1`), **From** (`=`/`≠`/contains), and **Subject** (contains), with removable
+  chips that AND with the free-text search and survive a refresh.
 
 ### Added
 

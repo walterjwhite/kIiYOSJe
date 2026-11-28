@@ -18,6 +18,11 @@ import { esc, SectionPanel } from "./webview-base.js";
  *
  * Goals are shown as compact targets on the left — every open goal, focused or
  * Later — so anything can be mapped, not only the focus set.
+ *
+ * The signal list has the same Logseq-style filters the data tables do, as a
+ * bar of field buttons (Source, From, Subject) with chips for what is active.
+ * The state lives in the page's localStorage, so a re-render — Refresh, a live
+ * event — keeps the filters.
  */
 
 const MAP_STYLE = `
@@ -52,6 +57,11 @@ const MAP_STYLE = `
   .goal-card.drop-over { outline: 2px dashed var(--mind-accent); outline-offset: 2px; background: color-mix(in srgb, var(--mind-accent) 10%, transparent); }
   .goal-card .assign-goal { flex: none; }
   .assign-goal:disabled { opacity: 0.45; }
+  .fbtn { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--mind-border); background: none; color: var(--vscode-foreground); font-size: 0.85em; cursor: pointer; }
+  .fbtn:hover { border-color: var(--mind-accent); }
+  .fbtn.on { border-color: var(--mind-accent); color: var(--mind-accent); }
+  .mind-fpop .fp-input { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 5px 8px; border: 1px solid var(--mind-border); border-radius: var(--mind-radius-sm); background: var(--vscode-input-background); color: var(--vscode-input-foreground); font: inherit; }
+  .mind-fpop .fp-ops button:disabled { opacity: 0.4; cursor: default; }
   .col-sub { margin: 10px 0 4px; font-size: 0.9em; opacity: 0.8; font-weight: 600; }
   .resolution { border-left: 3px solid var(--mind-yellow); }
   .resolutions { margin: 0 0 12px; }
@@ -70,6 +80,169 @@ const MAP_SCRIPT = `
   var anchor = null;
   var dragged = null;
   var dragIds = [];
+  var pops = [];
+  function closePops() { pops.forEach(function (p) { p.remove(); }); pops = []; }
+  // Structured filters, Logseq-style: a field button opens a popup with an
+  // operator and a value; active filters show as chips. The state is kept in
+  // localStorage so a re-render keeps it.
+  var FILTERS_KEY = 'mind.map.filters';
+  var FIELDS = {
+    source: { label: 'Source', ops: [['eq', '='], ['ne', '≠']] },
+    from: { label: 'From', ops: [['eq', '='], ['ne', '≠'], ['contains', 'contains'], ['ncontains', "doesn't contain"]] },
+    subject: { label: 'Subject', ops: [['contains', 'contains'], ['ncontains', "doesn't contain"]] }
+  };
+  var OP_WORD = { eq: '=', ne: '≠', contains: 'contains', ncontains: "doesn't contain" };
+  var filters = {};
+  try { filters = JSON.parse(localStorage.getItem(FILTERS_KEY) || '{}') || {}; } catch (e) { filters = {}; }
+  function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function saveFilters() { try { localStorage.setItem(FILTERS_KEY, JSON.stringify(filters)); } catch (e) {} }
+  function normF(s) { return String(s == null ? '' : s).replace(/\\s+/g, ' ').trim().toLowerCase(); }
+  function hasFilters() {
+    for (var f in filters) if (hasOwn(filters, f) && FIELDS[f] && filters[f] && filters[f].value) return true;
+    return false;
+  }
+  function filterMatch(c) {
+    for (var f in filters) {
+      if (!hasOwn(filters, f) || !FIELDS[f]) continue;
+      var fl = filters[f];
+      if (!fl || !fl.value) continue;
+      var v = normF(c.getAttribute('data-f-' + f));
+      var fv = normF(fl.value);
+      var ok;
+      if (fl.op === 'eq') ok = v === fv;
+      else if (fl.op === 'ne') ok = v !== fv;
+      else if (fl.op === 'contains') ok = v.indexOf(fv) >= 0;
+      else ok = v.indexOf(fv) < 0;
+      if (!ok) return false;
+    }
+    return true;
+  }
+  function escText(s) { var d = document.createElement('span'); d.textContent = s; return d.innerHTML; }
+  function renderFilterChips() {
+    var bar = document.getElementById('fbar');
+    if (!bar) return;
+    Array.prototype.forEach.call(bar.querySelectorAll('.mind-fchip, .mind-fclear'), function (n) { n.remove(); });
+    bar.querySelectorAll('.fbtn').forEach(function (b) {
+      b.classList.toggle('on', !!(filters[b.getAttribute('data-fopen')]));
+    });
+    var entries = [];
+    for (var f in filters) {
+      if (hasOwn(filters, f) && FIELDS[f] && filters[f] && filters[f].value) entries.push({ f: f, fl: filters[f] });
+    }
+    entries.forEach(function (en) {
+      var chip = document.createElement('button');
+      chip.className = 'mind-fchip';
+      chip.type = 'button';
+      chip.innerHTML = escText(FIELDS[en.f].label) + ' <span class="meta">' + escText(OP_WORD[en.fl.op] || en.fl.op) + '</span> “' + escText(en.fl.value) + '” <span class="x">×</span>';
+      chip.addEventListener('click', function () {
+        delete filters[en.f];
+        saveFilters();
+        renderFilterChips();
+        applyVisibility();
+      });
+      bar.appendChild(chip);
+    });
+    if (entries.length > 1) {
+      var clear = document.createElement('button');
+      clear.className = 'mind-fclear';
+      clear.type = 'button';
+      clear.textContent = 'Clear all';
+      clear.addEventListener('click', function () {
+        filters = {};
+        saveFilters();
+        renderFilterChips();
+        applyVisibility();
+      });
+      bar.appendChild(clear);
+    }
+  }
+  function distinctValues(field) {
+    var seen = {}, out = [];
+    cards().forEach(function (c) {
+      var v = (c.getAttribute('data-f-' + field) || '').replace(/\\s+/g, ' ').trim();
+      if (v && !seen[v]) { seen[v] = 1; out.push(v); }
+    });
+    return out.sort(function (a, b) { return a.localeCompare(b); }).slice(0, 50);
+  }
+  function shorten(s) { return s.length > 40 ? s.slice(0, 37) + '…' : s; }
+  function openFilterPop(field, btn) {
+    closePops();
+    var def = FIELDS[field];
+    if (!def) return;
+    var pop = document.createElement('div');
+    pop.className = 'mind-fpop';
+    pop.innerHTML = '<div class="fp-col"></div><input class="fp-input" type="text" placeholder="Filter ' + def.label.toLowerCase() + '…"><datalist class="fp-list"></datalist><div class="fp-ops"></div><div class="fp-foot"></div>';
+    pop.querySelector('.fp-col').textContent = def.label;
+    var input = pop.querySelector('.fp-input');
+    var list = pop.querySelector('.fp-list');
+    list.id = 'fpdl-' + field;
+    input.setAttribute('list', list.id);
+    distinctValues(field).forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v;
+      list.appendChild(o);
+    });
+    var opsEl = pop.querySelector('.fp-ops');
+    var foot = pop.querySelector('.fp-foot');
+    function refreshOps() {
+      var val = input.value.trim();
+      opsEl.innerHTML = '';
+      def.ops.forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = pair[1] + (val ? ' “' + shorten(val) + '”' : '');
+        b.disabled = !val;
+        if (filters[field] && filters[field].op === pair[0] && normF(filters[field].value) === normF(val)) b.classList.add('fp-active');
+        b.addEventListener('click', function () {
+          if (!val) return;
+          filters[field] = { op: pair[0], value: val };
+          saveFilters();
+          renderFilterChips();
+          applyVisibility();
+          closePops();
+        });
+        opsEl.appendChild(b);
+      });
+      foot.innerHTML = '';
+      if (filters[field] && filters[field].value) {
+        var clr = document.createElement('button');
+        clr.type = 'button';
+        clr.textContent = 'Clear this filter';
+        clr.addEventListener('click', function () {
+          delete filters[field];
+          saveFilters();
+          renderFilterChips();
+          applyVisibility();
+          closePops();
+        });
+        foot.appendChild(clr);
+      } else {
+        foot.appendChild(document.createElement('span'));
+      }
+    }
+    input.addEventListener('input', refreshOps);
+    var cur = filters[field];
+    if (cur) input.value = cur.value;
+    refreshOps();
+    document.body.appendChild(pop);
+    pops.push(pop);
+    var r = btn.getBoundingClientRect();
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = Math.min(Math.max(4, r.left), window.innerWidth - pw - 4);
+    var top = r.bottom + 4;
+    if (top + ph > window.innerHeight - 4) top = Math.max(4, r.top - ph - 4);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    input.focus();
+    input.select();
+  }
+  document.addEventListener('click', function (e) {
+    if (pops.length && !e.target.closest('.mind-fpop') && !e.target.closest('.fbtn')) closePops();
+  }, true);
+  window.addEventListener('scroll', closePops, true);
+  document.querySelectorAll('.fbtn').forEach(function (b) {
+    b.addEventListener('click', function () { openFilterPop(b.getAttribute('data-fopen'), b); });
+  });
   function list() { return document.getElementById('map-list'); }
   function cards() {
     var l = list();
@@ -123,7 +296,9 @@ const MAP_SCRIPT = `
     paint();
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') clearSelection();
+    if (e.key !== 'Escape') return;
+    if (pops.length) { closePops(); return; }
+    clearSelection();
   });
   // Assign: the selection bar's picker and each goal card's button both post
   // the same 'link' the Queue used.
@@ -140,38 +315,50 @@ const MAP_SCRIPT = `
   });
   var clearButton = document.getElementById('sel-clear');
   if (clearButton) clearButton.addEventListener('click', clearSelection);
-  // Search: every word must appear in the card's data-search text.
+  // Search (free text over the card's data-search) and the structured filters
+  // both narrow the list; a card shows only when it passes both.
   var searchInput = document.getElementById('signal-search');
-  function applySearch() {
+  function applyVisibility() {
     var words = (searchInput ? searchInput.value : '').toLowerCase().split(/\\s+/).filter(Boolean);
+    var filtering = words.length > 0 || hasFilters();
     var shown = 0;
     cards().forEach(function (c) {
       var hay = c.getAttribute('data-search') || '';
-      var match = words.every(function (w) { return hay.indexOf(w) >= 0; });
+      var match = words.every(function (w) { return hay.indexOf(w) >= 0; }) && filterMatch(c);
       c.hidden = !match;
       if (match) shown++; else delete selected[c.dataset.itemId];
     });
     var count = document.getElementById('shown-count');
-    if (count) count.textContent = words.length ? shown + ' match' + (shown === 1 ? '' : 'es') : shown + ' to map';
+    if (count) {
+      count.textContent = words.length
+        ? shown + ' match' + (shown === 1 ? '' : 'es')
+        : filtering ? shown + ' shown' : shown + ' to map';
+    }
     var none = document.getElementById('no-match');
-    if (none) none.hidden = !(words.length && shown === 0 && cards().length > 0);
+    if (none) {
+      none.textContent = hasFilters() && !words.length
+        ? 'No signals match the filters.'
+        : 'No signals match this search.';
+      none.hidden = !(filtering && shown === 0 && cards().length > 0);
+    }
     paint();
   }
   if (searchInput) {
     searchInput.addEventListener('input', function () {
-      applySearch();
+      applyVisibility();
       post({ command: 'search', text: searchInput.value });
     });
     searchInput.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && searchInput.value) {
         searchInput.value = '';
-        applySearch();
+        applyVisibility();
         post({ command: 'search', text: '' });
         e.stopPropagation();
       }
     });
-    applySearch();
   }
+  renderFilterChips();
+  applyVisibility();
   // Each column scrolls on its own; the extension keeps the positions.
   var columns = Array.prototype.slice.call(document.querySelectorAll('.map-cols > section'));
   function tops() { return columns.map(function (c) { return Math.round(c.scrollTop); }); }
@@ -406,7 +593,8 @@ export class MapPanel extends SectionPanel {
       )
       .join("");
     const timing = timingLabel(item.timing.bucket, item.timing.actBy);
-    return `<div class="card queue-item" draggable="true" tabindex="0" data-item-id="${esc(item.id)}" data-search="${esc(itemSearchText(item, today))}">
+    const subjectText = `${item.subject ?? ""} ${item.summary}`.trim();
+    return `<div class="card queue-item" draggable="true" tabindex="0" data-item-id="${esc(item.id)}" data-search="${esc(itemSearchText(item, today))}" data-f-source="${esc(channelLabel(item.adapter, item.account))}" data-f-from="${esc(item.sender)}" data-f-subject="${esc(subjectText)}">
       <div class="item-line">
         <span class="who"><span class="handle" aria-hidden="true">⠿</span><span class="badge">${esc(channelLabel(item.adapter, item.account))}</span> ${esc(item.sender)}</span>
         <span class="timing ${esc(item.timing.bucket)}" title="${esc(item.timing.reason)}">${esc(timing)}</span>
@@ -460,6 +648,11 @@ export class MapPanel extends SectionPanel {
           <h3 class="col-title">Signals to map</h3>
           <div class="search">
             <input id="signal-search" type="search" value="${esc(MapPanel.search)}" placeholder="Filter signals" aria-label="Filter signals by any visible text" />
+          </div>
+          <div id="fbar" class="mind-fbar">
+            <button type="button" class="fbtn" data-fopen="source">Source</button>
+            <button type="button" class="fbtn" data-fopen="from">From</button>
+            <button type="button" class="fbtn" data-fopen="subject">Subject</button>
           </div>
           <div class="toolbar">
             <span id="shown-count" class="meta">${unlinked.length} to map</span>

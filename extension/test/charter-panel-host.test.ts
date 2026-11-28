@@ -1122,6 +1122,38 @@ describe("live refresh", () => {
   }, 20_000);
 });
 
+describe("Map filters", () => {
+  it("marks each signal card with its source, sender and subject, and offers the field filters", async () => {
+    db.insert(signals)
+      .values({
+        id: "f-sig",
+        adapter: "gmail",
+        externalId: "f-1",
+        account: "evalacct1",
+        sender: "janedoe@example.com",
+        recipients: "[]",
+        kind: "email",
+        subject: 'Security alert for "acct"',
+        body: "Body",
+        receivedAt: new Date().toISOString(),
+        disposition: "escalated",
+        dedupeKey: "f-1",
+      })
+      .run();
+    MapPanel.show();
+    await waitFor(() => host.state.html.includes("janedoe@example.com"), "Map");
+    // The card carries the fields the filters match on; a quote in the subject
+    // is escaped inside the attribute.
+    expect(host.state.html).toContain('data-f-source="gmail:evalacct1"');
+    expect(host.state.html).toContain('data-f-from="janedoe@example.com"');
+    expect(host.state.html).toContain('data-f-subject="Security alert');
+    expect(host.state.html).toContain("&quot;acct&quot;");
+    for (const field of ["source", "from", "subject"]) {
+      expect(host.state.html).toContain(`data-fopen="${field}"`);
+    }
+  });
+});
+
 describe("Digest", () => {
   it("acknowledges one signal at a time, and leaves the rest", async () => {
     for (const id of ["dg-a", "dg-b"]) {

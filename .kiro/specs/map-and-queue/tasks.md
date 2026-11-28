@@ -11,3 +11,5 @@
 - [x] 6. Remove dead code: `interruptions.ts` + test, `focusModeView` + its tests,
      `interruptions`/`breakThroughMinutes` from `focus.yml` schema
 - [x] 7. Tests, CHANGELOG, this tasks file; typecheck, lint, test suite
+- [x] 8. Map signal filters: Source/From/Subject field buttons with Logseq-style
+     popups and chips, ANDed with the free-text search, kept across re-renders

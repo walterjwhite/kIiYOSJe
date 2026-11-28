@@ -56,7 +56,10 @@ and **Unlink** there sends it back here.
   Queue's signal list had: click the first line for the draft, the timing and
   its actions; **Details** and **View signal** are there too. The **Filter
   signals** box narrows the list to items containing every word you type;
-  Escape clears it.
+  Escape clears it. The **Source**, **From**, and **Subject** buttons filter
+  on one field at a time — `=`/`≠` on Source and From, contains on Subject —
+  the same way the data tables do, and active filters show as chips you can
+  click away.
 - **Selecting several.** Click clears the selection and opens or closes a
   card; Ctrl/Cmd+click toggles one; Shift+click selects the range since the
   last click; Ctrl/Cmd+Shift+click adds a range; Esc clears. Dragging a

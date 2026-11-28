@@ -29,6 +29,10 @@ goal page's existing Unlink.
 4. Map SHALL offer the item's own actions (approve, discard, acknowledge, open link),
    Details, and View signal, as the Queue's signal list did. It SHALL NOT offer planning:
    Today/Backlog, reorder, and the due banner are gone — planning is a goal-level concern.
+4a. The signal list SHALL offer Logseq-style filters on Source (the channel and account,
+   e.g. `gmail:evalacct1`), From (the sender), and Subject (subject and summary): `=`/`≠`
+   on Source, `=`/`≠`/contains on From, contains on Subject. Active filters SHALL show as
+   removable chips, AND with the free-text search, and SHALL survive a re-render.
 5. Moves to Trash still waiting for approval SHALL appear above the columns on Map, with
    Move to Trash and Keep, as they did on the Queue.
 6. Auto-linking is unchanged and still runs first: Map shows only the fallout.
