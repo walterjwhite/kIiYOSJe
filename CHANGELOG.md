@@ -67,7 +67,8 @@ versions while the project is `0.x`).
   (previously the server and demo commands crashed with "Cannot open database
   because the directory does not exist") and tightens the database file to
   mode 0600 — better-sqlite3 creates it 0644, world-readable on a shared
-  machine.
+  machine. Nightly backups and named snapshots get the same 0600 treatment;
+  the pre-migration backup already had it.
 - The demo video pipeline's sample server loaded every sample under
   `directions/`; it now loads only `directions/demo/`, like `demo:serve`.
 - A meeting that was moved or cancelled leaves the Digest's Time-sensitive list (and the spoken summary) once the

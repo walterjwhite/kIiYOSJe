@@ -8,9 +8,9 @@
  * Rotation: keeps the 14 most recent files, deletes the rest.
  */
 
+import { chmodSync, readdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { readdirSync, unlinkSync } from "node:fs";
-import { getRawDb, backupDir, logger } from "@mind/core";
+import { backupDir, getRawDb, logger } from "@mind/core";
 
 const KEEP_BACKUPS = 14;
 const DEFAULT_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -32,6 +32,9 @@ export async function runBackup(): Promise<void> {
   try {
     const raw = getRawDb();
     await raw.backup(dest);
+    // .backup() creates the file 0644; it holds the same message content as
+    // the live database, so match the database's 0600 (migration-safety.ts).
+    chmodSync(dest, 0o600);
     logger.info({ dest }, "backup: completed");
   } catch (err) {
     logger.error({ err, dest }, "backup: failed");

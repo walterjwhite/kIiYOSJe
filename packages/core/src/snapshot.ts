@@ -6,6 +6,7 @@
  */
 
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -36,6 +37,9 @@ export async function snapshot(
   const db = new Database(source, { readonly: true, fileMustExist: true });
   try {
     await db.backup(path);
+    // .backup() creates the file 0644; it holds the same message content as
+    // the live database, so match the database's 0600.
+    chmodSync(path, 0o600);
   } finally {
     db.close();
   }
