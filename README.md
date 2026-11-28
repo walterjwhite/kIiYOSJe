@@ -12,7 +12,8 @@ mind runs on your machine, ingests your accounts, and drafts or sends replies on
 within the limits you set. See [STATUS.md](STATUS.md) for what is built and verified,
 [PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
 project is betting on. The server is the one source of truth; the VS Code extension
-is the only client right now.
+is the only client right now; an Android client lives in [`android/`](android/)
+but has not yet been exercised on a device.
 
 ## Requirements
 
@@ -39,6 +40,27 @@ stays idle until its credentials exist, and each can hold several accounts
 belonging to the same person — a signal records which account it came from,
 and a reply leaves from that account. [LIVE.md](LIVE.md) has the setup
 and the order to add them in.
+
+## Contents
+
+- [Requirements](#requirements)
+- [1. Install, build, and start](#1-install-build-and-start)
+- [2. Run it in the foreground (optional)](#2-run-it-in-the-foreground-optional)
+- [3. Install the VS Code extension](#3-install-the-vs-code-extension)
+- [4. Use it](#4-use-it)
+- [Audio summary (Piper)](#audio-summary-piper)
+- [Demo data](#demo-data)
+- [Configuration](#configuration)
+- [Long messages](#long-messages)
+- [Behind a proxy](#behind-a-proxy)
+- [API](#api)
+- [Tests](#tests) (including [Evaluation](#evaluation))
+- [License](#license) · [Trademarks](#trademarks)
+
+Deeper references: [USAGE.md](USAGE.md) (each screen), [STATUS.md](STATUS.md)
+(what is built and verified), [PLAN.md](PLAN.md) (design),
+[DIRECTION.md](DIRECTION.md) (the bet), [LIVE.md](LIVE.md) (account setup),
+[DISCLOSURES.md](DISCLOSURES.md) (APIs, AI tooling, dependencies).
 
 ## 1. Install, build, and start
 

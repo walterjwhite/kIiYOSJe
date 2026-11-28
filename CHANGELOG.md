@@ -40,6 +40,12 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Documentation corrections: `STATUS.md` and `DISCLOSURES.md` now say the observe
+  week is running on the operator's Gmail, Calendar, and GitHub accounts in
+  observe-only mode (they still claimed no live account had been connected);
+  security and issue links point at the code repository `walterjwhite/kIiYOSJe` instead of
+  the separate privacy-policy repository; the README notes the Android client and
+  gains a table of contents.
 - `npm run demo:serve` ignored `MIND_DATA_DIR` (it always looked for
   `~/.data/kIiYOSJe/mind/demo.db` while `demo:seed` honored the override) and
   loaded every sample under `directions/`, not just `directions/demo/`.

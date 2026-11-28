@@ -6,10 +6,10 @@ under `.kiro/specs/`. Test counts are not recorded here; run `npm run test:cover
 **The short version.** Everything below compiles, and the server, pipeline, and pure
 extension logic are covered by tests that run in CI (typecheck, tests with coverage
 floors, license and secret checks, the built server answering `/health`, and the
-Android build). **No live account has been connected yet**, the extension has been
-clicked through only partly by hand, and the model-dependent features have one live
-evaluation run against a local Ollama model (below). The live observe week in
-`DIRECTION.md` §4 has not started.
+Android build). The live observe week is running on the operator's accounts in
+observe-only mode (below). The extension has been clicked through only partly by
+hand, and the model-dependent features have one live evaluation run against a
+local Ollama model.
 
 ## Verified, and how
 
@@ -48,9 +48,12 @@ real mail; that is not a clean baseline. Compare the week against its own first 
 
 ## Not verified
 
-- **Live accounts.** Gmail, Outlook (Graph), Calendar (Google and ICS), GitHub, Jira (read-only), and
-  Google Messages through the Matrix bridge are implemented and unit-tested against
-  fixtures. None has run against a real account. `LIVE.md` is the runbook.
+- **Live accounts.** Gmail, Google Calendar, and GitHub run against the operator's real
+  accounts in observe-only mode (see "Observe week" below); what they have absorbed,
+  drafted, or escalated there is being judged, not verified. Outlook (Graph), Jira
+  (read-only), and Google Messages through the Matrix bridge are implemented and
+  unit-tested against fixtures only — none has run against a real account. `LIVE.md`
+  is the runbook.
 - **Bitbucket and Jenkins** are specified (`.kiro/specs/bitbucket-adapter`, `jenkins-adapter`) as adapter packs to be written outside this repo. Neither exists.
 - **Adapter packs.** Implemented and tested with fake packs and an example pack on Linux. The
   Windows behaviour (environment, `.exe` rule, stopping a process tree, path rules) is tested with

@@ -4,8 +4,9 @@
 
 Only official, documented, user-authorized APIs, each with the operator's own credentials.
 Endpoints and scopes below come from the adapter code under `packages/adapters/src/`. The
-documentation pages were opened and returned HTTP 200 on 2026-11-27. None of the adapters
-has been run against a live account yet (see `STATUS.md`).
+documentation pages were opened and returned HTTP 200 on 2026-11-27. Gmail, Google
+Calendar, and GitHub have run against the operator's real accounts in observe-only
+mode; the other adapters have run only against fixtures (see `STATUS.md`).
 
 | Integration      | Endpoints the code calls                                                                                                                                                                           | Scopes and permissions                                                                                                                                                                                                                                                    | Documentation                                                                                                                                                                                                                                                   |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,9 +72,10 @@ Where the tools touched the code:
   They are limited as described in `.kiro/steering/workflow.md`.
 
 Agent workflow output: `gh pr list --label ai-generated --state all` returned no pull
-requests on either this repository (then hosted under a private org) or a separate
-repository that held only the privacy policy (checked 2026-11-27). Neither
-repository has a PR from an `agent/<issue>-<slug>` branch. The agent workflows are
+requests on the code repository (this repository, then hosted under a private org)
+or on a separate repository that held only the privacy policy (checked 2026-11-27).
+No repository has a PR from an
+`agent/<issue>-<slug>` branch. The agent workflows are
 therefore set up in the repository, but no merged change came through them. The
 Gemini, Copilot, Devin and Freebuff work happened in the operator's own sessions, and
 the operator committed it.
