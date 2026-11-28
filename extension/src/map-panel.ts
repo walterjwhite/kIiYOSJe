@@ -284,7 +284,11 @@ const MAP_SCRIPT = `
       var from = anchor === null ? -1 : all.findIndex(function (c) { return c.dataset.itemId === anchor; });
       if (from < 0) from = index;
       if (!additive) selected = {};
-      for (var i = Math.min(from, index); i <= Math.max(from, index); i++) selected[all[i].dataset.itemId] = true;
+      // The range is over what is on screen: filtered-out cards are skipped,
+      // so a range never sweeps up records the operator cannot see.
+      for (var i = Math.min(from, index); i <= Math.max(from, index); i++) {
+        if (isShown(all[i])) selected[all[i].dataset.itemId] = true;
+      }
     } else if (additive) {
       if (selected[id]) delete selected[id]; else selected[id] = true;
       anchor = id;

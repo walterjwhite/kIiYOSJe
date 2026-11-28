@@ -27,9 +27,13 @@ describe("diagrams are drawn at their own size", () => {
   });
 
   // A frame that scrolls also scrolls up and down, so anything that pokes out
-  // of it (a hover box) makes scrollbars appear.
-  it("does not turn the diagram frames into scroll areas", () => {
-    expect(rule(TRACE_STYLE, "#graph-wrap")).not.toContain("overflow");
+  // of it (a hover box) makes scrollbars appear. The trace graph is allowed
+  // horizontal scroll only, for when many models make the drawing wider than
+  // the viewBox; it must never grow a vertical scrollbar.
+  it("scrolls the trace graph sideways only and leaves the flow frame alone", () => {
+    const wrap = rule(TRACE_STYLE, "#graph-wrap");
+    expect(wrap).toContain("overflow-x: auto");
+    expect(wrap).toContain("overflow-y: hidden");
     expect(rule(FLOW_STYLE, "#flow-wrap")).not.toContain("overflow");
   });
 });

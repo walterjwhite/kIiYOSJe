@@ -45,6 +45,13 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Map: shift-click range selection no longer includes records hidden by the
+  search or field filters; only visible cards are selected.
+- Model Trace: the diagram now widens with the number of models instead of
+  being clipped at the fixed viewBox width, and scrolls sideways inside its
+  frame when it outgrows the panel. Calls in flight pulse blue on their step
+  node and the model serving them, so the currently executing task is visible
+  on the graph itself.
 - Documentation corrections: `STATUS.md` and `DISCLOSURES.md` now say the observe
   week is running on the operator's Gmail, Calendar, and GitHub accounts in
   observe-only mode (they still claimed no live account had been connected);

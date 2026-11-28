@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   localOllamaRoot,
   type RawEvent,
+  runningCalls,
   shouldReload,
   summarize,
-  runningCalls,
 } from "../src/trace-model.js";
 
 const call = (operation: string, durationMs: number, extra: Record<string, unknown> = {}) => ({
@@ -196,6 +196,7 @@ describe("runningCalls", () => {
       {
         callId: "a",
         operation: "classify",
+        provider: "",
         model: "qwen3:4b-instruct",
         priority: "background",
         runningMs: 10_000,
@@ -205,6 +206,7 @@ describe("runningCalls", () => {
       {
         callId: "b",
         operation: "draft",
+        provider: "",
         model: "qwen3:4b-instruct",
         priority: "interactive",
         runningMs: 30_000,

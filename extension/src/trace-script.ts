@@ -19,7 +19,7 @@ export const TRACE_STYLE = `
   .stat.bad { border-left-color: var(--mind-red); }
   .stat.bad .n { color: var(--mind-red); }
   .stat.good { border-left-color: var(--mind-green); }
-  #graph-wrap { position: relative; margin: 8px 0; max-width: ${TRACE_VIEWBOX.width}px; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
+  #graph-wrap { position: relative; margin: 8px 0; max-width: ${TRACE_VIEWBOX.width}px; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
   #graph { width: 100%; height: auto; display: block; }
   .node { cursor: pointer; }
   .node rect { fill: var(--vscode-editor-background); stroke: var(--vscode-widget-border, #666); stroke-width: 1.5; transition: stroke 120ms, stroke-width 120ms; }
@@ -28,6 +28,9 @@ export const TRACE_STYLE = `
   .node.idle { opacity: 0.55; }
   .node.model rect { stroke: var(--mind-purple); }
   .node.glow rect { stroke: var(--mind-yellow); stroke-width: 4; }
+  /* A call in flight right now: the step and model nodes pulse blue. */
+  .node.live rect { stroke: var(--mind-accent); stroke-width: 3; animation: livepulse 1.1s ease-in-out infinite; }
+  @keyframes livepulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: 0.3; } }
   .node text { fill: var(--vscode-editor-foreground); pointer-events: none; text-anchor: middle; }
   .node .t1 { font-weight: 700; font-size: 13px; }
   .node .t2 { font-size: 11px; opacity: 0.75; }
@@ -40,7 +43,7 @@ export const TRACE_STYLE = `
   .edge:hover { opacity: 1; }
   .pipe { fill: none; stroke: var(--vscode-widget-border, #666); stroke-width: 2; stroke-dasharray: 3 5; animation: flow 3s linear infinite; }
   @keyframes flow { to { stroke-dashoffset: -32; } }
-  @media (prefers-reduced-motion: reduce) { .edge, .pipe { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .edge, .pipe, .node.live rect { animation: none; } }
   .dot { pointer-events: none; }
   .chip { display: inline-block; margin-left: 8px; padding: 1px 10px; border-radius: 10px; background: var(--mind-accent); color: var(--mind-accent-fg); cursor: pointer; }
   .ok { color: var(--mind-green); }
@@ -77,6 +80,13 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
   var MODEL_CENTER = 500;
   var CHAR_PX = 7.4; // width of one bold 13px character, for sizing boxes to their text
   var graph = document.getElementById('graph');
+  // Calls asked for and not finished yet, from the latest data message; their
+  // step and model nodes pulse until the finished event arrives.
+  var running = [];
+  // The drawing is as wide as its content needs, at least the viewBox width;
+  // the wrap scrolls sideways when that is wider than the panel.
+  var graphW = ${TRACE_VIEWBOX.width};
+  function needW(right) { graphW = Math.max(graphW, Math.ceil(right + 10)); }
 
   // Elapsed seconds on "Running now" rows tick between data reloads.
   setInterval(function () {
@@ -113,7 +123,8 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     var longest = Math.max.apply(null, modelLines(m).map(function (l) { return l.length; }));
     return Math.max(190, Math.round(longest * CHAR_PX) + 28);
   }
-  // Boxes sit side by side with a gap, centred under the pipeline.
+  // Boxes sit side by side with a gap, centred under the pipeline. A row wider
+  // than the viewBox widens the drawing instead of being clipped.
   function modelPositions(models) {
     var pos = {};
     var gap = 24;
@@ -123,6 +134,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       var w = modelWidth(m);
       pos[m.key] = x + w / 2;
       x += w + gap;
+      needW(x - gap);
     });
     return pos;
   }
@@ -156,6 +168,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
   }
   function drawGraph() {
     while (graph.firstChild) graph.removeChild(graph.firstChild);
+    graphW = ${TRACE_VIEWBOX.width};
     var s = data.summary;
     var models = s.models;
     var pos = modelPositions(models);
@@ -223,10 +236,29 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       g.addEventListener('click', function () { setFilter({ type: 'model', value: m.key }); });
     });
 
+    // Calls in flight right now pulse on their step node and on the model
+    // serving them, so "what is mind doing" is visible on the graph itself.
+    running.forEach(function (r) {
+      // Only the four pipeline steps have nodes; other operations (charter,
+      // digest, ...) still light up the model serving them below.
+      var sn = graph.querySelector('[data-node="' + r.operation + '"]');
+      if (sn) sn.classList.add('live');
+      var nodes = graph.querySelectorAll('[data-model]');
+      for (var i = 0; i < nodes.length; i++) {
+        var key = nodes[i].getAttribute('data-model');
+        var hit = r.provider
+          ? key.indexOf(r.provider + '|' + r.model + '|') === 0
+          : key.indexOf('|' + r.model + '|') > 0;
+        if (hit) nodes[i].classList.add('live');
+      }
+    });
+
     var sources = models.length === 0
       ? [{ x: MODEL_CENTER, y: MY + H / 2 }]
       : models.map(function (m) { return { x: pos[m.key], y: MY + H / 2 + 10 }; });
     drawDestinations(sources);
+    graph.setAttribute('viewBox', '0 0 ' + graphW + ' ' + ${TRACE_VIEWBOX.height});
+    graph.style.width = graphW + 'px';
   }
 
   // Where signals went: a row under the model(s). Each model's line drops to a
@@ -236,7 +268,8 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     var dests = shownDestinations();
     if (dests.length === 0) return;
     var total = dests.length * DSPACE - (DSPACE - DW);
-    var x0 = Math.max(10, Math.min(MODEL_CENTER - total / 2, ${TRACE_VIEWBOX.width} - 10 - total));
+    var x0 = Math.max(10, Math.min(MODEL_CENTER - total / 2, graphW - 10 - total));
+    needW(x0 + total);
     var busX = x0 + total / 2;
     sources.forEach(function (src) {
       mk('path', {
@@ -577,7 +610,8 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
   window.addEventListener('message', function (ev) {
     var m = ev.data;
     if (m.type === 'data') {
-      drawRunning(m.running || []);
+      running = m.running || [];
+      drawRunning(running);
       data = { summary: m.summary, ops: m.summary.ops, signals: m.signals || {} };
       var fresh = m.summary.calls.filter(function (c) { return !seen[callKey(c)]; });
       m.summary.calls.forEach(function (c) { seen[callKey(c)] = true; });

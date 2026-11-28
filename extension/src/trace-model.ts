@@ -349,6 +349,7 @@ export function shouldReload(
 export interface RunningCall {
   callId: string;
   operation: string;
+  provider: string;
   model: string;
   priority: string;
   runningMs: number;
@@ -390,6 +391,7 @@ export function runningCalls(
     out.push({
       callId: p["callId"],
       operation: String(p["operation"] ?? "other"),
+      provider: String(p["provider"] ?? ""),
       model: String(p["model"] ?? ""),
       priority: String(p["priority"] ?? "background"),
       runningMs,
