@@ -153,6 +153,7 @@ versions while the project is `0.x`).
 - On the Queue, "Show/Hide later goals" moved from the bottom of the goals column into the top strip next to Focus
   mode, and the Focus mode switch no longer jumps when toggled: the strip's controls now sit in one fixed cluster in
   both modes, with the mode-specific ones disabled where they do not apply.
+- The activity-bar icon is now a four-point sparkle instead of a circle with a dot.
 
 ### Added
 
