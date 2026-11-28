@@ -206,7 +206,9 @@ A graph of every model call, drawn from the audit log.
   Draft, Link to goal. The lines under them go to the model that
   served that step. A thicker line is more calls, a faster flow is lower latency,
   and a red line has failures. A dashed empty node means no model was called in
-  that range. Boxes grow to fit their text.
+  that range. Boxes grow to fit their text. The graph keeps its drawn size —
+  it is never stretched to fit — and the frame scrolls sideways only when the
+  drawing is wider than the panel.
 - **Where signals went.** Green boxes in a row under the model show where the
   processed signals ended up: **Queue**, **Absorbed**, **Filed**, or a **goal**
   (the goal the signal is linked to now). The three goals with the most signals

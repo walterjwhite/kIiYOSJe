@@ -19,7 +19,7 @@ export const TRACE_STYLE = `
   .stat.bad { border-left-color: var(--mind-red); }
   .stat.bad .n { color: var(--mind-red); }
   .stat.good { border-left-color: var(--mind-green); }
-  #graph-wrap { position: relative; margin: 8px 0; max-width: ${TRACE_VIEWBOX.width}px; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
+  #graph-wrap { position: relative; margin: 8px 0; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--vscode-widget-border); border-radius: 6px; background: var(--mind-row-alt); }
   #graph { width: 100%; height: auto; display: block; }
   .node { cursor: pointer; }
   .node rect { fill: var(--vscode-editor-background); stroke: var(--vscode-widget-border, #666); stroke-width: 1.5; transition: stroke 120ms, stroke-width 120ms; }

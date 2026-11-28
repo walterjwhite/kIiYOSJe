@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FLOW_STYLE, FLOW_VIEWBOX_WIDTH } from "../src/flow-script.js";
-import { TRACE_SCRIPT, TRACE_STYLE, TRACE_VIEWBOX } from "../src/trace-script.js";
+import { TRACE_SCRIPT, TRACE_STYLE } from "../src/trace-script.js";
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 
@@ -15,21 +15,24 @@ function rule(css: string, selector: string): string {
 }
 
 describe("diagrams are drawn at their own size", () => {
-  // Their text is sized in viewBox units, so stretching the picture to a wide
-  // panel makes 13 px labels look like 30 px. The frame stops at the viewBox
-  // width, which is 1:1, and shrinks only when the panel is narrower.
-  it("keeps the Model Trace graph from growing past its viewBox", () => {
-    expect(rule(TRACE_STYLE, "#graph-wrap")).toContain(`max-width: ${TRACE_VIEWBOX.width}px`);
-  });
-
+  // The Analytics flow stays capped at its viewBox width: stretching it would
+  // make its labels huge. Model Trace's frame may span the panel, but the SVG
+  // keeps its drawn pixel size so nothing is scaled up or down; the frame
+  // scrolls sideways only when the drawing is wider than the panel.
   it("keeps the Analytics flow diagram from growing past its viewBox", () => {
     expect(rule(FLOW_STYLE, "#flow-wrap")).toContain(`max-width: ${FLOW_VIEWBOX_WIDTH}px`);
+  });
+
+  it("lets the Model Trace frame use the panel width without scaling the graph", () => {
+    expect(rule(TRACE_STYLE, "#graph-wrap")).not.toContain("max-width");
+    expect(TRACE_SCRIPT).toContain("graph.style.width = graphW + 'px'");
+    expect(TRACE_SCRIPT).not.toContain("graph.style.minWidth");
   });
 
   // A frame that scrolls also scrolls up and down, so anything that pokes out
   // of it (a hover box) makes scrollbars appear. The trace graph is allowed
   // horizontal scroll only, for when many models make the drawing wider than
-  // the viewBox; it must never grow a vertical scrollbar.
+  // the panel; it must never grow a vertical scrollbar.
   it("scrolls the trace graph sideways only and leaves the flow frame alone", () => {
     const wrap = rule(TRACE_STYLE, "#graph-wrap");
     expect(wrap).toContain("overflow-x: auto");

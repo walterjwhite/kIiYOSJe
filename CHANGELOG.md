@@ -52,6 +52,10 @@ versions while the project is `0.x`).
   frame when it outgrows the panel. Calls in flight pulse blue on their step
   node and the model serving them, so the currently executing task is visible
   on the graph itself.
+- Model Trace: the graph frame is no longer capped at 1000px, so it spans the
+  panel width. The drawing keeps its natural size — it is no longer scaled to
+  fill the frame — and only shows a horizontal scrollbar when it is wider than
+  the panel.
 - Documentation corrections: `STATUS.md` and `DISCLOSURES.md` now say the observe
   week is running on the operator's Gmail, Calendar, and GitHub accounts in
   observe-only mode (they still claimed no live account had been connected);
