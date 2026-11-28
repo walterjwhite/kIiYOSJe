@@ -39,7 +39,7 @@ nightly, and is the operator's to edit.
 
 ## Requirement 3 — Digest sections as tables
 
-1. Time-sensitive, New signals, Filed mail, and Moved to Trash SHALL render as
+1. Time-sensitive, New signals, Filed, and Removed SHALL render as
    `table.sortable` on the Overview and on their own section pages, with sortable
    headers and `data-filter` columns (dates and enums where they apply), replacing
    the card lists.
@@ -47,7 +47,7 @@ nightly, and is the operator's to edit.
    where the card offered that. Per-item actions (View, Acknowledge, Move to Map,
    Dismiss, Restore, Clear) SHALL remain as buttons in the last cell, and the section
    bulk actions SHALL be unchanged.
-3. Moved to Trash SHALL distinguish a rule-driven move ("Pull request merged") from
+3. Removed SHALL distinguish a rule-driven move ("Pull request merged") from
    one the operator made by acknowledging ("Acknowledged — moved to Trash"), via the
    resolution's recorded rule.
 
@@ -92,7 +92,7 @@ nightly, and is the operator's to edit.
    same way a Queue approval authorizes its own send — and the "Allow moving mail to
    Trash" switch stays the gate for automatic moves only.
 3. The move SHALL record a `trash` action exactly like a rule-driven one, so it
-   appears under Moved to Trash with Restore, and SHALL be safe to repeat. When a
+   appears under Removed with Restore, and SHALL be safe to repeat. When a
    gate stops it, the acknowledge still succeeds and the response says why.
 4. Bulk acknowledges that are a side effect of closing a goal SHALL NOT trash —
    only the explicit per-signal acknowledge does.

@@ -171,8 +171,8 @@ themselves carry no instructions.
   one from **Assign to goal…**. Its one job is attaching signals to goals; the
   signals themselves live on the goal's page once mapped.
 - **Digest** — what mind filed instead of queueing: advert, news and newsletter
-  signals you can read once a day, mail moved to Trash because its pull request
-  closed (with **Restore**), and a **Time-sensitive** section for meetings to
+  signals you can read once a day, items mind moved out of the way (with
+  **Restore**), and a **Time-sensitive** section for meetings to
   prepare for, conversations nobody answered, goals near a deadline, and replies that
   failed to send. Nothing is pushed.
 - **Signals** — every signal, inbound and outbound; defaults to today, with

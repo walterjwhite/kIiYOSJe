@@ -82,14 +82,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     id: "digestFiled",
-    label: "Filed mail",
+    label: "Filed",
     icon: "inbox",
     command: "mind.digest.filed",
     group: "digest",
   },
   {
     id: "digestMoved",
-    label: "Moved to Trash",
+    label: "Removed",
     icon: "trash",
     command: "mind.digest.moved",
     group: "digest",

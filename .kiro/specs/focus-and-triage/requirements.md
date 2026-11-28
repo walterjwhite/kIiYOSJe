@@ -127,10 +127,10 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
 5. A model failure SHALL leave the items without a summary and SHALL NOT fail the digest.
 6. Message text sent for summarizing SHALL be wrapped as data, like every prompt.
 7. In the extension, the digest SHALL appear in the sidebar as a group — an Overview entry
-   plus one entry per section (Time-sensitive, New signals, Filed mail, Moved to Trash) —
+   plus one entry per section (Time-sensitive, New signals, Filed, Removed) —
    and each section SHALL also open on its own page. A section page SHALL offer a bulk clear
-   for its kind: Dismiss all for time-sensitive items, Mark all read for filed mail, Restore
-   all for moved mail inside the restore window, and Clear all to remove moved entries the
+   for its kind: Dismiss all for time-sensitive items, Mark all read for filed signals, Restore
+   all for removed items inside the restore window, and Clear all to remove entries the
    operator has seen. New signals have nothing to clear. A cleared moved entry SHALL stay
    cleared (`digest.dismissed` on the trash action's id); the email itself stays in the
    mailbox's Trash, and a move still waiting for approval SHALL never be cleared this way.

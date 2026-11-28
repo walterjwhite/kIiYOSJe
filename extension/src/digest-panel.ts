@@ -18,7 +18,7 @@ import { esc, SectionPanel } from "./webview-base.js";
  * at the end of the day. Items matching the operator's interests come first,
  * muted ones last, and nothing is removed. Reading the digest marks it read.
  *
- * It also lists mail mind moved to Trash in the last day, with Restore. That is
+ * It also lists items mind moved out of the way in the last day, with Restore. That is
  * news, not a decision, so it waits here instead of in the Queue.
  *
  * This is the Overview: every section on one page. The sidebar's Digest group

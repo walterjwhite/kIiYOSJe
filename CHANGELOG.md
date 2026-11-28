@@ -138,6 +138,9 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- The Digest's "Filed mail" and "Moved to Trash" sections are now "Filed" and
+  "Removed" — the names describe the signals, not email specifically, so they
+  fit any adapter. Section pages, headings, empty states, and tooltips follow.
 - Learnings is now a single sortable, filterable table. Every kind of row —
   your notes, files that failed to load, suggested and answered Direction
   changes, AI explanations, and signals you moved to another Direction — sits

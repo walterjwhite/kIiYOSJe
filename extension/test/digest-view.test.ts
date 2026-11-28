@@ -57,7 +57,7 @@ describe("filedMailSection", () => {
       news: [filed({ id: "n1" })],
       adverts: [filed({ id: "a1", category: "advert" })],
     });
-    expect(html).toContain("<h2>Filed mail</h2>");
+    expect(html).toContain("<h2>Filed</h2>");
     expect(html).toContain('class="sortable"');
     expect(html).toContain('data-filter="enum"'); // Category
     expect(html).toContain('data-filter="date"'); // Received
@@ -103,7 +103,7 @@ describe("movedToTrashSection", () => {
 
   it("offers Restore and Clear for each moved email", () => {
     const html = movedToTrashSection([moved()]);
-    expect(html).toContain("<h2>Moved to Trash</h2>");
+    expect(html).toContain("<h2>Removed</h2>");
     expect(html).toContain("Pull request merged");
     expect(html).toContain('data-action="restore" data-id="a1"');
     expect(html).toContain('data-action="dismiss" data-id="a1"');

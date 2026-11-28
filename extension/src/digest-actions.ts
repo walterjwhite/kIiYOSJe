@@ -46,7 +46,7 @@ export async function restoreAllMoved(moved: readonly Resolution[]): Promise<voi
   for (const r of moved) await restoreMovedEmail(r.id);
 }
 
-/** Marks every unread filed signal read — the whole Filed mail section. */
+/** Marks every unread filed signal read — the whole Filed section. */
 export async function markDigestRead(): Promise<void> {
   await post("/digest/read", {}, "mark the digest read");
 }

@@ -1283,7 +1283,7 @@ describe("Digest", () => {
   });
 });
 
-describe("Moved to Trash belongs in the Digest, not the Queue", () => {
+describe("Removed belongs in the Digest, not the Queue", () => {
   const seedMoved = (id: string, subject: string, hoursAgo: number) => {
     db.insert(signals)
       .values({
@@ -1322,7 +1322,7 @@ describe("Moved to Trash belongs in the Digest, not the Queue", () => {
       () => host.state.html.includes("handled without reaching you today"),
       "the Queue",
     );
-    expect(host.state.html).not.toContain("Moved to Trash");
+    expect(host.state.html).not.toContain("<h2>Removed</h2>");
     expect(host.state.html).not.toContain("Moved away quietly");
     expect(host.state.html).not.toContain('data-action="resolutionRestore"');
 
@@ -1338,7 +1338,7 @@ describe("Moved to Trash belongs in the Digest, not the Queue", () => {
     seedMoved("mv-old", "Old move (PR #9)", 30);
     DigestPanel.show();
     await waitFor(() => host.state.html.includes("Fresh move (PR #9)"), "the moved mail");
-    expect(host.state.html).toContain("Moved to Trash");
+    expect(host.state.html).toContain("<h2>Removed</h2>");
     expect(host.state.html).toContain("Pull request merged");
     expect(host.state.html).toContain('data-action="restore" data-id="mv-fresh-act"');
     expect(host.state.html).not.toContain("Old move (PR #9)");

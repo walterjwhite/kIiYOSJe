@@ -31,12 +31,12 @@ const SECTIONS: Record<DigestSectionId, { label: string; empty: string }> = {
     empty: "No new signals for your goals in Later.",
   },
   filed: {
-    label: "Filed mail",
+    label: "Filed",
     empty: "Nothing filed. Adverts, news, and newsletters that need nothing from you wait here.",
   },
   moved: {
-    label: "Moved to Trash",
-    empty: "Nothing moved to Trash in the last day.",
+    label: "Removed",
+    empty: "Nothing removed in the last day.",
   },
 };
 
@@ -160,7 +160,7 @@ export class DigestSectionPanel extends SectionPanel {
     } catch (err) {
       this.loadError = String(err);
     }
-    // Only the Moved to Trash section needs the resolutions list.
+    // Only the Removed section needs the resolutions list.
     this.moved =
       this.section === "moved"
         ? recentMoves(await apiFetch<Resolution[]>("/resolutions").catch(() => []), Date.now())

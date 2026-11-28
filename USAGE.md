@@ -95,7 +95,7 @@ noticed and fixed.
 
 What mind filed instead of putting in the Queue. You pull it, once a day; nothing
 is pushed. The sidebar's Digest group opens each part on its own page — Overview,
-Time-sensitive, New signals, Filed mail, and Moved to Trash — and each section
+Time-sensitive, New signals, Filed, and Removed — and each section
 page offers a bulk clear for its kind.
 
 - **For you, news, adverts.** Signals the model was confident need nothing back,
@@ -104,10 +104,11 @@ page offers a bulk clear for its kind.
   to a goal (and, later, it can become a fixture for the evaluation, see the
   README). **Summarize For you** asks the model for a short summary of up to ten
   items. **Mark all read** clears the list.
-- **Moved to Trash.** Notification emails whose pull request or issue closed,
-  moved in the last day. **Restore** takes one back out; Gmail keeps Trash 30
-  days. Once you have read an entry, **Clear** (or **Clear all** on its own
-  page) removes it here; the email itself stays in the mailbox's Trash.
+- **Removed.** Items mind moved out of the way in the last day — notification
+  emails whose pull request or issue closed, mail you acknowledged. **Restore**
+  takes one back out while the provider still has it. Once you have read an
+  entry, **Clear** (or **Clear all** on its own page) removes it here; the item
+  itself stays where the provider put it.
 - **Time-sensitive.** Meetings to prepare for (set by `meetings.yml`: your working
   day, how early, how soon), conversations nobody answered, goals past or near
   a deadline, and replies mind could not send (check your Sent folder: one that was

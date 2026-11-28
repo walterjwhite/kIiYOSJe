@@ -76,7 +76,7 @@ function filedRow(item: DigestItem, group: string): string {
 }
 
 /**
- * Filed mail as one sortable table. The old three card groups (For you, news,
+ * Filed signals as one sortable table. The old three card groups (For you, news,
  * adverts) survive as the Category column, which is also its filter — so the
  * table does the grouping the headings used to.
  */
@@ -88,7 +88,7 @@ export function filedMailSection(d: Pick<Digest, "forYou" | "news" | "adverts">)
   ].join("");
   return rows === ""
     ? ""
-    : `<h2>Filed mail</h2>
+    : `<h2>Filed</h2>
     <p class="sub">Adverts, news, and newsletters that needed nothing from you. "For you" rows match your interests (Settings); muted rows matched a muted topic. Click a row for the signal.</p>
     <table class="sortable">
       <thead><tr><th data-sort="text" data-filter="enum">Category</th><th data-sort="text" data-filter="text">From</th><th data-sort="text" data-filter="text">Subject</th><th data-sort="text" data-filter="text">Summary</th><th data-sort="text" data-filter="text">Matched</th><th data-sort="text" data-filter="date">Received</th><th></th></tr></thead>
@@ -121,7 +121,7 @@ export function newSignalsSection(signals: readonly GoalSignal[]): string {
     </table>`;
 }
 
-/** Mail mind moved to Trash in the last day. Empty when there is none. */
+/** Items mind moved out of the way in the last day. Empty when there is none. */
 export function movedToTrashSection(moved: readonly Resolution[]): string {
   if (moved.length === 0) return "";
   const rows = moved
@@ -131,13 +131,13 @@ export function movedToTrashSection(moved: readonly Resolution[]): string {
         <td>${esc(r.sender)}</td>
         <td>${esc(r.subject ?? "(no subject)")}</td>
         <td data-sort-value="${esc(r.movedAt ?? "")}">${r.movedAt ? esc(ago(r.movedAt)) : "—"}</td>
-        <td><button data-action="restore" data-id="${esc(r.id)}" title="Take it back out of Trash. Gmail keeps Trash for 30 days.">Restore</button>
-          <button data-action="dismiss" data-id="${esc(r.id)}" title="Remove this entry — you have seen it. The email stays in Gmail's Trash; Restore is no longer offered here.">Clear</button></td>
+        <td><button data-action="restore" data-id="${esc(r.id)}" title="Take it back out. Restore is offered while the provider still has it.">Restore</button>
+          <button data-action="dismiss" data-id="${esc(r.id)}" title="Remove this entry — you have seen it. Restore is no longer offered here.">Clear</button></td>
       </tr>`,
     )
     .join("");
-  return `<h2>Moved to Trash</h2>
-    <p class="sub">Emails mind moved in the last day — pull requests and issues that closed, or ones you acknowledged. Restore brings one back; Gmail keeps Trash for 30 days. Clear removes entries you have seen.</p>
+  return `<h2>Removed</h2>
+    <p class="sub">Items mind moved out of the way in the last day — closed pull requests and issues, acknowledged mail. Restore brings one back while the provider still has it. Clear removes entries you have seen.</p>
     <table class="sortable">
       <thead><tr><th data-sort="text" data-filter="enum">What</th><th data-sort="text" data-filter="text">From</th><th data-sort="text" data-filter="text">Subject</th><th data-sort="text" data-filter="date">Moved</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
