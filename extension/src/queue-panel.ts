@@ -104,6 +104,12 @@ const QUEUE_STYLE = `
   .linked { display: none; }
   .show-linked .linked { display: block; }
   .strip-toggle { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+  /* The Focus mode / Later goals / Goals-in-both-columns controls live in one
+     right-anchored cluster, identical in both modes, so toggling Focus mode
+     never moves the switch. */
+  .strip-right { margin-left: auto; display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .strip-right .strip-toggle { margin-left: 0; }
+  .switch[aria-disabled="true"] { opacity: 0.45; cursor: default; }
   .goal-title { flex: 1; min-width: 0; cursor: pointer; }
   .goal-title input { font: inherit; }
   .goal-card.sub { border-left-color: var(--mind-accent); }
@@ -1038,7 +1044,6 @@ export class QueuePanel extends SectionPanel {
               ? '<p class="empty">Nothing in focus. Focus a goal, or show the later ones.</p>'
               : '<p class="empty">No goals yet.</p>')
           }
-          ${primary && fv.hasLater ? `<div class="toolbar"><button data-action="toggleLater">${QueuePanel.showLater ? "Hide later goals" : "Show later goals"}</button></div>` : ""}
         </section>`;
 
     const body = `
@@ -1049,8 +1054,11 @@ export class QueuePanel extends SectionPanel {
         <button data-action="transcript">Transcript</button>
         <button data-action="audio">▶ Audio</button>
         <span id="audio-status" class="meta"></span>
-        <span class="strip-toggle">${toggleSwitch(false, "toggleFocusMode", {})} <span>Focus mode</span></span>
-        <span class="strip-toggle">${toggleSwitch(both, "toggleGoalsBothSides", {})} <span>Goals in both columns</span></span>
+        <span class="strip-right">
+          <span class="strip-toggle">${toggleSwitch(false, "toggleFocusMode", {})} <span>Focus mode</span></span>
+          ${this.laterGoalsButton(fv.hasLater)}
+          ${this.bothSidesControl()}
+        </span>
       </div>
       <div id="transcript-box" hidden><pre id="transcript"></pre></div>
       <div id="audio-box"></div>
@@ -1099,6 +1107,38 @@ export class QueuePanel extends SectionPanel {
   }
 
   /**
+   * The "Show/Hide later goals" button, kept in the strip's control cluster so
+   * it sits next to Focus mode. Always rendered — disabled when there is
+   * nothing to show or in Focus mode, which never lists Later goals — so the
+   * cluster keeps one shape and nothing jumps.
+   */
+  private laterGoalsButton(hasLater: boolean): string {
+    const label = QueuePanel.showLater ? "Hide later goals" : "Show later goals";
+    const disabled = QueuePanel.focusMode || !hasLater;
+    const title = QueuePanel.focusMode
+      ? "Later goals are not shown in Focus mode"
+      : !hasLater
+        ? "There are no goals in Later"
+        : QueuePanel.showLater
+          ? "Hide the goals in Later"
+          : "Show the goals in Later. Ones that need a look always show.";
+    return `<button data-action="toggleLater"${disabled ? " disabled" : ""} title="${title}">${label}</button>`;
+  }
+
+  /**
+   * The "Goals in both columns" switch. In Focus mode there is one column, so
+   * it renders inert — same spot, same state, no action — keeping the cluster
+   * identical across modes.
+   */
+  private bothSidesControl(): string {
+    const on = QueuePanel.goalsBothSides;
+    if (QueuePanel.focusMode) {
+      return `<span class="strip-toggle" title="Focus mode shows one column"><span class="switch ${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-disabled="true"><span class="switch-track"></span><span class="switch-thumb"></span></span> <span>Goals in both columns</span></span>`;
+    }
+    return `<span class="strip-toggle">${toggleSwitch(on, "toggleGoalsBothSides", {})} <span>Goals in both columns</span></span>`;
+  }
+
+  /**
    * Focus mode: one column with the goals in focus and the messages linked to
    * them. Unlinked messages, Later goals, and pruning prompts are not shown.
    * Urgent messages outside the focus set wait in a box at the top until a break
@@ -1121,7 +1161,11 @@ export class QueuePanel extends SectionPanel {
         <span class="meta">${this.summary.absorbedToday} handled without reaching you today</span>
         <button data-action="refresh">↺ Refresh</button>
         <button data-action="nextFocusSet" title="Choose the goals to work on next. The goals in focus now move to Later.">Next focus set…</button>
-        <span class="strip-toggle">${toggleSwitch(true, "toggleFocusMode", {})} <span>Focus mode</span></span>
+        <span class="strip-right">
+          <span class="strip-toggle">${toggleSwitch(true, "toggleFocusMode", {})} <span>Focus mode</span></span>
+          ${this.laterGoalsButton(false)}
+          ${this.bothSidesControl()}
+        </span>
       </div>
       <div class="queue-cols focus-mode">
         <section class="goals-col show-linked">
