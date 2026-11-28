@@ -5,6 +5,8 @@
  * answer "what did the machine do" rather than "what needs me". Model Trace
  * and System Events live behind Developer so the default path stays
  * Queue → Digest → Signals → Directions → Learnings → Analytics → Journal.
+ * The Digest group stays open: its sections are the end-of-day workflow, not
+ * diagnostics.
  */
 
 export interface NavItem {
@@ -22,6 +24,8 @@ export interface NavGroup {
   readonly label: string;
   readonly description?: string;
   readonly icon: string;
+  /** Rendered expanded rather than collapsed. */
+  readonly open?: boolean;
 }
 
 export type NavTopLevel =
@@ -29,6 +33,12 @@ export type NavTopLevel =
   | { readonly kind: "group"; readonly group: NavGroup };
 
 export const NAV_GROUPS: readonly NavGroup[] = [
+  {
+    id: "digest",
+    label: "Digest",
+    icon: "mail",
+    open: true,
+  },
   {
     id: "developer",
     label: "Developer",
@@ -44,10 +54,39 @@ export const NAV_ITEMS: readonly NavItem[] = [
     command: "mind.queue",
   },
   {
-    id: "digest",
-    label: "Digest",
-    icon: "mail",
+    id: "digestOverview",
+    label: "Overview",
+    icon: "layers",
     command: "mind.digest",
+    group: "digest",
+  },
+  {
+    id: "digestTimeSensitive",
+    label: "Time-sensitive",
+    icon: "clock",
+    command: "mind.digest.timeSensitive",
+    group: "digest",
+  },
+  {
+    id: "digestNewSignals",
+    label: "New signals",
+    icon: "bell",
+    command: "mind.digest.newSignals",
+    group: "digest",
+  },
+  {
+    id: "digestFiled",
+    label: "Filed mail",
+    icon: "inbox",
+    command: "mind.digest.filed",
+    group: "digest",
+  },
+  {
+    id: "digestMoved",
+    label: "Moved to Trash",
+    icon: "trash",
+    command: "mind.digest.moved",
+    group: "digest",
   },
   {
     id: "signals",

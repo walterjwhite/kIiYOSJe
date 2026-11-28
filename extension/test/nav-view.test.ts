@@ -13,12 +13,28 @@ describe("sidebar view", () => {
   });
 
   it("keeps System Events and Model Trace inside a collapsed Developer group", () => {
-    const group = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
+    const groups = html.match(/<details[\s\S]*?<\/details>/g) ?? [];
+    const group = groups.find((g) => g.includes('data-id="systemEvents"')) ?? "";
     expect(group).not.toMatch(/<details[^>]*\sopen/);
     expect(group).toContain('data-id="systemEvents"');
     expect(group).toContain('data-id="modelTrace"');
     expect(group).not.toContain('data-id="queue"');
-    expect(group).toContain(NAV_GROUPS[0]?.label ?? "Developer");
+    expect(group).toContain("Developer");
+  });
+
+  it("keeps the Digest sections inside an open group", () => {
+    const groups = html.match(/<details[\s\S]*?<\/details>/g) ?? [];
+    const group = groups.find((g) => g.includes('data-id="digestOverview"')) ?? "";
+    expect(group).toMatch(/<details[^>]*\sopen/);
+    for (const id of [
+      "digestOverview",
+      "digestTimeSensitive",
+      "digestNewSignals",
+      "digestFiled",
+      "digestMoved",
+    ]) {
+      expect(group).toContain(`data-id="${id}"`);
+    }
   });
 
   it("lines the Developer icon up with the other links, indenting only its children", () => {

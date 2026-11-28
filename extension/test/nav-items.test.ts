@@ -26,6 +26,19 @@ describe("nav structure", () => {
     );
   });
 
+  it("puts the Digest sections under an open Digest group", () => {
+    expect(navChildren("digest").map((i) => i.id)).toEqual([
+      "digestOverview",
+      "digestTimeSensitive",
+      "digestNewSignals",
+      "digestFiled",
+      "digestMoved",
+    ]);
+    expect(NAV_GROUPS.find((g) => g.id === "digest")?.open).toBe(true);
+    // The Overview keeps the plain "mind: Open Digest" command.
+    expect(navChildren("digest")[0]?.command).toBe("mind.digest");
+  });
+
   it("gives every item one command, and no group is empty", () => {
     const commands = NAV_ITEMS.map((i) => i.command);
     expect(new Set(commands).size).toBe(commands.length);

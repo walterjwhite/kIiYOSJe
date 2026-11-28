@@ -1,23 +1,24 @@
 import * as vscode from "vscode";
+import { installAdapterFromFolder } from "./adapters-install.js";
 import { configureAiProvider, createAiStatusBarItem, refreshAiStatusBarItem } from "./ai-config.js";
 import { AnalyticsPanel } from "./analytics-panel.js";
 import { apiFetch } from "./api-client.js";
+import { startDirector, stopDirector } from "./demo-director.js";
 import { DevicesPanel } from "./devices-panel.js";
+import { DigestPanel } from "./digest-panel.js";
+import { DigestSectionPanel } from "./digest-section-panel.js";
 import { editDirections, newDirection, reloadDirectionsOnSave } from "./direction-files.js";
 import { DirectionsPanel } from "./directions-panel.js";
-import { DigestPanel } from "./digest-panel.js";
-import { startDirector, stopDirector } from "./demo-director.js";
-import { presentationMode, setPresentationMode } from "./presentation.js";
+import { GoalDetailPanel } from "./goal-detail-panel.js";
 import { JournalPanel } from "./journal-panel.js";
 import { LearningsPanel } from "./learnings-panel.js";
 import { ModelTracePanel } from "./model-trace-panel.js";
 import { NavProvider } from "./nav-provider.js";
 import { configureNotificationQuietPeriod } from "./notifications-config.js";
+import { presentationMode, setPresentationMode } from "./presentation.js";
 import { QueueDetailPanel } from "./queue-detail-panel.js";
-import { GoalDetailPanel } from "./goal-detail-panel.js";
 import { QueuePanel } from "./queue-panel.js";
 import { ServerController } from "./server-control.js";
-import { installAdapterFromFolder } from "./adapters-install.js";
 import { SettingsPanel } from "./settings-panel.js";
 import { SignalDetailPanel } from "./signal-detail-panel.js";
 import { SignalsPanel } from "./signals-panel.js";
@@ -89,6 +90,14 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.digest", () => DigestPanel.show()),
+    vscode.commands.registerCommand("mind.digest.timeSensitive", () =>
+      DigestSectionPanel.show("timeSensitive"),
+    ),
+    vscode.commands.registerCommand("mind.digest.newSignals", () =>
+      DigestSectionPanel.show("newSignals"),
+    ),
+    vscode.commands.registerCommand("mind.digest.filed", () => DigestSectionPanel.show("filed")),
+    vscode.commands.registerCommand("mind.digest.moved", () => DigestSectionPanel.show("moved")),
     vscode.commands.registerCommand("mind.demoDirector.on", () => startDirector()),
     vscode.commands.registerCommand("mind.demoDirector.off", () => stopDirector()),
     vscode.commands.registerCommand("mind.presentationMode.on", () => setPresentation(true)),

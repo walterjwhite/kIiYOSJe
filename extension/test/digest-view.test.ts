@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import {
+  type DigestItem,
+  filedMailSection,
+  type GoalSignal,
+  movedToTrashSection,
+  newSignalsSection,
+} from "../src/digest-view.js";
+import type { Resolution } from "../src/resolutions.js";
+
+const filed = (over: Partial<DigestItem> = {}): DigestItem => ({
+  id: "s1",
+  sender: "news@example.com",
+  subject: "Weekly digest",
+  category: "newsletter",
+  receivedAt: new Date().toISOString(),
+  summary: null,
+  matched: [],
+  muted: false,
+  ...over,
+});
+
+const goalSignal = (over: Partial<GoalSignal> = {}): GoalSignal => ({
+  id: "g1",
+  adapter: "gmail",
+  account: null,
+  sender: "pat@example.com",
+  subject: "Venue confirmed",
+  summary: null,
+  receivedAt: new Date().toISOString(),
+  goalId: "t1",
+  goalTitle: "Book the venue",
+  ...over,
+});
+
+const moved = (over: Partial<Resolution> = {}): Resolution => ({
+  id: "a1",
+  signalId: "s1",
+  status: "trashed",
+  key: "pr:1",
+  state: "merged",
+  sender: "github@example.com",
+  subject: "[repo] PR #1 merged",
+  movedAt: new Date().toISOString(),
+  ...over,
+});
+
+describe("filedMailSection", () => {
+  it("renders nothing when nothing is filed", () => {
+    expect(filedMailSection({ forYou: [], news: [], adverts: [] })).toBe("");
+  });
+
+  it("groups For you, news, and adverts, each item openable", () => {
+    const html = filedMailSection({
+      forYou: [filed({ id: "f1", category: "news", matched: ["rust"] })],
+      news: [filed({ id: "n1" })],
+      adverts: [filed({ id: "a1", category: "advert" })],
+    });
+    expect(html).toContain("<h2>For you</h2>");
+    expect(html).toContain("<h2>News and newsletters</h2>");
+    expect(html).toContain("<h2>Adverts</h2>");
+    expect(html).toContain('data-action="open" data-id="f1"');
+    expect(html).toContain('data-action="ack" data-id="n1"');
+    expect(html).toContain('data-action="unfile" data-id="a1"');
+    expect(html).toContain("matches: rust");
+  });
+
+  it("escapes text that came from a message", () => {
+    const html = filedMailSection({
+      forYou: [],
+      news: [filed({ subject: "<img src=x>", summary: '"><script>x</script>' })],
+      adverts: [],
+    });
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<script>");
+  });
+});
+
+describe("newSignalsSection", () => {
+  it("renders nothing when there are no goal signals", () => {
+    expect(newSignalsSection([])).toBe("");
+  });
+
+  it("opens the signal on click and the goal by name on the right", () => {
+    const html = newSignalsSection([goalSignal()]);
+    expect(html).toContain("<h2>New signals</h2>");
+    expect(html).toContain('class="clickable" data-action="open" data-id="g1"');
+    expect(html).toContain('data-action="goal" data-id="t1"');
+    expect(html).toContain(">Book the venue</button>");
+  });
+});
+
+describe("movedToTrashSection", () => {
+  it("renders nothing when nothing was moved", () => {
+    expect(movedToTrashSection([])).toBe("");
+  });
+
+  it("offers Restore for each moved email", () => {
+    const html = movedToTrashSection([moved()]);
+    expect(html).toContain("<h2>Moved to Trash</h2>");
+    expect(html).toContain("Pull request merged");
+    expect(html).toContain('data-action="restore" data-id="a1"');
+  });
+});

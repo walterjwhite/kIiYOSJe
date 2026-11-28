@@ -29,6 +29,11 @@ export const NAV_ICONS: Readonly<Record<string, string>> = {
   chevron: '<path d="M9 6l6 6-6 6"/>',
   beaker:
     '<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 5 9-5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+  trash:
+    '<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/>',
 };
 
 const STYLE = `
@@ -92,7 +97,7 @@ export function navHtml(nonce: string): string {
     .map((row) => {
       if (row.kind === "item") return link(row.item);
       const { group } = row;
-      return `<details class="nav-group">
+      return `<details class="nav-group"${group.open ? " open" : ""}>
         <summary class="nav-row">${icon(group.icon)}<span>${esc(group.label)}</span>${icon("chevron", "chevron")}</summary>
         <div class="nav-children">${navChildren(group.id).map(link).join("")}</div>
       </details>`;

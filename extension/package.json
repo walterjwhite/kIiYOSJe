@@ -43,6 +43,22 @@
         "title": "mind: Open Digest"
       },
       {
+        "command": "mind.digest.timeSensitive",
+        "title": "mind: Digest — Time-sensitive"
+      },
+      {
+        "command": "mind.digest.newSignals",
+        "title": "mind: Digest — New signals"
+      },
+      {
+        "command": "mind.digest.filed",
+        "title": "mind: Digest — Filed mail"
+      },
+      {
+        "command": "mind.digest.moved",
+        "title": "mind: Digest — Moved to Trash"
+      },
+      {
         "command": "mind.presentationMode.toggle",
         "title": "mind: Toggle Presentation Mode (hide real names and text)"
       },

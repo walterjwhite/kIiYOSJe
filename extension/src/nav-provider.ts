@@ -4,10 +4,11 @@ import { navCommandFor, navHtml } from "./nav-view.js";
 
 /**
  * The sidebar: a short list of section links (Queue, Signals, Directions,
- * Learnings, Analytics, Journal, Devices, Settings) plus one collapsed
- * Developer group for System Events and Model Trace, and nothing else. Each
- * click opens that section as its own webview panel in the editor area, where
- * the full detail lives, so the sidebar shows nothing until you ask.
+ * Learnings, Analytics, Journal, Devices, Settings), the Digest group —
+ * Overview plus one link per Digest section — and one collapsed Developer
+ * group for System Events and Model Trace, and nothing else. Each click opens
+ * that section as its own webview panel in the editor area, where the full
+ * detail lives, so the sidebar shows nothing until you ask.
  *
  * Model Trace and System Events answer "what did the machine do", not "what
  * needs me", so they sit behind the collapsed group rather than on the default

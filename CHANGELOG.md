@@ -144,6 +144,12 @@ versions while the project is `0.x`).
   right of the card, opening the goal.
 - The goal detail header gains Done and Focus/Later buttons next to Delete (renamed from "Delete goal"), sharing the
   Queue's confirmations.
+- The Digest is now a group in the sidebar — Overview, Time-sensitive, New signals, Filed mail, and Moved to Trash —
+  so each section opens on its own page instead of one long scroll. The section pages add bulk clears: Dismiss all
+  (Time-sensitive), Mark all read (Filed mail), and Restore all (Moved to Trash, inside the 24-hour window).
+- On the Queue, "Show/Hide later goals" moved from the bottom of the goals column into the top strip next to Focus
+  mode, and the Focus mode switch no longer jumps when toggled: the strip's controls now sit in one fixed cluster in
+  both modes, with the mode-specific ones disabled where they do not apply.
 
 ### Added
 
