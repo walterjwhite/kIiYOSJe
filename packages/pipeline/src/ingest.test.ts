@@ -190,7 +190,7 @@ describe("ingest", () => {
     await ingest(db, signal, new AdapterRegistry(), overrides("On it."));
 
     const action = db.select().from(schema.actions).get();
-    expect(JSON.parse(action?.promptVersions ?? "{}")).toEqual({ classify: 4, draft: 2 });
+    expect(JSON.parse(action?.promptVersions ?? "{}")).toEqual({ classify: 5, draft: 2 });
     expect(action?.modelId).toBeNull();
   });
 

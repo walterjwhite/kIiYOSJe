@@ -8,9 +8,11 @@
  * with a rule that it is data, and the operator's sensitive topic names are listed.
  * 3: the model also returns a category (action, meeting, news, newsletter, advert, other).
  * 4: when the injection check is on, the model also returns injectionSuspected.
+ * 5: sensitive topics are tagged only when the message involves the topic's
+ *    substance, not routine mentions (issue #24 — payments were tagged financial).
  * Draft: 1 before versions. 2: the message is in <message> tags with the same rule.
  */
-export const CLASSIFY_PROMPT_VERSION = 4;
+export const CLASSIFY_PROMPT_VERSION = 5;
 export const DRAFT_PROMPT_VERSION = 2;
 
 /** The prompt that drafts a learning from the operator's corrections. 1: data tags and rule, 600 characters. */

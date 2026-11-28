@@ -138,6 +138,12 @@ versions while the project is `0.x`).
 
 ### Changed
 
+- Classify (prompt version 5): the model now tags a sensitive topic only when a
+  message involves that topic's substance — account numbers or credentials,
+  transfers or debt, a diagnosis or medication, a lawsuit or legal threat —
+  instead of whenever it is "about" the topic. Routine invoices, payment
+  receipts, and billing questions no longer trip the hold unless they carry
+  those details. Keyword matching is unchanged.
 - The Digest's "Filed mail" and "Moved to Trash" sections are now "Filed" and
   "Removed" — the names describe the signals, not email specifically, so they
   fit any adapter. Section pages, headings, empty states, and tooltips follow.

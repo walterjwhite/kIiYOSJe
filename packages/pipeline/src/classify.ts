@@ -71,7 +71,7 @@ function topicContext(names: readonly string[] | undefined): string {
   if (list.length === 0) return "";
   return `
 The operator treats these topics as sensitive: ${list.join(", ")}.
-For sensitiveTopics, list the exact name of each topic above that the message is about, even if it does not use that word (for example a biopsy result is "health"). Use only these names. Return an empty list when none apply.
+For sensitiveTopics, list the exact name of each topic above ONLY when the message involves that topic's sensitive substance: account numbers or credentials, money transfers or debt, a diagnosis or medication, a lawsuit or legal threat. Routine business is not enough — an invoice, a payment received, or a billing question is not sensitive just because it involves money. A biopsy result is "health". Use only these names. Return an empty list when none apply.
 `;
 }
 
