@@ -29,8 +29,8 @@ const OVERDUE_DAYS = 7;
 const FAILED_SEND_DAYS = 14;
 const DISMISS_DAYS = 60;
 
-/** Ids of time-sensitive items the operator has dismissed. */
-function dismissed(db: Db, now: Date): Set<string> {
+/** Ids of digest items the operator has dismissed — time-sensitive items and moved-to-Trash entries share the list. */
+export function dismissedDigestIds(db: Db, now: Date): Set<string> {
   const since = new Date(now.getTime() - DISMISS_DAYS * DAY_MS).toISOString();
   const ids = new Set<string>();
   for (const row of db
@@ -58,7 +58,7 @@ export function timeSensitiveItems(
   now: Date,
   calendar: CalendarSnapshot | null = null,
 ): TimeSensitiveItem[] {
-  const skip = dismissed(db, now);
+  const skip = dismissedDigestIds(db, now);
   const iso = (offsetMs: number) => new Date(now.getTime() + offsetMs).toISOString();
 
   const calendarSignals = db

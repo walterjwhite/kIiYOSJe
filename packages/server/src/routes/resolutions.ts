@@ -11,10 +11,11 @@
  * (devices.ts); only the operator's own token can.
  */
 
-import { actions, signals, type Db } from "@mind/core";
+import { actions, type Db, signals } from "@mind/core";
 import { type AdapterRegistry, approveTrash, keepMail, restoreTrash } from "@mind/pipeline";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
+import { dismissedDigestIds } from "../time-sensitive-query.js";
 
 const LIST_LIMIT = 100;
 
@@ -22,6 +23,7 @@ export function resolutionsRouter(db: Db, adapters: AdapterRegistry) {
   const app = new Hono();
 
   app.get("/", (c) => {
+    const cleared = dismissedDigestIds(db, new Date());
     const rows = db
       .select({ action: actions, signal: signals })
       .from(actions)
@@ -29,7 +31,10 @@ export function resolutionsRouter(db: Db, adapters: AdapterRegistry) {
       .where(and(eq(actions.kind, "trash"), inArray(actions.status, ["trash_pending", "trashed"])))
       .orderBy(desc(actions.createdAt))
       .limit(LIST_LIMIT)
-      .all();
+      .all()
+      // A moved email the operator cleared from the Digest stays cleared. Moves still
+      // waiting for approval are decisions, so they are never filtered.
+      .filter(({ action }) => action.status !== "trashed" || !cleared.has(action.id));
     return c.json(
       rows.map(({ action, signal }) => {
         let detail: { key?: string; state?: string; rule?: string } = {};

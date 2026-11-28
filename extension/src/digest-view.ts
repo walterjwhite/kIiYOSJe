@@ -92,6 +92,7 @@ function movedCard(r: Resolution): string {
     <div class="meta">${esc([r.sender, resolutionWhat(r), r.movedAt ? `moved ${ago(r.movedAt)}` : ""].filter(Boolean).join(" · "))}</div>
     <div class="toolbar" style="margin: 6px 0 0;">
       <button data-action="restore" data-id="${esc(r.id)}" title="Take it back out of Trash. Gmail keeps Trash for 30 days.">Restore</button>
+      <button data-action="dismiss" data-id="${esc(r.id)}" title="Remove this entry — you have seen it. The email stays in Gmail's Trash; Restore is no longer offered here.">Clear</button>
     </div>
   </div>`;
 }
@@ -124,7 +125,7 @@ export function newSignalsSection(signals: readonly GoalSignal[]): string {
 export function movedToTrashSection(moved: readonly Resolution[]): string {
   return moved.length === 0
     ? ""
-    : `<h2>Moved to Trash</h2><p class="sub">Notification emails whose pull request or issue closed, moved in the last day. Restore brings one back; Gmail keeps Trash for 30 days.</p>${moved.map(movedCard).join("")}`;
+    : `<h2>Moved to Trash</h2><p class="sub">Notification emails whose pull request or issue closed, moved in the last day. Restore brings one back; Gmail keeps Trash for 30 days. Clear removes entries you have seen.</p>${moved.map(movedCard).join("")}`;
 }
 
 /** Every Digest section in order, for the Overview panel. */

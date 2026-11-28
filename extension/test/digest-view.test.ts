@@ -95,10 +95,11 @@ describe("movedToTrashSection", () => {
     expect(movedToTrashSection([])).toBe("");
   });
 
-  it("offers Restore for each moved email", () => {
+  it("offers Restore and Clear for each moved email", () => {
     const html = movedToTrashSection([moved()]);
     expect(html).toContain("<h2>Moved to Trash</h2>");
     expect(html).toContain("Pull request merged");
     expect(html).toContain('data-action="restore" data-id="a1"');
+    expect(html).toContain('data-action="dismiss" data-id="a1"');
   });
 });

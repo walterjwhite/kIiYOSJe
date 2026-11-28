@@ -196,6 +196,34 @@ describe("/resolutions", () => {
     expect(gmail.restored).toEqual(["gm-1"]);
   });
 
+  it("hides a moved email once it is cleared from the digest, but never a pending move", async () => {
+    const { db, app } = setup();
+    const clear = (itemId: string) =>
+      db
+        .insert(schema.events)
+        .values({
+          id: `e-${itemId}`,
+          actor: "user",
+          kind: "digest.dismissed",
+          payload: JSON.stringify({ itemId }),
+        })
+        .run();
+    const list = async () =>
+      (await (await app.request("/resolutions", { headers: headers() })).json()) as Array<{
+        id: string;
+      }>;
+
+    // A move still waiting for approval is a decision: clearing must not hide it.
+    clear("t1");
+    expect((await list()).map((r) => r.id)).toEqual(["t1"]);
+
+    db.update(schema.actions)
+      .set({ status: "trashed", sentAt: new Date().toISOString() })
+      .where(eq(schema.actions.id, "t1"))
+      .run();
+    expect(await list()).toEqual([]);
+  });
+
   it("keeps the email when asked, and then has nothing left to do", async () => {
     const { gmail, app } = setup();
     const post = (path: string) => app.request(path, { method: "POST", headers: headers() });

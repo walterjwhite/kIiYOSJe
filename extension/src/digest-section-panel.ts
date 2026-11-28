@@ -97,6 +97,7 @@ export class DigestSectionPanel extends SectionPanel {
     else if (m.command === "markRead") void this.markRead();
     else if (m.command === "dismissAll") void this.dismissAll();
     else if (m.command === "restoreAll") void this.restoreAll();
+    else if (m.command === "clearMoved") void this.clearMoved();
     else if (m.command === "open" && m.id) {
       void vscode.commands.executeCommand("mind.signal.open", m.id);
     } else if (m.command === "unfile" && m.id) void this.unfile(m.id);
@@ -145,7 +146,8 @@ export class DigestSectionPanel extends SectionPanel {
       case "filed":
         return `<button data-action="markRead"${d.total === 0 ? " disabled" : ""}>Mark all read</button>`;
       case "moved":
-        return `<button data-action="restoreAll"${this.moved.length === 0 ? " disabled" : ""} title="Take every listed email back out of Trash.">Restore all</button>`;
+        return `<button data-action="restoreAll"${this.moved.length === 0 ? " disabled" : ""} title="Take every listed email back out of Trash.">Restore all</button>
+          <button data-action="clearMoved"${this.moved.length === 0 ? " disabled" : ""} title="Remove every entry — you have seen them. The emails stay in Gmail's Trash.">Clear all</button>`;
       case "newSignals":
         return "";
     }
@@ -200,6 +202,12 @@ export class DigestSectionPanel extends SectionPanel {
 
   private async restoreAll(): Promise<void> {
     await restoreAllMoved(this.moved);
+    await this.load();
+  }
+
+  /** Clears every moved entry from the log. The emails stay in Gmail's Trash. */
+  private async clearMoved(): Promise<void> {
+    await dismissDigestItems(this.moved.map((r) => r.id));
     await this.load();
   }
 
