@@ -3,19 +3,21 @@
  *
  * The demo always writes to its own SQLite file, never the real mind.db, so
  * running or resetting the demo can never touch real signals, thoughts, or
- * directions. The file lives at ~/.data/kIiYOSJe/mind/demo.db.
+ * directions. The file lives at $MIND_DATA_DIR/demo.db, or at $MIND_DB_PATH
+ * when that is set — but only ever under the name demo.db, which is also the
+ * marker the server uses to refuse live adapters.
  */
 
-import { join } from "node:path";
 import { existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import type { Db } from "@mind/core";
 import { dataDir, openDb } from "@mind/core";
 import { ensureFallbackDirection } from "@mind/pipeline";
-import type { Db } from "@mind/core";
+import { devsecopsScenario } from "./personas/devsecops.js";
 import { engineerScenario } from "./personas/engineer.js";
 import { pmScenario } from "./personas/pm.js";
-import { devsecopsScenario } from "./personas/devsecops.js";
-import { replayPersona } from "./replay.js";
 import type { ReplayResult } from "./replay.js";
+import { replayPersona } from "./replay.js";
 import type { DemoSignal, PersonaScenario } from "./types.js";
 
 export const ALL_PERSONAS: PersonaScenario[] = [engineerScenario, pmScenario, devsecopsScenario];
@@ -38,12 +40,28 @@ export const demoPersonas: Record<string, DemoSignal[]> = Object.fromEntries(
 );
 
 export function demoDbPath(): string {
-  return join(dataDir(), "demo.db");
+  return process.env["MIND_DB_PATH"] ?? join(dataDir(), "demo.db");
+}
+
+/**
+ * The demo.db filename is a safety marker: the server refuses live adapters
+ * for it, and demo commands must never delete or seed any other file (an
+ * MIND_DB_PATH pointing at mind.db would be catastrophic). Enforce it here so
+ * every demo command fails loudly instead of diverging from demo:serve.
+ */
+export function assertDemoDbPath(path: string): void {
+  if (!/(^|[\\/])demo\.db$/.test(path)) {
+    throw new Error(
+      `refusing to use ${path}: the demo database must be named demo.db ` +
+        `(unset MIND_DB_PATH or point it at a demo.db file)`,
+    );
+  }
 }
 
 /** Deletes the demo database and its WAL/SHM sidecar files, if present. */
 export function resetDemoDb(): void {
   const base = demoDbPath();
+  assertDemoDbPath(base);
   for (const suffix of ["", "-wal", "-shm"]) {
     const p = base + suffix;
     if (existsSync(p)) rmSync(p);
@@ -59,7 +77,9 @@ export async function seedDemo(
   directionsRoot: string,
   personas: PersonaScenario[] = ALL_PERSONAS,
 ): Promise<{ db: Db; results: ReplayResult[] }> {
-  const db = openDb(demoDbPath());
+  const path = demoDbPath();
+  assertDemoDbPath(path);
+  const db = openDb(path);
   ensureFallbackDirection(db);
 
   const results: ReplayResult[] = [];

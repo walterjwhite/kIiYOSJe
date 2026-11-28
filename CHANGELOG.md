@@ -58,6 +58,16 @@ versions while the project is `0.x`).
   failing inside `better-sqlite3`'s `node-gyp` build.
 - `scripts/google-refresh-token.sh` honors `MIND_CONFIG_DIR` for its default
   credentials path, matching the rest of the tooling.
+- `demo:seed`, `demo:reset`, and `demo:summary` now honor `MIND_DB_PATH`, the
+  same override `demo:serve` already used, so all four commands agree on which
+  file is the demo database. They refuse any path not named `demo.db`, so a
+  stray `MIND_DB_PATH` (for example one pointing at the real `mind.db`) fails
+  loudly instead of seeding or deleting the wrong database.
+- `openDb` creates a missing parent directory for an explicit `MIND_DB_PATH`
+  (previously the server and demo commands crashed with "Cannot open database
+  because the directory does not exist") and tightens the database file to
+  mode 0600 — better-sqlite3 creates it 0644, world-readable on a shared
+  machine.
 - The demo video pipeline's sample server loaded every sample under
   `directions/`; it now loads only `directions/demo/`, like `demo:serve`.
 - A meeting that was moved or cancelled leaves the Digest's Time-sensitive list (and the spoken summary) once the

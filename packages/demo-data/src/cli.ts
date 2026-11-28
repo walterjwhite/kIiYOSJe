@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { actions, aiConfigPath, directions, signals, thoughts } from "@mind/core";
 import { sql } from "drizzle-orm";
-import { ALL_PERSONAS, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
+import { ALL_PERSONAS, assertDemoDbPath, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // packages/demo-data/dist/cli.js -> walk up to workspace root -> directions/
@@ -80,7 +80,9 @@ switch (command) {
 
   case "summary": {
     const { openDb } = await import("@mind/core");
-    const db = openDb(demoDbPath());
+    const demoPath = demoDbPath();
+    assertDemoDbPath(demoPath);
+    const db = openDb(demoPath);
 
     const signalCount = db.select({ count: sql<number>`count(*)` }).from(signals).get();
     const thoughtCount = db.select({ count: sql<number>`count(*)` }).from(thoughts).get();

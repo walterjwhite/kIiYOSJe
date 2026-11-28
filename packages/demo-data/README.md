@@ -86,6 +86,9 @@ whenever `MIND_DB_PATH` names `demo.db`, so a manual `mind start` against it is
 safe too — but set `MIND_RETENTION_DAYS` yourself first. `demo:serve` honors
 `MIND_DATA_DIR` (the demo database lands in `<MIND_DATA_DIR>/demo.db`) and
 `MIND_CONFIG_DIR`, and loads only the directions under `directions/demo/`.
+`demo:seed`, `demo:reset`, and `demo:summary` resolve the same file:
+`MIND_DB_PATH` when set, else `<MIND_DATA_DIR>/demo.db` — and they refuse any
+path not named `demo.db`, so they can never touch the real `mind.db`.
 
 Once running, point the VS Code extension's `mind.serverUrl` setting at
 `http://127.0.0.1:8787` — Thoughts, Review, and the Today brief read the

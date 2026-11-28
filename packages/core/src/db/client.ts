@@ -3,6 +3,7 @@
  * Returns the drizzle client. Call once at startup.
  */
 
+import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
@@ -73,7 +74,19 @@ export function getDb(): Db {
 export function openDb(path?: string): Db {
   ensureDirs();
   const p = path ?? dbPath();
+  // An explicit MIND_DB_PATH may point into a directory that does not exist
+  // yet; better-sqlite3 will not create it. Same 0700 as ensureDirs — the
+  // database holds message content.
+  if (p !== ":memory:") {
+    mkdirSync(dirname(p), { recursive: true, mode: 0o700 });
+  }
   _db = buildDb(p);
+  if (p !== ":memory:") {
+    // better-sqlite3 creates the file 0644; the database holds message
+    // content, so tighten it. The WAL/SHM sidecars live in the same
+    // directory and inherit its permissions.
+    chmodSync(p, 0o600);
+  }
   runMigrations(_db);
   return _db;
 }
