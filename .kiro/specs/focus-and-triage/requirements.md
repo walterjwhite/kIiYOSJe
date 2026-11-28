@@ -28,13 +28,14 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
    a Goal, and the limit counts Goals marked in focus, not their sub-goals.
 7. Moving a Goal in or out of focus SHALL be one action and SHALL take effect at once. No
    date is required or asked for.
-8. The focus set is the batch the operator is working. The Queue SHALL offer a Focus mode
-   toggle. WHILE it is on, the Queue SHALL show only the Goals in focus, their sub-goals,
-   and the items linked to them, and SHALL NOT show unlinked signals, Later Goals,
-   "Needs a look", or pruning prompts.
-9. WHEN Focus mode is on and no signal linked to the focus set is awaiting action THEN
+8. ~~The focus set is the batch the operator is working. The Queue SHALL offer a Focus
+   mode toggle.~~ **Removed by `map-and-queue`:** the Queue is goals-only and the focus
+   set is a filter (the Focus toggle), not a mode. There is no Focus mode.
+9. ~~WHEN Focus mode is on and no signal linked to the focus set is awaiting action THEN
    the Queue SHALL say that everything in focus is handled and offer Next focus set. WHEN
-   nothing is in focus THEN it SHALL say so and offer Next focus set. Neither shows a count.
+   nothing is in focus THEN it SHALL say so and offer Next focus set. Neither shows a count.~~
+   **Removed by `map-and-queue`:** the Queue no longer counts or lists linked signals, so
+   there is nothing to announce as handled.
 10. Terms: a **goal** is a Goal at any level (a sub-goal is a goal under another goal, to
     any depth); a **signal** is anything in the Queue, inbound or a drafted reply; the
     **focus set** is the goals being worked now.
@@ -58,19 +59,9 @@ operator opens the Queue or the digest. No badge, counter, or notification is ad
 
 ## Requirement 1a — Interruptions in Focus mode
 
-1. An urgent signal is one whose Queue timing is `now` (its deadline has passed or is
-   within four hours).
-2. WHILE Focus mode is on, an urgent signal outside the focus set that arrived after
-   Focus mode was turned on SHALL be held, and shown at the next break in an "Arrived while
-   you were focused" box. A break is: a signal in the focus set handled, a goal marked
-   Done, Next focus set, or Focus mode turned off.
-3. The operator SHALL choose, in `focus.yml` and Settings: shown at breaks (default),
-   held until Focus mode is off, or shown straight away.
-4. An urgent signal due within `breakThroughMinutes` (default 30, 0 turns it off) SHALL be
-   shown straight away whatever the choice.
-5. Each held signal SHALL offer Add to focus set, Open, and Later. Later hides it from the
-   box only; it stays in the Queue. Nothing is pushed outside the Queue, and the box shows
-   no count.
+**Removed by `map-and-queue`:** there is no Focus mode, so nothing is held back. Urgent
+signals appear in Map like any other unlinked signal. The `interruptions` and
+`breakThroughMinutes` settings are gone from `focus.yml` and Settings.
 
 ## Requirement 2 — Later Goals resurface for a reason
 

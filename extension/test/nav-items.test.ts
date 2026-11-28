@@ -6,6 +6,7 @@ describe("nav structure", () => {
     const ids = navTopLevel().map((row) => (row.kind === "item" ? row.item.id : row.group.id));
     expect(ids).toEqual([
       "queue",
+      "map",
       "digest",
       "signals",
       "directions",

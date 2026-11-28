@@ -34,18 +34,7 @@ describe("focus settings", () => {
       limit: 3,
       staleDays: 30,
       deadlineDays: 3,
-      interruptions: "breaks",
-      breakThroughMinutes: 30,
     });
-  });
-
-  it("accept the three interruption choices and a break-through window of 0 to 240 minutes", () => {
-    const ok = (o: Record<string, unknown>) => FocusSettingsSchema.safeParse(o).success;
-    expect(ok({ interruptions: "never" })).toBe(true);
-    expect(ok({ interruptions: "immediately" })).toBe(true);
-    expect(ok({ interruptions: "sometimes" })).toBe(false);
-    expect(ok({ breakThroughMinutes: 0 })).toBe(true);
-    expect(ok({ breakThroughMinutes: 241 })).toBe(false);
   });
 
   it("save, read back, and fill defaults for missing fields", () => {
@@ -53,8 +42,6 @@ describe("focus settings", () => {
       limit: 5,
       staleDays: 60,
       deadlineDays: 7,
-      interruptions: "breaks",
-      breakThroughMinutes: 30,
     });
     expect(focusSettings().limit).toBe(5);
     writeFileSync(join(process.env["MIND_CONFIG_DIR"] ?? "", "focus.yml"), '{"limit": 4}');

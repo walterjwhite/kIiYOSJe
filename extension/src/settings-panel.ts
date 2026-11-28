@@ -28,8 +28,6 @@ interface FocusSettings {
   limit: number;
   staleDays: number;
   deadlineDays: number;
-  interruptions: "breaks" | "never" | "immediately";
-  breakThroughMinutes: number;
 }
 
 interface TriageSettings {
@@ -193,9 +191,7 @@ const SETTINGS_SCRIPT = `
       command: 'saveFocus',
       limit: Number(val('fo-limit')),
       staleDays: Number(val('fo-stale')),
-      deadlineDays: Number(val('fo-deadline')),
-      interruptions: val('fo-interrupt'),
-      breakThroughMinutes: Number(val('fo-break'))
+      deadlineDays: Number(val('fo-deadline'))
     });
   });
   var triage = document.getElementById('save-triage');
@@ -370,8 +366,6 @@ export class SettingsPanel extends SectionPanel {
       limit?: number;
       staleDays?: number;
       deadlineDays?: number;
-      interruptions?: string;
-      breakThroughMinutes?: number;
       filingEnabled?: boolean;
       filingConfidence?: number;
       interests?: string;
@@ -451,10 +445,6 @@ export class SettingsPanel extends SectionPanel {
           limit: Number(m.limit),
           staleDays: Number(m.staleDays),
           deadlineDays: Number(m.deadlineDays),
-          interruptions: (m.interruptions === "never" || m.interruptions === "immediately"
-            ? m.interruptions
-            : "breaks") as FocusSettings["interruptions"],
-          breakThroughMinutes: Number(m.breakThroughMinutes),
         },
         "Focus settings saved.",
         (v) => (this.focus = v),
@@ -872,7 +862,7 @@ export class SettingsPanel extends SectionPanel {
 
       <div class="setsec" data-sec="triage">
       <h2>Focus</h2>
-      <p class="sub">The Queue lists only the goals you put in focus. The others are Later: they come back by themselves when a signal arrives, a deadline nears, or a review date passes. A goal nobody has touched for a long time is offered back once, with Keep, Later, and Drop. In Focus mode, an urgent signal outside the focus set waits for a break: when you finish a signal, mark a goal done, start the next focus set, or turn Focus mode off. One due very soon is shown straight away.</p>
+      <p class="sub">The Queue lists only the goals you put in focus. The others are Later: they come back by themselves when a signal arrives, a deadline nears, or a review date passes. A goal nobody has touched for a long time is offered back once, with Keep, Later, and Drop. Signals that match no goal wait in Map until you assign them.</p>
       <div class="form">
         <label for="fo-limit">Goals in focus at most</label>
         <input id="fo-limit" type="number" min="1" max="20" step="1" value="${f.limit}" />
@@ -880,14 +870,6 @@ export class SettingsPanel extends SectionPanel {
         <input id="fo-stale" type="number" min="7" max="365" step="1" value="${f.staleDays}" />
         <label for="fo-deadline">Bring a goal back this many days before its deadline</label>
         <input id="fo-deadline" type="number" min="1" max="60" step="1" value="${f.deadlineDays}" />
-        <label for="fo-interrupt">Urgent signals in Focus mode</label>
-        <select id="fo-interrupt">
-          <option value="breaks"${f.interruptions === "breaks" ? " selected" : ""}>Show at the next break</option>
-          <option value="never"${f.interruptions === "never" ? " selected" : ""}>Hold until Focus mode is off</option>
-          <option value="immediately"${f.interruptions === "immediately" ? " selected" : ""}>Show straight away</option>
-        </select>
-        <label for="fo-break">Always show one due within (minutes, 0 for never)</label>
-        <input id="fo-break" type="number" min="0" max="240" step="5" value="${f.breakThroughMinutes}" />
         <span></span>
         <div><button id="save-focus">Save focus settings</button></div>
       </div>

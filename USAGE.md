@@ -7,92 +7,72 @@ Open a screen from the **mind** icon in the Activity Bar.
 
 ## Queue
 
-Two columns.
+Your goals, and nothing else. The **Focus** switch at the top is on by default:
+the list is the focus set — the goals you are working now, with their
+sub-goals — and switching it off shows every open goal. Goals that deserve a
+look again are listed above the set: a new signal brings one back under **New
+signal arrived**, a near or passed deadline or review date under **Needs a
+look**, and a goal nobody has touched for a while is offered back under
+**Still want these?** with Keep, Later, and Drop.
 
-- **Goals (left).** A Goal is a Thought you have decided to focus on. Type a
-  name in the box and press Enter or **Add**. Double-click a goal's name to
-  rename it; click it to open its details (an editable name, and **Details**,
+- Type a name in the box and press Enter or **Add**. Double-click a goal's name
+  to rename it; click it to open its details (an editable name, and **Details**,
   **Signals** and **Charter** tabs). A goal shows a flag when its deadline has
-  passed or its review is due. Drag a goal onto another goal to make it a
-  sub-goal, or onto the **Goals** heading to make it top-level; sub-goals are
-  indented below their parent. **Show linked** shows or hides the records linked
-  to every goal at once; they are hidden by default.
+  passed or its review is due, and counts the signals linked to it — open the
+  goal to read them. Drag a goal onto another goal to make it a sub-goal, or
+  onto the **Goals** heading to make it top-level; sub-goals are indented below
+  their parent.
+- Each card's buttons: **Focus** or **Later**, **Dates** (a review date and a
+  deadline, both optional), **Done** (closes the goal; its signals stay linked
+  as history), and **Delete** (for a goal made by mistake; its signals are
+  unlinked, not deleted).
+- **Next focus set** asks which goals to work on next; the goals in focus now
+  move to Later.
 - **Chartering a goal.** The goal panel's **Charter** tab asks at most three
   questions, one at a time, then drafts a Direction at `autonomy: observe` for
   you to preview, accept or abandon. The draft stays on the goal until you
   decide, and starting a new charter asks before discarding it. Nothing is sent
   from this tab.
-- **Steering a reply.** Open a Queue item's detail and use **Regenerate with a
-  note…**. The note shapes that one reply and is not carried to the next message;
-  steering twice with the same note offers to make it part of a goal charter.
-- **Not linked to a goal (right).** Everything awaiting action that is not
-  linked to a goal. The tabs (Today, Upcoming, Backlog, All) are your plan for
-  the day. The **Filter signals** box narrows the current tab to items that
-  contain every word you type, in any text the item shows (channel, sender,
-  summary, timing, Direction, draft, plan, age). Escape clears it.
+- **Steering a reply.** Open a signal's detail — from Map or a goal's Signals
+  tab — and use **Regenerate with a note…**. The note shapes that one reply and
+  is not carried to the next message; steering twice with the same note offers
+  to make it part of a goal charter.
+- **Transcript** shows the day's summary as text: your goals and what is linked
+  to each, how many items are waiting and how urgent, the most pressing ones,
+  and how many messages were handled without reaching you. **Audio** plays that
+  same text. See [Audio summary](README.md#audio-summary-piper) for setting up
+  Piper. If audio cannot be made, the reason appears next to the button.
 
-The two columns scroll separately, and each keeps its place when you move a
-signal.
+## Map
 
-**Goals in both columns** (the switch at the top) trades the signal list for a
-second list of goals. The left column shows every goal with its linked records;
-the right column shows the goals alone, as places to drop records. Select records
-as described below and drag them from one goal to another. Switch it off to get
-the signal list back.
+The signals auto-linking could not place, and the one job this screen has:
+attach them to a goal. Once mapped, a signal lives on its goal's Signals tab,
+and **Unlink** there sends it back here.
 
-Each item is two lines: the channel, sender and when it needs you, then its
-summary. Click the first line to open the item and see its draft, the reason it
-is timed that way and its actions. **Details** shows the conversation, the
-thought and the history. Approving a drafted reply here is the only place a send
-is authorized.
-
-### Linking items to goals
-
-- Drag an item onto a goal or a sub-goal to link it.
-- **Unlink** on a linked item undoes it.
-- New items can be linked automatically; see [Auto-link](#auto-link).
-
-### Selecting several items
-
-Selection follows the usual list conventions.
-
-| Action               | Result                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------- |
-| Click                | Clears the selection and opens or closes that item                                    |
-| Ctrl/Cmd+click       | Adds or removes that one item                                                         |
-| Shift+click          | Selects every item between the last item you clicked and this one (within one column) |
-| Ctrl/Cmd+Shift+click | Adds that range to the current selection                                              |
-| Esc                  | Clears the selection                                                                  |
-
-When anything is selected, a bar appears above the list. Use it to plan the
-selected items for Today, Tomorrow or the Backlog, or to link them to a goal from
-the **Link to goal** list. You can also drag any selected item: the whole
-selection moves onto a goal or onto the Today or Backlog tab.
-
-### Planning and order
-
-- Drag a single item up or down to reorder; Alt+Up and Alt+Down move a focused
-  item.
-- Drop an item on the **Today** or **Backlog** tab to plan it. **Plan…** on an
-  item picks a date.
-- Unplanned items that are due today or overdue are offered as one click:
-  **Add them to today**.
-
-### Transcript and audio
-
-**Transcript** shows the day's summary as text: your goals and what is linked to
-each, how many items are waiting and how urgent, the most pressing ones, and how
-many messages were handled without reaching you. **Audio** plays that same text.
-See [Audio summary](README.md#audio-summary-piper) for setting up Piper. If audio
-cannot be made, the reason appears next to the button.
+- **Goals (left).** Every open goal, in focus or Later, as compact targets.
+  Drop a signal card onto one to link it, or select signals and press the
+  goal's **Assign** button.
+- **Signals to map (right).** The unlinked items, with the same cards the
+  Queue's signal list had: click the first line for the draft, the timing and
+  its actions; **Details** and **View signal** are there too. The **Filter
+  signals** box narrows the list to items containing every word you type;
+  Escape clears it.
+- **Selecting several.** Click clears the selection and opens or closes a
+  card; Ctrl/Cmd+click toggles one; Shift+click selects the range since the
+  last click; Ctrl/Cmd+Shift+click adds a range; Esc clears. Dragging a
+  selected card carries the whole selection onto a goal, and the bar that
+  appears offers **Assign to goal…** as a picker instead.
+- **Ready to move to Trash** sits above the columns: mail whose pull request
+  or issue closed and is waiting for your **Move to Trash** or **Keep**.
 
 ## Auto-link
 
-When a new item reaches the Queue, the model may link it to one of your goals. It
-links only when its confidence is at least the threshold in **Settings** (default
-0.8). Below that the item stays unlinked for you to place. Every automatic link is
-recorded in System Events as `signal.thought_linked` with `auto: true`, and
-**Unlink** undoes it. Turn it off in Settings.
+When a new signal arrives, the model may link it to one of your goals. It
+links only when its confidence is at least the threshold in **Settings**
+(default 0.8). Below that the signal stays unlinked and waits in Map for you
+to place. Every automatic link is recorded in System Events as
+`signal.thought_linked` with `auto: true`, and **Unlink** undoes it. Turn it
+off in Settings.
 
 How it chooses: the app first shortlists the three goals whose title, parent
 title, notes and hand-linked messages share the most words with the message.
@@ -111,16 +91,20 @@ noticed and fixed.
 ## Digest
 
 What mind filed instead of putting in the Queue. You pull it, once a day; nothing
-is pushed.
+is pushed. The sidebar's Digest group opens each part on its own page — Overview,
+Time-sensitive, New signals, Filed mail, and Moved to Trash — and each section
+page offers a bulk clear for its kind.
 
 - **For you, news, adverts.** Signals the model was confident need nothing back,
   grouped. **View signal** opens one. **Acknowledge** says you have seen it and it
-  leaves the Digest. **Move to Queue** turns it into a Thought to act on (and, later,
-  can become a fixture for the evaluation, see the README). **Summarize For you**
-  asks the model for a short summary of up to ten items. **Mark all read** clears
-  the list.
+  leaves the Digest. **Move to Map** puts it in Map, unlinked, so you can tie it
+  to a goal (and, later, it can become a fixture for the evaluation, see the
+  README). **Summarize For you** asks the model for a short summary of up to ten
+  items. **Mark all read** clears the list.
 - **Moved to Trash.** Notification emails whose pull request or issue closed,
-  moved in the last day. **Restore** takes one back out; Gmail keeps Trash 30 days.
+  moved in the last day. **Restore** takes one back out; Gmail keeps Trash 30
+  days. Once you have read an entry, **Clear** (or **Clear all** on its own
+  page) removes it here; the email itself stays in the mailbox's Trash.
 - **Time-sensitive.** Meetings to prepare for (set by `meetings.yml`: your working
   day, how early, how soon), conversations nobody answered, goals past or near
   a deadline, and replies mind could not send (check your Sent folder: one that was
@@ -241,11 +225,9 @@ Six tabs.
   their state, and switches to enable a pack and to let it send. See
   `packages/adapters/PACKS.md`.
 - **Triage.** **Focus:** how many goals are in your focus set, when a goal goes
-  stale, how near a deadline counts, how urgent signals interrupt (`breaks`,
-  `never` or `immediately`), and whether one due within a set time always shows.
-  **Meetings:** your working day and when a meeting appears in the Digest.
-  **Adverts, news, and newsletters:** whether mind files them, and the confidence it
-  needs.
+  stale, and how near a deadline counts. **Meetings:** your working day and when
+  a meeting appears in the Digest. **Adverts, news, and newsletters:** whether
+  mind files them, and the confidence it needs.
 - **Model.** **Model calls:** timeout, retries, circuit breaker, calls at once and
   per minute. **Decisions:** the confidence margin, and whether the model also checks
   each message for instructions aimed at mind.

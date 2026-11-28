@@ -23,6 +23,10 @@
         "title": "mind: Open Queue"
       },
       {
+        "command": "mind.map",
+        "title": "mind: Map signals to goals"
+      },
+      {
         "command": "mind.signals",
         "title": "mind: Open Signals"
       },

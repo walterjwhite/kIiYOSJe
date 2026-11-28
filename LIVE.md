@@ -269,17 +269,20 @@ work in this order in the VS Code extension:
 1. **List goals.** In Queue, add each Goal you are carrying. Open one and use
    **Charter** to draft a Direction at `observe` for it (nothing is sent).
 2. **Choose the focus set.** Focus at most three Goals (Settings, Triage, `focus.yml`).
-   Turn on **Focus mode**. The Queue now shows only those Goals and their signals.
-3. **Work them one at a time.** Open the first Goal's **Signals** tab. Approve or edit
+   The Queue shows only those Goals; leave **Focus** on.
+3. **Map the signals.** In Map, drag each unlinked signal onto its Goal, or select
+   several and pick one from **Assign to goal…**. A signal mind cannot place waits
+   here until you do.
+4. **Work them one at a time.** Open the first Goal's **Signals** tab. Approve or edit
    each draft, or acknowledge the signal. Mark the Goal **Done** when it is finished,
    then take **Next focus set**.
-4. **Clear the rest in the Digest.** When Focus mode is off, open Digest. For each
-   group choose **Acknowledge**, **Mark all read**, or **Move to Queue** for anything
+5. **Clear the rest in the Digest.** Open Digest. For each
+   group choose **Acknowledge**, **Mark all read**, or **Move to Map** for anything
    that needs you. A signal left unlinked and unread still counts as a Thought.
-5. **Write Directions for what repeats.** Anything you acknowledged three times the
+6. **Write Directions for what repeats.** Anything you acknowledged three times the
    same way is a Direction. `mind preview <directionId>` shows what it would catch.
    Keep them at `observe` or `draft` until the week's numbers look right.
-6. **Read the number.** Analytics shows the ratio and the Coverage curve, and
+7. **Read the number.** Analytics shows the ratio and the Coverage curve, and
    `GET /metrics?window=7d` returns `ratio`, `absorbRate`, and `overrideRate`.
    Record the date, window, and the number of Directions in force next to it.
 

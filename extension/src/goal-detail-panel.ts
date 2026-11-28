@@ -16,6 +16,7 @@ import { goalDateIso } from "./goal-dates.js";
 import { confirmAndDeleteGoal } from "./goal-delete.js";
 import { doneGoal, setGoalFocused } from "./goal-lifecycle.js";
 import { type Goal, itemsForGoal } from "./goals.js";
+import { MapPanel } from "./map-panel.js";
 import {
   MARKDOWN_FIELD_SCRIPT,
   MARKDOWN_FIELD_STYLE,
@@ -618,9 +619,10 @@ export class GoalDetailPanel extends SectionPanel {
     }
   }
 
-  /** The Queue and every open goal page list these signals, so all of them redraw. */
+  /** The Queue, Map, and every open goal page list these signals, so all of them redraw. */
   private async afterLinkChange(): Promise<void> {
     QueuePanel.refreshIfOpen();
+    MapPanel.refreshIfOpen();
     GoalDetailPanel.refreshIfOpen();
     await this.load();
   }

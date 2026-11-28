@@ -154,6 +154,16 @@ versions while the project is `0.x`).
   mode, and the Focus mode switch no longer jumps when toggled: the strip's controls now sit in one fixed cluster in
   both modes, with the mode-specific ones disabled where they do not apply.
 - The activity-bar icon is now a four-point sparkle instead of a circle with a dot.
+- The Queue and the signal list are now two screens. **Map** (new sidebar entry, between Queue and
+  Digest) lists the signals auto-linking could not place and its one job is to attach them: drag a
+  card onto a goal, select cards with Ctrl/Shift and press a goal's Assign button or pick one from
+  "Assign to goal…". It keeps the signal search, item actions, Details, View signal, and the
+  pending Trash moves. **Queue** shows goals only — the focus set by default, every goal when the
+  Focus toggle is off — with each card counting its linked signals; the signals themselves live on
+  the goal's page. Focus mode, the Later-goals toggle, "Goals in both columns", signal planning
+  (Today/Backlog, reorder, due banner), and the interruption settings are gone: there is no mode to
+  manage because signals never share the screen with goals. `focus.yml` loses `interruptions` and
+  `breakThroughMinutes`; old files still load.
 
 ### Added
 

@@ -3,7 +3,7 @@
  *
  * `ai-quality.md`: "Add a fixture for every misclassification found in real use (after
  * making it synthetic)." The nightly learning run does the first half. When you pull a
- * signal out of the digest ("Move to Queue"), mind filed something it should not have.
+ * signal out of the digest ("Move to Map"), mind filed something it should not have.
  * This builds a fixture for it in the evaluation set's format and appends it to
  * `<data dir>/eval-candidates.json`, for you to review and, if you agree, copy into
  * `packages/pipeline/eval/fixtures.json`. Nothing is committed for you.

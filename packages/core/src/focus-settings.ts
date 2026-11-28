@@ -16,14 +16,6 @@ export const FocusSettingsSchema = z.object({
   staleDays: z.number().int().min(7).max(365).default(30),
   /** A Later Goal whose deadline is this many days away or less resurfaces. */
   deadlineDays: z.number().int().min(1).max(60).default(3),
-  /**
-   * What happens to urgent messages outside the focus set while Focus mode is on:
-   * shown at the next break (a message handled, a goal done, the next focus set,
-   * Focus mode off), never until Focus mode is off, or straight away.
-   */
-  interruptions: z.enum(["breaks", "never", "immediately"]).default("breaks"),
-  /** An urgent message due within this many minutes is shown at once whatever `interruptions` says. 0 turns it off. */
-  breakThroughMinutes: z.number().int().min(0).max(240).default(30),
 });
 export type FocusSettings = z.output<typeof FocusSettingsSchema>;
 export const DEFAULT_FOCUS_SETTINGS: FocusSettings = FocusSettingsSchema.parse({});

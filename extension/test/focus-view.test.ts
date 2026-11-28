@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  type Goal,
-  PRUNE_LIMIT,
-  focusModeView,
-  focusView,
-  parseFocusFull,
-  reasonText,
-} from "../src/goals.js";
+import { focusView, type Goal, PRUNE_LIMIT, parseFocusFull, reasonText } from "../src/goals.js";
 
 const g = (id: string, over: Partial<Goal> = {}): Goal => ({
   id,
@@ -128,42 +121,5 @@ describe("parseFocusFull", () => {
     expect(parseFocusFull(new Error("mind API 500 /goals/d/focus: boom"))).toBeNull();
     expect(parseFocusFull(new Error("mind API 409 /x: {not json}"))).toBeNull();
     expect(parseFocusFull("Focus is full but no body")).toBeNull();
-  });
-});
-
-describe("focusModeView", () => {
-  const item = (id: string, goalId: string | null) => ({ id, goalId });
-
-  it("shows only the focus set, its sub-goals, and their items", () => {
-    const goals = [
-      g("a", { focused: true }),
-      g("a1", { parentId: "a" }),
-      g("b"),
-      g("c", { focused: true }),
-    ];
-    const items = [
-      item("1", "a"),
-      item("2", "a1"),
-      item("3", "b"),
-      item("4", null),
-      item("5", "c"),
-    ];
-    const v = focusModeView(goals, items);
-    expect(ids(v.goals)).toEqual(["a", "a1", "c"]);
-    expect(v.items.map((i) => i.id)).toEqual(["1", "2", "5"]);
-    expect(v.state).toBe("working");
-  });
-
-  it("says the focus set is done when none of its goals has an item waiting", () => {
-    const v = focusModeView([g("a", { focused: true }), g("b")], [item("3", "b"), item("4", null)]);
-    expect(ids(v.goals)).toEqual(["a"]);
-    expect(v.items).toEqual([]);
-    expect(v.state).toBe("done");
-  });
-
-  it("says nothing is focused when no goal is in focus", () => {
-    const v = focusModeView([g("a"), g("b")], [item("1", "a")]);
-    expect(v.goals).toEqual([]);
-    expect(v.state).toBe("none-focused");
   });
 });

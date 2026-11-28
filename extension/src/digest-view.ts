@@ -67,7 +67,7 @@ function digestItemCard(item: DigestItem): string {
     <div class="toolbar" style="margin: 6px 0 0;">
       <button data-action="open" data-id="${esc(item.id)}">View signal</button>
       <button data-action="ack" data-id="${esc(item.id)}" title="Seen, nothing more to do. It leaves the Digest.">Acknowledge</button>
-      <button data-action="unfile" data-id="${esc(item.id)}" title="Put this in the Queue as something to act on">Move to Queue</button>
+      <button data-action="unfile" data-id="${esc(item.id)}" title="Put this in Map so you can link it to a goal">Move to Map</button>
     </div>
   </div>`;
 }

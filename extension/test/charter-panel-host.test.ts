@@ -36,6 +36,7 @@ import { DigestPanel } from "../src/digest-panel.js";
 import { formatTimestamp } from "../src/format.js";
 import { GoalDetailPanel } from "../src/goal-detail-panel.js";
 import { LearningsPanel } from "../src/learnings-panel.js";
+import { MapPanel } from "../src/map-panel.js";
 import { steerAction } from "../src/queue-actions.js";
 import { QueuePanel } from "../src/queue-panel.js";
 import { SettingsPanel } from "../src/settings-panel.js";
@@ -509,8 +510,8 @@ describe("goal detail header", () => {
   });
 });
 
-describe("Queue focus mode", () => {
-  it("shows only the goals in focus, and says when everything in them is handled", async () => {
+describe("Queue: goals only, with the Focus toggle", () => {
+  it("lists only the goals in focus by default, and every goal when Focus is off", async () => {
     db.insert(thoughts)
       .values({
         id: "goal-in-focus",
@@ -523,8 +524,11 @@ describe("Queue focus mode", () => {
       .values({ id: "goal-later", title: "Plan the offsite", state: "goal" })
       .run();
     QueuePanel.show();
-    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
-    expect(host.state.html).toContain("Plan the offsite");
+    await waitFor(() => host.state.html.includes("Ship the release"), "the Queue");
+    // Focus is on by default: the Later goal stays off the list.
+    expect(host.state.html).not.toContain("Plan the offsite");
+    // Signals are not on this screen at all — they live in Map and on goal pages.
+    expect(host.state.html).not.toContain("Not linked to a goal");
 
     // Goal buttons are icons: no words, but a name for screen readers and a tooltip.
     const goalButton = (action: string) =>
@@ -543,89 +547,11 @@ describe("Queue focus mode", () => {
       expect(button?.[0]).toContain(`aria-label="${name}"`);
       expect(button?.[0]).toMatch(/title="[^"]+"/);
     }
-    send({ command: "toggleFocusMode" });
-    await waitFor(() => host.state.html.includes("In focus"), "focus mode");
-    expect(host.state.html).toContain("Ship the release");
-    expect(host.state.html).not.toContain("Plan the offsite");
-    expect(host.state.html).not.toContain("Not linked to a goal");
-    expect(host.state.html).toContain("Everything in focus is handled.");
 
-    send({ command: "toggleFocusMode" });
-    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the full Queue again");
-  });
-});
-
-describe("Queue focus mode: interruptions and Done", () => {
-  const message = (id: string, sender: string, over: Partial<typeof signals.$inferInsert> = {}) =>
-    db
-      .insert(signals)
-      .values({
-        id,
-        adapter: "gmail",
-        externalId: id,
-        sender,
-        recipients: "[]",
-        kind: "email",
-        subject: `Subject ${id}`,
-        body: "Body text",
-        receivedAt: new Date().toISOString(),
-        disposition: "escalated",
-        dedupeKey: id,
-        ...over,
-      })
-      .run();
-  const inMinutes = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
-
-  it("holds urgent messages until a break, lets one due very soon through, and closes a goal with Done", async () => {
-    // Leave only this test's goal in focus.
-    db.update(thoughts).set({ focusedAt: null }).run();
-    db.insert(thoughts)
-      .values({
-        id: "goal-report",
-        title: "Write the report",
-        state: "goal",
-        focusedAt: new Date().toISOString(),
-      })
-      .run();
-    message("s-focus", "colleague@example.test", { thoughtId: "goal-report" });
-
-    QueuePanel.show();
-    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
-    send({ command: "toggleFocusMode" });
-    await waitFor(() => host.state.html.includes("In focus"), "focus mode");
-
-    message("s-held", "held@example.test", { escalateBy: inMinutes(120) });
-    message("s-soon", "soon@example.test", { escalateBy: inMinutes(10) });
-    send({ command: "refresh" });
-    await waitFor(() => host.state.html.includes("soon@example.test"), "the break-through message");
-    expect(host.state.html).toContain("Arrived while you were focused");
-    expect(host.state.html).not.toContain("held@example.test");
-
-    // Finishing the message in focus is a break: the held one is shown.
-    await apiFetch("/signals/s-focus/reviewed", { method: "PUT" });
-    send({ command: "refresh" });
-    await waitFor(
-      () => host.state.html.includes("held@example.test"),
-      "the held message at a break",
-    );
-
-    send({ command: "setAside", item: "signal:s-held" });
-    await waitFor(() => !host.state.html.includes("held@example.test"), "set aside");
-
-    send({ command: "goalDone", goal: "goal-report" });
-    await waitFor(
-      () =>
-        db
-          .select()
-          .from(thoughts)
-          .all()
-          .find((t) => t.id === "goal-report")?.state === "closed",
-      "the goal closed",
-    );
-    await waitFor(() => host.state.html.includes("Nothing is in focus"), "an empty focus set");
-    expect(host.state.html).toContain("Next focus set");
-    send({ command: "toggleFocusMode" });
-    expect(host.state.errors).toEqual([]);
+    send({ command: "toggleFocus" });
+    await waitFor(() => host.state.html.includes("Plan the offsite"), "every goal");
+    send({ command: "toggleFocus" });
+    await waitFor(() => !host.state.html.includes("Plan the offsite"), "the focus set again");
   });
 });
 
@@ -677,7 +603,12 @@ describe("Queue: next focus set and Done with waiting messages", () => {
   it("confirms that waiting signals will be marked handled before marking a goal done", async () => {
     db.insert(thoughts)
       .values([
-        { id: "d-parent", title: "Quarter plan", state: "goal" },
+        {
+          id: "d-parent",
+          title: "Quarter plan",
+          state: "goal",
+          focusedAt: new Date().toISOString(),
+        },
         { id: "d-child", title: "Book the venue", state: "goal", parentId: "d-parent" },
       ])
       .run();
@@ -727,7 +658,12 @@ describe("Queue: next focus set and Done with waiting messages", () => {
   it("leaves the goal open and the signals waiting when the operator cancels", async () => {
     db.insert(thoughts)
       .values([
-        { id: "e-parent", title: "Annual plan", state: "goal" },
+        {
+          id: "e-parent",
+          title: "Annual plan",
+          state: "goal",
+          focusedAt: new Date().toISOString(),
+        },
         { id: "e-child", title: "Book the caterer", state: "goal", parentId: "e-parent" },
       ])
       .run();
@@ -1104,7 +1040,7 @@ describe("Sending switches and the Trash box", () => {
     );
   });
 
-  it("shows a pending move in the Queue and keeps the email when asked", async () => {
+  it("shows a pending move in Map and keeps the email when asked", async () => {
     db.insert(signals)
       .values({
         id: "tr-sig",
@@ -1130,7 +1066,7 @@ describe("Sending switches and the Trash box", () => {
         adapter: "gmail",
       })
       .run();
-    QueuePanel.show();
+    MapPanel.show();
     send({ command: "refresh" });
     await waitFor(() => host.state.html.includes("Ready to move to Trash"), "the Trash box");
     expect(host.state.html).toContain("Pull request merged");
@@ -1151,10 +1087,9 @@ describe("Sending switches and the Trash box", () => {
 });
 
 describe("live refresh", () => {
-  it("shows a new signal in the open Queue without a refresh click", async () => {
-    QueuePanel.show();
-    send({ command: "view", view: "all" });
-    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+  it("shows a new signal in the open Map without a refresh click", async () => {
+    MapPanel.show();
+    await waitFor(() => host.state.html.includes("to map"), "Map");
     // Give the stream time to connect before the signal is written.
     await new Promise((r) => setTimeout(r, 300));
     db.insert(signals)
@@ -1256,12 +1191,21 @@ describe("Moved to Trash belongs in the Digest, not the Queue", () => {
       .run();
   };
 
-  it("keeps mail already moved out of the Queue", async () => {
+  it("keeps mail already moved out of the Queue and Map", async () => {
     seedMoved("mv-queue", "Moved away quietly (PR #9)", 1);
     QueuePanel.show();
     send({ command: "refresh" });
-    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    await waitFor(
+      () => host.state.html.includes("handled without reaching you today"),
+      "the Queue",
+    );
     expect(host.state.html).not.toContain("Moved to Trash");
+    expect(host.state.html).not.toContain("Moved away quietly");
+    expect(host.state.html).not.toContain('data-action="resolutionRestore"');
+
+    MapPanel.show();
+    send({ command: "refresh" });
+    await waitFor(() => host.state.html.includes("to map"), "Map");
     expect(host.state.html).not.toContain("Moved away quietly");
     expect(host.state.html).not.toContain('data-action="resolutionRestore"');
   });
@@ -1773,7 +1717,7 @@ describe("page script", () => {
   it("compiles: the shared shell's inline script has no syntax error", async () => {
     QueuePanel.show();
     send({ command: "refresh" });
-    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    await waitFor(() => host.state.html.includes("queue-body"), "the Queue");
     const scripts = [
       ...host.state.html.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g),
     ].map((m) => m[1] ?? "");
@@ -1786,7 +1730,7 @@ describe("demo director", () => {
   it("plays a shot from its file: runs mind commands and sends page steps to the panel in front", async () => {
     QueuePanel.show();
     send({ command: "refresh" });
-    await waitFor(() => host.state.html.includes("Not linked to a goal"), "the Queue");
+    await waitFor(() => host.state.html.includes("queue-body"), "the Queue");
     host.state.commands = [];
     host.state.posts = [];
     startDirector();
@@ -1798,7 +1742,7 @@ describe("demo director", () => {
           shot: "04-queue",
           steps: [
             { at: 0, do: "command", command: "mind.queue" },
-            { at: 0.1, do: "highlight", target: { selector: ".goals-col" }, seconds: 1 },
+            { at: 0.1, do: "highlight", target: { selector: ".queue-body" }, seconds: 1 },
           ],
         }),
       );

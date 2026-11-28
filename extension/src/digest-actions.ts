@@ -51,7 +51,7 @@ export async function markDigestRead(): Promise<void> {
   await post("/digest/read", {}, "mark the digest read");
 }
 
-/** Puts a filed signal into the Queue as a Thought. */
+/** Puts a filed signal into Map, unlinked, so it can be tied to a goal. */
 export async function unfileDigestSignal(id: string): Promise<void> {
-  await post(`/digest/${encodeURIComponent(id)}/unfile`, {}, "move it to the Queue");
+  await post(`/digest/${encodeURIComponent(id)}/unfile`, {}, "move it to Map");
 }

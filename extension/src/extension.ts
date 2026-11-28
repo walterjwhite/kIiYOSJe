@@ -12,6 +12,7 @@ import { DirectionsPanel } from "./directions-panel.js";
 import { GoalDetailPanel } from "./goal-detail-panel.js";
 import { JournalPanel } from "./journal-panel.js";
 import { LearningsPanel } from "./learnings-panel.js";
+import { MapPanel } from "./map-panel.js";
 import { ModelTracePanel } from "./model-trace-panel.js";
 import { NavProvider } from "./nav-provider.js";
 import { configureNotificationQuietPeriod } from "./notifications-config.js";
@@ -60,6 +61,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.queue", () => QueuePanel.show()),
+    vscode.commands.registerCommand("mind.map", () => MapPanel.show()),
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.queue.item", (itemId: string) =>

@@ -158,20 +158,18 @@ Click the **mind** icon in the Activity Bar, then click a section to open
 it as its own panel. [USAGE.md](USAGE.md) explains each one; the screens
 themselves carry no instructions.
 
-- **Queue** — two columns. Left: your **Goals** (Thoughts you are focusing
-  on); drag an item onto one to link it, and new items are linked
-  automatically when the model is confident enough (Settings). Right:
-  everything awaiting action that is not linked to a goal. The **Transcript**
-  and **Audio** buttons give the day's summary as text and as speech
-  (rendered locally with Piper). Items are drafted replies and surfaced
-  signals nobody has acknowledged. Each item says when it needs you and why
-  (some can wait), and offers the actions that fit it. Drag to reorder;
-  **Details** opens the conversation, thought, and history; **Regenerate with a
-  note** steers one reply without making the note a rule. Approving a drafted
-  reply here is the only place a send is authorized. Clicking a goal opens its
-  panel: **Details**, **Signals**, and **Charter** — a bounded exchange of at
-  most three questions that drafts a Direction at `autonomy: observe` for you
-  to preview, accept or abandon.
+- **Queue** — your goals, and nothing else. The focus set is the default view;
+  the **Focus** switch shows every open goal instead. New items are linked to a
+  goal automatically when the model is confident enough (Settings), and each
+  card counts the signals linked to it. The **Transcript** and **Audio** buttons
+  give the day's summary as text and as speech (rendered locally with Piper).
+  Clicking a goal opens its panel: **Details**, **Signals**, and **Charter** — a
+  bounded exchange of at most three questions that drafts a Direction at
+  `autonomy: observe` for you to preview, accept or abandon.
+- **Map** — the signals auto-linking could not place. Drag one onto a goal, or
+  select several with Ctrl/Shift and press a goal's **Assign** button or pick
+  one from **Assign to goal…**. Its one job is attaching signals to goals; the
+  signals themselves live on the goal's page once mapped.
 - **Digest** — what mind filed instead of queueing: advert, news and newsletter
   signals you can read once a day, mail moved to Trash because its pull request
   closed (with **Restore**), and a **Time-sensitive** section for meetings to
@@ -301,7 +299,7 @@ names `demo.db`.
 - `config/decision.yml` — `confidenceMargin` (0 to 0.2, default 0.05, added to every Direction's threshold) and `injectionModelCheck` (default true: the classify call also asks the model whether a message tries to instruct mind, and a flagged message is held). Also in Settings, Model calls
 - `config/meetings.yml` — when a meeting appears in the Digest: `startTime` and `endTime` (your working day, 24-hour `HH:MM`, defaults `09:00` and `17:00`), `earlyMinutes` (default 60: a meeting starting before your day begins or within this long after it is prepared at the end of the previous working day), `imminentMinutes` (default 120), and `enabled`. Also in Settings, Triage
 - `config/autolink.yml` — automatic goal linking: `enabled`, `threshold` (default 0.8)
-- `config/focus.yml` — the goal focus set: `limit` (1 to 20, default 3), `staleDays` (default 30), `deadlineDays` (default 3), `interruptions` (`breaks`, `never` or `immediately`; default `breaks`), `breakThroughMinutes` (default 30). Also in Settings, Goals & learning
+- `config/focus.yml` — the goal focus set: `limit` (1 to 20, default 3), `staleDays` (default 30), `deadlineDays` (default 3). Also in Settings, Goals & learning
 - `config/triage.yml` — filing to the Digest: `filingEnabled` (default true) and `filingConfidence` (0.5 to 1, default 0.85). Also in Settings, Triage
 - `config/digest.yml` — Digest `interests` and `mute` phrases (up to 100 each)
 - `config/sensitive.yml` — the operator's sensitive topics, each with `name`, `keywords` and `enabled`; a message that matches one is held for you
@@ -368,7 +366,7 @@ the database and exits 0. A second signal exits at once.
 **Sending.** A send is claimed and recorded before the provider is called, so a double click
 or a retried request sends once. If mind stops mid-send, the next start marks that reply
 failed with an `action.send_interrupted` event; check your Sent folder before writing it
-again. An approval is for the text you were shown: the Queue, signal page and Android app send a
+again. An approval is for the text you were shown: the signal and goal pages, Map and the Android app send a
 `bodyHash` of the draft, and if the draft was edited or steered since, the server refuses it and you
 approve the current text. An approval without a `bodyHash` is refused for a draft that was edited.
 The gates are read again at send time. A refused approval is recorded as `action.send_refused`; an
@@ -522,7 +520,7 @@ until a `--live` run is attached to a change. Fixtures live in
 `packages/pipeline/eval/`.
 
 **Fixtures from your own misclassifications.** Each time you pull a signal out of the
-Digest with "Move to Queue", the nightly and idle learning run writes a candidate fixture
+Digest with "Move to Map", the nightly and idle learning run writes a candidate fixture
 for it to `eval-candidates.json` in the data directory (mode 600). The configured model
 rewrites the message as an invented one first, the sender is replaced, and the model's own
 wording about the real message (intent, commitment) is dropped, so no real name, address, or
