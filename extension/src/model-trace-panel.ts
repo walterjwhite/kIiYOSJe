@@ -212,12 +212,12 @@ export class ModelTracePanel extends SectionPanel {
 
   private renderShell(): void {
     if (this.isDisposed) return;
-    const rangeButtons = (Object.keys(RANGE_LABEL) as TraceRange[])
+    const rangeButtons = `<span class="seg">${(Object.keys(RANGE_LABEL) as TraceRange[])
       .map(
         (r) =>
-          `<button data-action="setRange" data-range="${r}" style="${r === this.range ? "font-weight:700;" : ""}">${RANGE_LABEL[r]}</button>`,
+          `<button data-action="setRange" data-range="${r}" class="${r === this.range ? "on" : ""}">${RANGE_LABEL[r]}</button>`,
       )
-      .join("");
+      .join("")}</span>`;
     const body = `
       <div class="toolbar">
         ${rangeButtons}

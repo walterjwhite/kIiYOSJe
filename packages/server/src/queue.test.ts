@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
-import { actions, directions, events, signals, thoughts } from "@mind/core";
+import { actions, directions, events, signals, thoughts, writeSendingSettings } from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
 import { buildApp } from "./app.js";
 import * as auth from "./auth.js";
@@ -328,6 +328,40 @@ describe("POST /signals/:id/acknowledge", () => {
   it("404s for an unknown signal", async () => {
     const { call } = setup();
     expect((await call("/signals/nope/acknowledge", { method: "POST" })).status).toBe(404);
+  });
+
+  it("reports no trash move while the acknowledge-trash switch is off", async () => {
+    const { db, call } = setup();
+    const sig = addSignal(db);
+    const body = (await (await call(`/signals/${sig}/acknowledge`, { method: "POST" })).json()) as {
+      trash: string | null;
+    };
+    expect(body.trash).toBeNull();
+  });
+
+  it("attempts the trash move when the switch is on, and reports the gate that stopped it", async () => {
+    const { db, call } = setup();
+    const sig = addSignal(db);
+    delete process.env["MIND_ACK_TRASH_ENABLED"];
+    writeSendingSettings({
+      sendEnabled: false,
+      mailboxWriteEnabled: false,
+      acknowledgeTrash: true,
+    });
+    try {
+      const res = await call(`/signals/${sig}/acknowledge`, { method: "POST" });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { trash: string | null };
+      // The test registry has no gmail adapter, so the gate names itself.
+      expect(body.trash).toContain("adapter_cannot_trash");
+      expect(db.select().from(signals).where(eq(signals.id, sig)).get()?.reviewedAt).not.toBeNull();
+    } finally {
+      writeSendingSettings({
+        sendEnabled: false,
+        mailboxWriteEnabled: false,
+        acknowledgeTrash: false,
+      });
+    }
   });
 });
 

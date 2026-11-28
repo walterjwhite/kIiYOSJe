@@ -35,6 +35,7 @@ export const NAV_ICONS: Readonly<Record<string, string>> = {
   trash:
     '<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',
+  pulse: '<path d="M3 12h4l2.5-7 4 14 2.5-7H21"/>',
 };
 
 const STYLE = `
@@ -50,6 +51,11 @@ const STYLE = `
   .nav-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav-row:hover, .nav-row:focus-visible { background: color-mix(in srgb, var(--mind-accent) 16%, transparent); border-left-color: var(--mind-accent); }
   .nav-row:hover svg, .nav-row:focus-visible svg { color: var(--mind-accent); }
+  /* The screen currently open keeps a quieter version of the hover style, so
+     the accent edge says "you are here" without competing with the pointer. */
+  .nav-row.active { background: color-mix(in srgb, var(--mind-accent) 10%, transparent); border-left-color: var(--mind-accent); }
+  .nav-row.active svg { color: var(--mind-accent); }
+  .nav-row.active:hover, .nav-row.active:focus-visible { background: color-mix(in srgb, var(--mind-accent) 18%, transparent); }
   .nav-row:focus-visible { outline: 1px solid var(--vscode-focusBorder, var(--mind-accent)); outline-offset: -1px; }
   .nav-row .chevron { width: 12px; height: 12px; margin-left: auto; transition: transform 120ms ease; }
   details[open] > summary .chevron { transform: rotate(90deg); }
@@ -62,6 +68,15 @@ const SCRIPT = `
   document.addEventListener('click', function (e) {
     var link = e.target.closest && e.target.closest('[data-id]');
     if (link) vscode.postMessage({ command: 'open', id: link.getAttribute('data-id') });
+  });
+  // The extension reports which section is open; its row stays marked until
+  // another one takes over (or a non-section screen clears it).
+  window.addEventListener('message', function (ev) {
+    var m = ev.data;
+    if (!m || m.command !== 'active') return;
+    document.querySelectorAll('.nav-row[data-id]').forEach(function (r) {
+      r.classList.toggle('active', r.getAttribute('data-id') === m.id);
+    });
   });
   // Up and Down move between the rows that are showing, as in a native list.
   document.addEventListener('keydown', function (e) {

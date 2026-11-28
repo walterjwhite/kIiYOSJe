@@ -14,6 +14,8 @@ export interface Resolution {
   status: "trash_pending" | "trashed";
   key: string | null;
   state: string | null;
+  /** The rule or gesture that moved it: pr_closed, pr_merged, issue_closed, on_absorb, acknowledge. */
+  rule: string | null;
   sender: string;
   subject: string | null;
   movedAt: string | null;
@@ -34,7 +36,9 @@ export function recentMoves(resolutions: readonly Resolution[], now: number): Re
   );
 }
 
-/** "Pull request merged", "Pull request closed", or "Issue closed". */
+/** "Acknowledged — moved to Trash", "Pull request merged", "Issue closed", or "Absorbed — moved to Trash". */
 export function resolutionWhat(r: Resolution): string {
+  if (r.rule === "acknowledge") return "Acknowledged — moved to Trash";
+  if (r.rule === "on_absorb" || (!r.key && !r.state)) return "Absorbed — moved to Trash";
   return `${r.key?.startsWith("issue:") ? "Issue" : "Pull request"} ${r.state === "merged" ? "merged" : "closed"}`;
 }

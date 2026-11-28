@@ -188,6 +188,10 @@ themselves carry no instructions.
   and notes the learning loop works out from what you approved, discarded and
   corrected (it runs in a nightly window, 00:00 to 04:00 by default, and when
   mind has been idle), and the reclassification log.
+- **Activity** — the weekly files mind writes about its own day: goals worked
+  or completed, signals by outcome, replies sent, mail moved to Trash, and
+  learnings accepted, one dated section per night under
+  `~/.data/mind/activity`. Notes you can read and edit.
 - **Analytics** — the coverage curve first: weekly absorb rate against the
   number of Directions in force, with signals absorbed but never answered
   drawn beside it. Then per-Direction rates, the flow diagram and daily

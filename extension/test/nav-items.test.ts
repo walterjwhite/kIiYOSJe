@@ -11,6 +11,7 @@ describe("nav structure", () => {
       "signals",
       "directions",
       "learnings",
+      "activity",
       "analytics",
       "journal",
       "developer",

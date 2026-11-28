@@ -21,6 +21,7 @@ import {
   ingest,
   loadDirections,
   recoverInterruptedSends,
+  startActivityJob,
   startBackupJob,
   startConversationExpiry,
   startDeferredRetry,
@@ -102,6 +103,7 @@ export async function startServer(): Promise<void> {
   startConversationExpiry(db);
   startDeferredRetry(db, adapters);
   startPrResolution(db, adapters);
+  startActivityJob(db);
   recordModelCalls(db);
 
   installShutdown(adapters, packs);

@@ -154,7 +154,8 @@ export class DigestPanel extends SectionPanel {
   private render(): void {
     if (this.isDisposed) return;
     if (this.loadError) {
-      this.panel.webview.html = this.shell(
+      this.renderPage(
+        `err:${this.loadError}`,
         "Digest",
         `<p class="danger">Can't reach the mind server.</p>
          <p class="sub">${esc(this.loadError)}</p>
@@ -177,6 +178,10 @@ export class DigestPanel extends SectionPanel {
         <button data-action="markRead"${d.total === 0 ? " disabled" : ""}>Mark all read</button>
       </div>
       ${empty ? '<p class="empty">Nothing waiting. Anything filed will appear here.</p>' : digestSections(d, this.moved)}`;
-    this.panel.webview.html = this.shell("Digest", body);
+    this.renderPage(
+      JSON.stringify({ d: this.digest, m: this.moved, busy: this.busy }),
+      "Digest",
+      body,
+    );
   }
 }

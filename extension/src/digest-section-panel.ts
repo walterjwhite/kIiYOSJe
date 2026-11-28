@@ -213,7 +213,8 @@ export class DigestSectionPanel extends SectionPanel {
 
   private render(): void {
     if (this.loadError) {
-      this.panel.webview.html = this.shell(
+      this.renderPage(
+        `err:${this.loadError}:${this.section}`,
         "Digest",
         `<p class="danger">Can't reach the mind server.</p>
          <p class="sub">${esc(this.loadError)}</p>
@@ -232,6 +233,10 @@ export class DigestSectionPanel extends SectionPanel {
           ? `<h2>${esc(meta.label)}</h2><p class="empty">${esc(meta.empty)}</p>`
           : this.sectionHtml()
       }`;
-    this.panel.webview.html = this.shell("Digest", body);
+    this.renderPage(
+      JSON.stringify({ s: this.section, d: this.digest, m: this.moved }),
+      "Digest",
+      body,
+    );
   }
 }

@@ -62,6 +62,15 @@ export function pausedFlagPath(): string {
   return join(configDir(), "paused");
 }
 
+/**
+ * Where the nightly Activity files live: `<dir>/<yyyy>/<mm>.<Month>/<monday-day>`.
+ * These are notes the operator reads and edits, not database state, so they sit
+ * outside dataDir() — `~/.data/mind/activity` by default.
+ */
+export function activityDir(): string {
+  return process.env["MIND_ACTIVITY_DIR"] ?? join(homedir(), ".data", "mind", "activity");
+}
+
 /** Create data and config directories if they do not exist. */
 export function ensureDirs(): void {
   mkdirSync(dataDir(), { recursive: true, mode: 0o700 });
@@ -96,7 +105,7 @@ export function envSwitch(name: string): boolean | null {
  * the gates do not import the settings module. Missing, unreadable, or not a
  * boolean is off.
  */
-function storedSwitch(field: "sendEnabled" | "mailboxWriteEnabled"): boolean {
+function storedSwitch(field: "sendEnabled" | "mailboxWriteEnabled" | "acknowledgeTrash"): boolean {
   const raw = readYamlFile(sendingSettingsPath());
   return (
     typeof raw === "object" && raw !== null && (raw as Record<string, unknown>)[field] === true
@@ -125,6 +134,16 @@ export function sendSwitchOn(): boolean {
 export function mailboxWriteEnabled(): boolean {
   if (isPaused()) return false;
   return envSwitch("MIND_MAILBOX_WRITE_ENABLED") ?? storedSwitch("mailboxWriteEnabled");
+}
+
+/**
+ * Whether the operator's Acknowledge on a mail signal also moves the email to
+ * Trash (ux-improvements spec). Default off. `MIND_ACK_TRASH_ENABLED`
+ * decides when set; otherwise the Settings switch. The pause flag always stops it.
+ */
+export function acknowledgeTrashEnabled(): boolean {
+  if (isPaused()) return false;
+  return envSwitch("MIND_ACK_TRASH_ENABLED") ?? storedSwitch("acknowledgeTrash");
 }
 
 /** Create the paused flag file. Sends are blocked while this file exists. */

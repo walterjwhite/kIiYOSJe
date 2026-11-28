@@ -11,7 +11,8 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AdapterRegistry } from "./adapter-registry.js";
 import { loadResolveRules } from "./directions-loader.js";
-import { approveTrash, restoreTrash, runResolution } from "./pr-resolution.js";
+import { pause, resume } from "@mind/core";
+import { approveTrash, moveSignalToTrash, restoreTrash, runResolution } from "./pr-resolution.js";
 
 const MIGRATIONS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -471,5 +472,77 @@ describe("runResolution: on_absorb", () => {
     await runResolution(db, gmailOnly(gm), ABSORB);
     expect(gm.trashed).toEqual([]);
     expect(resolvedEvents(db)[0]).toMatchObject({ gate: "adapter_cannot_trash" });
+  });
+});
+
+describe("moveSignalToTrash (acknowledge → Trash)", () => {
+  it("moves the email and records the move as acknowledged", async () => {
+    const db = setup("observe");
+    mail(db, "s1", "m1");
+    const gm = new FakeGmail();
+    const r = await moveSignalToTrash(db, registry(new FakeGitHub({}), gm), "s1");
+    expect(r).toEqual({ ok: true, status: "trashed" });
+    expect(gm.trashed).toEqual(["gm-s1"]);
+    const action = rows(db, "s1").find((a) => a.kind === "trash");
+    expect(action?.status).toBe("trashed");
+    expect(JSON.parse(action?.payload ?? "{}")).toMatchObject({ rule: "acknowledge" });
+    expect(
+      db
+        .select()
+        .from(schema.events)
+        .all()
+        .some((e) => e.kind === "signal.trashed"),
+    ).toBe(true);
+  });
+
+  it("refuses when the signal's adapter cannot trash", async () => {
+    const db = setup("observe");
+    mail(db, "s1", "m1", { adapter: "chat" });
+    const r = await moveSignalToTrash(db, new AdapterRegistry(), "s1");
+    expect(r).toMatchObject({ ok: false, status: 409 });
+    expect(rows(db, "s1").filter((a) => a.kind === "trash")).toEqual([]);
+  });
+
+  it("refuses while a reply to the signal is still proposed", async () => {
+    const db = setup("observe");
+    mail(db, "s1", "m1");
+    db.insert(schema.actions)
+      .values({
+        id: "a1",
+        signalId: "s1",
+        kind: "reply",
+        payload: "{}",
+        status: "proposed",
+        adapter: "gmail",
+      })
+      .run();
+    const gm = new FakeGmail();
+    const r = await moveSignalToTrash(db, registry(new FakeGitHub({}), gm), "s1");
+    expect(r).toMatchObject({ ok: false, status: 409 });
+    expect(gm.trashed).toEqual([]);
+  });
+
+  it("refuses while paused, whatever the switch says", async () => {
+    const db = setup("observe");
+    mail(db, "s1", "m1");
+    pause();
+    try {
+      const gm = new FakeGmail();
+      const r = await moveSignalToTrash(db, registry(new FakeGitHub({}), gm), "s1");
+      expect(r).toMatchObject({ ok: false, status: 409 });
+      expect(gm.trashed).toEqual([]);
+    } finally {
+      resume();
+    }
+  });
+
+  it("reports a provider failure as trash_error, like a rule-driven move", async () => {
+    const db = setup("observe");
+    mail(db, "s1", "m1");
+    const gm = new FakeGmail();
+    gm.fail = true;
+    const r = await moveSignalToTrash(db, registry(new FakeGitHub({}), gm), "s1");
+    expect(r).toMatchObject({ ok: false, status: 502 });
+    expect(rows(db, "s1").find((a) => a.kind === "trash")?.status).toBe("trash_error");
   });
 });

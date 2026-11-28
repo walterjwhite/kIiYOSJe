@@ -270,17 +270,38 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       if (!filter || filter.type === 'dest' || filter.type === 'node') return true;
       if (filter.type === 'signal') return c.signalId === filter.value;
       if (filter.type === 'op') return c.operation === filter.value;
+      if (filter.type === 'stat') {
+        // Signal-level stats narrow the records table, not the calls; the two
+        // call-level stats narrow right here.
+        if (filter.value === 'failed') return !c.ok;
+        return true;
+      }
       return (c.provider + '|' + c.model + '|' + (c.endpoint || '')) === filter.value;
     });
   }
 
-  function cell(tr, text, cls, sortValue) {
+  function cell(tr, text, cls, sortValue, filterValue) {
     var td = document.createElement('td');
     td.textContent = text;
     if (cls) td.className = cls;
     if (sortValue !== undefined) td.setAttribute('data-sort-value', String(sortValue));
+    if (filterValue !== undefined) td.setAttribute('data-filter-value', String(filterValue));
     tr.appendChild(td);
     return td;
+  }
+
+  // The shared table script marks filterable cells once at parse time; these
+  // tables are drawn later, so the same marking is repeated here by hand.
+  function markFilterCells(t) {
+    var ths = t.tHead && t.tHead.rows[0] ? t.tHead.rows[0].children : [];
+    for (var i = 0; i < ths.length; i++) {
+      if (!ths[i].getAttribute('data-filter')) continue;
+      var rows = t.tBodies[0] ? t.tBodies[0].rows : [];
+      for (var r = 0; r < rows.length; r++) {
+        var td = rows[r].children[i];
+        if (td && !td.hasAttribute('data-action') && !td.classList.contains('clickable')) td.classList.add('filtercell');
+      }
+    }
   }
 
   function who(signalId) {
@@ -298,6 +319,15 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       return 'Signals that went to ' + (found ? found.label : 'other goals');
     }
     if (filter.type === 'signal') return 'Calls for ' + who(filter.value);
+    if (filter.type === 'stat') {
+      return {
+        processed: 'Signals processed',
+        withModel: 'Used a model',
+        noModel: 'No model call',
+        calls: 'Model calls',
+        failed: 'Failed calls'
+      }[filter.value] || 'Model calls';
+    }
     return { signal: 'Signals processed', match: 'Signals matched to a direction' }[filter.value];
   }
 
@@ -330,6 +360,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       var th = document.createElement('th');
       th.textContent = h[0];
       th.setAttribute('data-sort', h[1]);
+      if (h[2]) th.setAttribute('data-filter', h[2]);
       hr.appendChild(th);
     });
     thead.appendChild(hr);
@@ -358,7 +389,7 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     var calls = visibleCalls();
     header(box, calls.length, 'model calls');
     if (calls.length === 0) return empty(box, 'No model calls in this range.');
-    var tb = table(box, [['When', 'text'], ['Signal', 'text'], ['Step', 'text'], ['Model', 'text'], ['Time', 'num'], ['Tokens in / out', 'num'], ['Result', 'text']]);
+    var tb = table(box, [['When', 'text', 'date'], ['Signal', 'text', 'text'], ['Step', 'text', 'enum'], ['Model', 'text', 'text'], ['Time', 'num', 'num'], ['Tokens in / out', 'num', 'num'], ['Result', 'text', 'enum']]);
     calls.slice(0, 300).forEach(function (c) {
       var tr = document.createElement('tr');
       openOnClick(tr, c.signalId);
@@ -368,20 +399,26 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       cell(tr, c.provider + ' \u00b7 ' + c.model);
       cell(tr, fmtMs(c.durationMs), '', c.durationMs);
       cell(tr, (c.inputTokens === undefined ? '\u2014' : c.inputTokens) + ' / ' + (c.outputTokens === undefined ? '\u2014' : c.outputTokens), '', (c.inputTokens || 0) + (c.outputTokens || 0));
-      cell(tr, c.ok ? 'ok' : 'failed: ' + (c.error || 'unknown error').slice(0, 120), c.ok ? 'ok' : 'bad-text');
+      cell(tr, c.ok ? 'ok' : 'failed: ' + (c.error || 'unknown error').slice(0, 120), c.ok ? 'ok' : 'bad-text', undefined, c.ok ? 'ok' : 'failed');
       tb.appendChild(tr);
     });
+    markFilterCells(tb.closest('table'));
   }
 
   // Processed signals, one row each, for the nodes that are not model steps.
   function drawRecords(box) {
     var recs = data.summary.records.filter(function (r) {
       if (filter.type === 'dest') return filter.members ? filter.members.indexOf(r.destination) >= 0 : r.destination === filter.value;
+      if (filter.type === 'stat') {
+        if (filter.value === 'withModel') return r.calls > 0;
+        if (filter.value === 'noModel') return r.calls === 0;
+        return true;
+      }
       return filter.value !== 'match' || (r.matchedBy && r.matchedBy !== 'fallback');
     });
     header(box, recs.length, 'signals');
     if (recs.length === 0) return empty(box, 'No signals to show.');
-    var tb = table(box, [['When', 'text'], ['Signal', 'text'], ['Direction', 'text'], ['Matched by', 'text'], ['Outcome', 'text'], ['Went to', 'text'], ['Model calls', 'num'], ['Model time', 'num']]);
+    var tb = table(box, [['When', 'text', 'date'], ['Signal', 'text', 'text'], ['Direction', 'text', 'enum'], ['Matched by', 'text', 'enum'], ['Outcome', 'text', 'enum'], ['Went to', 'text', 'text'], ['Model calls', 'num', 'num'], ['Model time', 'num', 'num']]);
     recs.slice(0, 300).forEach(function (r) {
       var tr = document.createElement('tr');
       openOnClick(tr, r.signalId);
@@ -395,12 +432,16 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
       cell(tr, r.calls ? fmtMs(r.modelMs) : '\u2014', '', r.modelMs);
       tb.appendChild(tr);
     });
+    markFilterCells(tb.closest('table'));
   }
 
+  // Stat-card filters: the signal-level ones narrow the records table, the
+  // call-level ones narrow the calls table. 'processed' is everything.
+  var SIGNAL_STATS = { processed: 1, withModel: 1, noModel: 1 };
   function drawTable() {
     var box = document.getElementById('calls');
     box.textContent = '';
-    if (filter && (filter.type === 'node' || filter.type === 'dest')) drawRecords(box); else drawCalls(box);
+    if (filter && (filter.type === 'node' || filter.type === 'dest' || (filter.type === 'stat' && SIGNAL_STATS[filter.value]))) drawRecords(box); else drawCalls(box);
   }
 
   function drawStats() {
@@ -410,18 +451,26 @@ export const TRACE_SCRIPT = `${TIMESTAMP_SCRIPT}
     var total = s.calls.length;
     var errs = s.calls.filter(function (c) { return !c.ok; }).length;
     var avg = total ? s.calls.reduce(function (a, c) { return a + c.durationMs; }, 0) / total : 0;
-    function stat(n, label, cls) {
+    // Clicking a card narrows the table below to what it counts; clicking the
+    // same card again clears it (setFilter toggles). Avg latency is a
+    // measurement, not a set, so it stays inert.
+    function stat(n, label, cls, fval) {
       var d = document.createElement('div');
       d.className = 'stat' + (cls ? ' ' + cls : '');
+      if (fval) {
+        d.classList.add('clickable');
+        d.title = 'Show only ' + label;
+        d.addEventListener('click', function () { setFilter({ type: 'stat', value: fval }); });
+      }
       var a = document.createElement('div'); a.className = 'n'; a.textContent = String(n);
       var b = document.createElement('div'); b.className = 'meta'; b.textContent = label;
       d.appendChild(a); d.appendChild(b); box.appendChild(d);
     }
-    stat(s.signals, 'signals processed');
-    stat(s.withModel, 'used a model', s.withModel > 0 ? 'good' : 'bad');
-    stat(s.withoutModel, 'no model call');
-    stat(total, 'model calls');
-    stat(errs, 'failed calls', errs > 0 ? 'bad' : '');
+    stat(s.signals, 'signals processed', '', 'processed');
+    stat(s.withModel, 'used a model', s.withModel > 0 ? 'good' : 'bad', 'withModel');
+    stat(s.withoutModel, 'no model call', '', 'noModel');
+    stat(total, 'model calls', '', 'calls');
+    stat(errs, 'failed calls', errs > 0 ? 'bad' : '', 'failed');
     stat(total ? fmtMs(avg) : '\\u2014', 'avg latency');
 
     var verdict = document.getElementById('verdict');

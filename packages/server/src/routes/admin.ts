@@ -101,6 +101,7 @@ const SendingChangeSchema = z
   .object({
     sendEnabled: z.boolean().optional(),
     mailboxWriteEnabled: z.boolean().optional(),
+    acknowledgeTrash: z.boolean().optional(),
   })
   .strict();
 
@@ -244,9 +245,11 @@ export function adminRouter(db: Db) {
   app.put("/sending", zValidator("json", SendingChangeSchema), (c) => {
     const change = c.req.valid("json");
     const state = sendingState();
+    const locked = (key: "send" | "mailboxWrite" | "acknowledgeTrash") => state[key].locked;
     if (
-      (change.sendEnabled !== undefined && state.send.locked) ||
-      (change.mailboxWriteEnabled !== undefined && state.mailboxWrite.locked)
+      (change.sendEnabled !== undefined && locked("send")) ||
+      (change.mailboxWriteEnabled !== undefined && locked("mailboxWrite")) ||
+      (change.acknowledgeTrash !== undefined && locked("acknowledgeTrash"))
     ) {
       return c.json({ error: "This switch is set by an environment variable on the server" }, 409);
     }
@@ -254,8 +257,9 @@ export function adminRouter(db: Db) {
     writeSendingSettings({
       sendEnabled: change.sendEnabled ?? current.sendEnabled,
       mailboxWriteEnabled: change.mailboxWriteEnabled ?? current.mailboxWriteEnabled,
+      acknowledgeTrash: change.acknowledgeTrash ?? current.acknowledgeTrash,
     });
-    for (const field of ["sendEnabled", "mailboxWriteEnabled"] as const) {
+    for (const field of ["sendEnabled", "mailboxWriteEnabled", "acknowledgeTrash"] as const) {
       const value = change[field];
       if (value !== undefined && value !== current[field]) {
         db.insert(events)

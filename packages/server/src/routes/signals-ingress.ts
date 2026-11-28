@@ -17,6 +17,7 @@
 import { zValidator } from "@hono/zod-validator";
 import type { Db, NewSignal, SignalAction } from "@mind/core";
 import {
+  acknowledgeTrashEnabled,
   actions,
   directions,
   events,
@@ -29,7 +30,7 @@ import {
   thoughts,
 } from "@mind/core";
 import type { AdapterRegistry } from "@mind/pipeline";
-import { acknowledgeSignal, ingest } from "@mind/pipeline";
+import { acknowledgeSignal, ingest, moveSignalToTrash } from "@mind/pipeline";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -420,11 +421,18 @@ export function signalsRouter(db: Db, adapters: AdapterRegistry) {
    * proposed reply. Dismissed (not discarded) so that acknowledging does not
    * count as rejecting the draft in the direction's override rate.
    */
-  app.post("/:id/acknowledge", (c) => {
+  app.post("/:id/acknowledge", async (c) => {
     const { id } = c.req.param();
     const done = acknowledgeSignal(db, id, "user");
     if (!done) return c.json({ error: "Not found" }, 404);
-    return c.json({ ok: true, ...done });
+    // With the acknowledge-trash switch on, acknowledging mail also trashes it.
+    // The acknowledge itself already succeeded; a stopped move is reported, not fatal.
+    const trash = acknowledgeTrashEnabled() ? await moveSignalToTrash(db, adapters, id) : null;
+    return c.json({
+      ok: true,
+      ...done,
+      trash: trash ? (trash.ok ? "trashed" : trash.error) : null,
+    });
   });
 
   app.delete("/:id/reviewed", (c) => {

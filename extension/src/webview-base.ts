@@ -2,6 +2,7 @@ import * as crypto from "node:crypto";
 import * as vscode from "vscode";
 import { liveEvents } from "./live-events.js";
 import { matchesKind, RefreshGate } from "./live-events-core.js";
+import { reportActivePanel } from "./nav-active.js";
 
 /**
  * Shared singleton-panel lifecycle for every mockup-section webview
@@ -45,7 +46,10 @@ export abstract class SectionPanel {
     SectionPanel.openPanels.add(this);
     SectionPanel.lastShown = this;
     this.panel.onDidChangeViewState?.(() => {
-      if (this.panel.active) SectionPanel.lastShown = this;
+      if (this.panel.active) {
+        SectionPanel.lastShown = this;
+        reportActivePanel(this.panel.viewType);
+      }
     });
     this.panel.onDidDispose(() => {
       this.isDisposed = true;
@@ -97,6 +101,27 @@ export abstract class SectionPanel {
 
   protected abstract onDispose(): void;
   protected abstract onMessage(msg: unknown): void;
+
+  private lastSignature: string | undefined;
+
+  /**
+   * Renders the page only when `signature` — a cheap serialization of the data
+   * it shows — differs from the last render. A live-event reload that returns
+   * the same data then skips the DOM rebuild entirely, which is what made
+   * switching back to a busy screen feel slow (ux-improvements spec).
+   */
+  protected renderPage(
+    signature: string,
+    title: string,
+    body: string,
+    extraStyle = "",
+    extraScript = "",
+    options: { heading?: boolean; localSource?: string | undefined } = {},
+  ): void {
+    if (signature === this.lastSignature) return;
+    this.lastSignature = signature;
+    this.panel.webview.html = this.shell(title, body, extraStyle, extraScript, options);
+  }
 
   /**
    * Wraps body HTML in the shared CSP/style shell and returns a nonce for inline scripts.
@@ -374,6 +399,17 @@ export abstract class SectionPanel {
     }
     .mind-fpop .fp-ops button:hover { border-color: var(--mind-accent); background: var(--mind-row-hover); }
     .mind-fpop .fp-ops button.fp-active { border-color: var(--mind-accent); color: var(--mind-accent); }
+    .mind-fpop .fp-input {
+      width: 100%;
+      box-sizing: border-box;
+      margin: 0 0 8px;
+      padding: 5px 8px;
+      border: 1px solid var(--mind-border);
+      border-radius: var(--mind-radius-sm);
+      background: var(--vscode-input-background);
+      color: var(--vscode-input-foreground);
+      font: inherit;
+    }
     .mind-fpop .fp-foot {
       display: flex;
       justify-content: space-between;
@@ -461,6 +497,21 @@ export abstract class SectionPanel {
       align-items: center;
       flex-wrap: wrap;
       margin-bottom: 1em;
+    }
+
+    /* Segmented range picker shared by Signals, Model Trace, System Events,
+       and Analytics: one bordered group whose active choice carries the
+       accent tint, so "which range am I looking at" is never just bold text. */
+    .seg { display: inline-flex; }
+    .seg button { border-radius: 0; margin-left: -1px; position: relative; }
+    .seg button:first-child { border-radius: var(--mind-radius-sm) 0 0 var(--mind-radius-sm); margin-left: 0; }
+    .seg button:last-child { border-radius: 0 var(--mind-radius-sm) var(--mind-radius-sm) 0; }
+    .seg button.on {
+      z-index: 1;
+      background: color-mix(in srgb, var(--mind-accent) 24%, var(--vscode-button-secondaryBackground, var(--vscode-button-background)));
+      color: var(--vscode-foreground);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--mind-accent);
     }
 
     .empty {
@@ -1077,6 +1128,22 @@ export abstract class SectionPanel {
         for (var n = 0; n < active.length && show; n++) {
           var i = active[n], f = state[i], td = row.children[i];
           if (!td) continue;
+          var fmode = cols[i] ? cols[i].getAttribute('data-filter') : null;
+          if (fmode === 'num' || fmode === 'date') {
+            // Range comparisons read the machine value (data-sort-value), the
+            // filter value, then the text — in that order.
+            var raw = td.getAttribute('data-sort-value') || td.getAttribute('data-filter-value') || td.textContent;
+            var a = fmode === 'num' ? parseFloat(String(raw).replace(/,/g, '')) : Date.parse(raw);
+            var b = fmode === 'num' ? parseFloat(String(f.value).replace(/,/g, '')) : Date.parse(f.value);
+            if (isNaN(a) || isNaN(b)) show = false;
+            else if (f.op === 'eq') show = a === b;
+            else if (f.op === 'ne') show = a !== b;
+            else if (f.op === 'lt') show = a < b;
+            else if (f.op === 'le') show = a <= b;
+            else if (f.op === 'gt') show = a > b;
+            else if (f.op === 'ge') show = a >= b;
+            continue;
+          }
           var v = norm(cellValue(td));
           if (f.op === 'eq') show = v === norm(f.value);
           else if (f.op === 'ne') show = v !== norm(f.value);
@@ -1147,7 +1214,7 @@ export abstract class SectionPanel {
     }
 
     function opWord(op) {
-      return { eq: '=', ne: '≠', contains: 'contains', ncontains: "doesn't contain" }[op] || op;
+      return { eq: '=', ne: '≠', contains: 'contains', ncontains: "doesn't contain", lt: '<', le: '≤', gt: '>', ge: '≥' }[op] || op;
     }
 
     function openPop(td, table, col, mode) {
@@ -1158,29 +1225,46 @@ export abstract class SectionPanel {
       var colLabel = th ? th.textContent.trim() : '';
       var value = (td.getAttribute('data-filter-value') || td.textContent || '').replace(/\\s+/g, ' ').trim();
       var shown = value.length > 60 ? value.slice(0, 57) + '…' : value;
+      var isRange = mode === 'num' || mode === 'date';
       var ops = mode === 'enum'
         ? [['eq', '='], ['ne', '≠']]
-        : [['contains', 'contains'], ['ncontains', "doesn't contain"]];
+        : mode === 'text'
+          ? [['contains', 'contains'], ['ncontains', "doesn't contain"]]
+          : [['eq', '='], ['ne', '≠'], ['lt', '<'], ['le', '≤'], ['gt', '>'], ['ge', '≥']];
       var pop = document.createElement('div');
       pop.className = 'mind-fpop';
-      var html = '<div class="fp-col"></div><div class="fp-val"></div><div class="fp-ops"></div>';
-      pop.innerHTML = html;
+      pop.innerHTML = '<div class="fp-col"></div><div class="fp-val"></div>' +
+        (isRange ? '<input class="fp-input" type="text">' : '') + '<div class="fp-ops"></div>';
       pop.querySelector('.fp-col').textContent = colLabel;
       pop.querySelector('.fp-val').textContent = shown;
-      var opsEl = pop.querySelector('.fp-ops');
+      var input = pop.querySelector('.fp-input');
       var active = state[col];
-      ops.forEach(function (pair) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = pair[1] + ' “' + shown + '”';
-        if (active && active.op === pair[0] && norm(active.value) === norm(value)) b.classList.add('fp-active');
-        b.addEventListener('click', function () {
-          state[col] = { op: pair[0], value: value, i: col };
-          applyFilters(table);
-          closePops();
+      if (input) {
+        input.placeholder = mode === 'num' ? 'number, e.g. 75 or 0.8' : 'date, e.g. 2026-11-01';
+        input.value = active && isRange ? active.value : '';
+        input.addEventListener('click', function (e) { e.stopPropagation(); });
+      }
+      var opsEl = pop.querySelector('.fp-ops');
+      function currentValue() { return isRange ? (input ? input.value.trim() : '') : value; }
+      function paintOps() {
+        var fv = currentValue();
+        opsEl.innerHTML = '';
+        ops.forEach(function (pair) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = pair[1] + ' “' + (fv || (isRange ? '…' : shown)) + '”';
+          b.disabled = isRange && !fv;
+          if (active && active.op === pair[0] && norm(active.value) === norm(fv)) b.classList.add('fp-active');
+          b.addEventListener('click', function () {
+            state[col] = { op: pair[0], value: fv, i: col };
+            applyFilters(table);
+            closePops();
+          });
+          opsEl.appendChild(b);
         });
-        opsEl.appendChild(b);
-      });
+      }
+      paintOps();
+      if (input) input.addEventListener('input', paintOps);
       var foot = document.createElement('div');
       foot.className = 'fp-foot';
       if (active) {

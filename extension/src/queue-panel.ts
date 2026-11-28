@@ -438,7 +438,8 @@ export class QueuePanel extends SectionPanel {
   private render(): void {
     if (this.isDisposed) return;
     if (this.loadError) {
-      this.panel.webview.html = this.shell(
+      this.renderPage(
+        `err:${this.loadError}`,
         "Queue",
         `<p class="danger">Can't reach the mind server.</p>
          <p class="sub">${esc(this.loadError)}</p>
@@ -500,7 +501,16 @@ export class QueuePanel extends SectionPanel {
         </section>
       </div>
     `;
-    this.panel.webview.html = this.shell(
+    this.renderPage(
+      JSON.stringify({
+        i: this.items,
+        g: this.goals,
+        f: QueuePanel.focusOnly,
+        l: this.focusLimit,
+        s: this.summary,
+        // Goal flags (overdue, due for review) age even when the data does not.
+        t: Math.floor(Date.now() / 3_600_000),
+      }),
       "Queue",
       body,
       QUEUE_STYLE,

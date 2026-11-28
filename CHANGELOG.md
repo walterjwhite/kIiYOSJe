@@ -833,3 +833,18 @@ versions while the project is `0.x`).
 - Secret scan, migration immutability, and protected-path scripts
 - Steering for security, testing, performance, observability, privacy, AI quality, release, code style, docs, and workflow
 - Specs for safety and send gating, adapters and onboarding, learning loop metrics, operations, and the server API
+
+### Changed
+
+- The sidebar marks the screen that is open: its row keeps a tinted background and the accent edge until another section takes over, and opening a non-section screen (a goal, signal, or item) clears it.
+- Table filters now compare numbers and dates, not just text: a filterable column can offer `=`, `≠`, `<`, `≤`, `>`, `≥` against a typed value. Cells compare their sort value when they have one, so token counts, latencies, and timestamps filter the way they read.
+- The Digest's sections are tables now — Time-sensitive, New signals, Filed mail, and Moved to Trash sort and filter like every other data table, on the Overview and on their own pages. Clicking a row does what the card did; the per-item buttons are unchanged. A move you made by acknowledging reads "Acknowledged — moved to Trash" instead of a rule name.
+- Model Trace's tables filter like the rest, and its stat cards are clickable: signals processed, used a model, no model call, model calls, and failed calls each narrow the table below (Avg latency stays a measurement, not a filter).
+- Learnings lists your notes as a compact sortable table — title, applies, direction, on/off, last edited — instead of inlining every note's full text. Clicking a row opens the note's detail page with its body, path, and Edit file.
+- The time-range picker on Signals, Model Trace, System Events, and Analytics shows the active choice with an accent fill and border, not just bold text.
+- Switching screens is cheaper: panels skip the DOM rebuild when a reload returns what is already on screen, and Analytics fetches its three sources at once instead of one after another.
+
+### Added
+
+- **Activity** (sidebar, below Learnings): the weekly files mind writes about its own day — `~/.data/mind/activity/<yyyy>/<mm>.<Month>/<monday>`, one dated section per day covering goals worked or completed, signals by outcome, replies sent, mail moved to Trash, and learnings accepted. The job is deterministic and append-only: it summarizes the day that just ended, never touches what you wrote, and writes nothing twice. `MIND_ACTIVITY_DIR` moves the folder. Click a week to open its file in the editor.
+- Settings → Safety → Sending gains **"Acknowledge moves mail to Trash"** (off by default, `acknowledgeTrash` in `sending.yml`, `MIND_ACK_TRASH_ENABLED` locks it). With it on, acknowledging an email signal also moves that email to the mailbox's Trash — the same recorded, restorable move a Direction rule makes — while the acknowledge itself still works when a gate (pause, sensitive hold, adapter without trash) stops the move. Closing a goal still acknowledges its signals without trashing.

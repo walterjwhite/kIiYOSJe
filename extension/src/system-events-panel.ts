@@ -100,7 +100,8 @@ export class SystemEventsPanel extends SectionPanel {
   private render(): void {
     if (this.isDisposed) return;
     if (this.loadError) {
-      this.panel.webview.html = this.shell(
+      this.renderPage(
+        `err:${this.loadError}:${this.range}`,
         "System Events",
         `<p class="danger">Can't reach the mind server.</p>
          <p class="sub">${esc(this.loadError)}</p>
@@ -109,12 +110,12 @@ export class SystemEventsPanel extends SectionPanel {
       return;
     }
 
-    const rangeButtons = (Object.keys(RANGE_LABEL) as EventRange[])
+    const rangeButtons = `<span class="seg">${(Object.keys(RANGE_LABEL) as EventRange[])
       .map(
         (r) =>
-          `<button data-action="setRange" data-range="${r}" style="${r === this.range ? "font-weight:700;" : ""}">${RANGE_LABEL[r]}</button>`,
+          `<button data-action="setRange" data-range="${r}" class="${r === this.range ? "on" : ""}">${RANGE_LABEL[r]}</button>`,
       )
-      .join("");
+      .join("")}</span>`;
 
     const rows = this.events
       .map((e) => {
@@ -138,13 +139,13 @@ export class SystemEventsPanel extends SectionPanel {
       ${
         this.events.length > 0
           ? `<table class="sortable">
-              <thead><tr><th data-sort="text" data-filter="text">When</th><th data-sort="text" data-filter="enum">Actor</th><th data-sort="text" data-filter="enum">Kind</th><th data-sort="text" data-filter="text">Detail</th></tr></thead>
+              <thead><tr><th data-sort="text" data-filter="date">When</th><th data-sort="text" data-filter="enum">Actor</th><th data-sort="text" data-filter="enum">Kind</th><th data-sort="text" data-filter="text">Detail</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>`
           : '<p class="empty">Nothing in this range.</p>'
       }
     `;
 
-    this.panel.webview.html = this.shell("System Events", body);
+    this.renderPage(JSON.stringify({ r: this.range, e: this.events }), "System Events", body);
   }
 }

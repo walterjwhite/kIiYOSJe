@@ -14,6 +14,7 @@ import { hostGuard } from "./host-guard.js";
 import { createPackManager } from "./packs.js";
 import { operatorPriority } from "./priority.js";
 import { actionsRouter } from "./routes/actions.js";
+import { activityRouter } from "./routes/activity.js";
 import { adaptersRouter } from "./routes/adapters.js";
 import { adminRouter } from "./routes/admin.js";
 import { briefRouter } from "./routes/brief.js";
@@ -83,6 +84,7 @@ export function buildApp(
   app.route("/admin", adminRouter(db));
   app.route("/proposals", proposalsRouter(db));
   app.route("/learnings", learningsRouter());
+  app.route("/activity", activityRouter());
   app.route("/events", eventsRouter(db));
   app.route("/queue", queueRouter(db));
   app.route("/resolutions", resolutionsRouter(db, adapters));

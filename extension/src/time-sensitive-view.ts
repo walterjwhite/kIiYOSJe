@@ -1,3 +1,5 @@
+import { formatTimestamp } from "./format.js";
+
 /** Escapes text for HTML content and double-quoted attributes. Local so this file needs no VS Code. */
 const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -11,7 +13,7 @@ export interface TimeSensitiveView {
   at: string;
   signalId: string | null;
   thoughtId: string | null;
-  /** The goal the item is about, when it has one. The card's title may already say it. */
+  /** The goal the item is about, when it has one. The title may already say it. */
   goalTitle: string | null;
 }
 
@@ -32,40 +34,43 @@ const KIND: Record<TimeSensitiveView["kind"], string> = {
 /** The "Time-sensitive" section of the Digest. Empty text when there is nothing to show. */
 export function renderTimeSensitive(items: readonly TimeSensitiveView[]): string {
   if (items.length === 0) return "";
-  const cards = items.map((item) => {
+  const rows = items.map((item) => {
     // A value this version does not know is shown plainly rather than breaking the Digest.
     const level = LEVEL[item.level] ?? { text: "Time-sensitive", css: "info" };
-    // Clicking the card opens the signal, or the goal when there is no signal. Buttons inside
+    const kind = KIND[item.kind] ?? "Item";
+    // Clicking the row opens the signal, or the goal when there is no signal. Buttons inside
     // still win: the page's click handler takes the closest data-action.
-    const cardAction =
+    const target =
       item.signalId !== null
-        ? `data-action="open" data-id="${esc(item.signalId)}"`
+        ? { action: "open", id: item.signalId }
         : item.thoughtId !== null
-          ? `data-action="goal" data-id="${esc(item.thoughtId)}"`
-          : "";
+          ? { action: "goal", id: item.thoughtId }
+          : null;
     const open =
       item.signalId !== null
         ? `<button data-action="open" data-id="${esc(item.signalId)}">${item.kind === "send" ? "View signal" : "View event"}</button>`
         : "";
-    // The goal name goes on the right — unless the title already is it, as on a deadline card.
-    const goalTitle = item.goalTitle ?? null;
+    // The goal gets its own button only when the title does not already say it.
     const goal =
-      goalTitle !== null && goalTitle !== item.title && item.thoughtId !== null
-        ? `<div style="flex-shrink: 0;"><button data-action="goal" data-id="${esc(item.thoughtId)}" title="Open the goal this item is about">${esc(goalTitle)}</button></div>`
+      item.goalTitle !== null && item.goalTitle !== item.title && item.thoughtId !== null
+        ? `<button data-action="goal" data-id="${esc(item.thoughtId)}" title="Open the goal this item is about">${esc(item.goalTitle)}</button>`
         : "";
-    return `<div class="card">
-      <div style="display: flex; gap: 12px; align-items: flex-start;">
-        <div${cardAction ? ` class="clickable" ${cardAction}` : ""} style="flex: 1; min-width: 0;">
-          <div><span class="badge ${level.css}">${level.text}</span> <span class="badge">${esc(KIND[item.kind] ?? "Item")}</span> <strong>${esc(item.title)}</strong></div>
-          <div class="meta">${esc(item.detail)}</div>
-          <div class="toolbar" style="margin: 6px 0 0;">
-            ${open}
-            <button data-action="dismiss" data-id="${esc(item.id)}" title="Hide this from the Digest. Nothing else changes.">Dismiss</button>
-          </div>
-        </div>
+    return `<tr${target ? ` class="clickable" data-action="${target.action}" data-id="${esc(target.id)}"` : ""}>
+      <td><span class="badge ${level.css}">${esc(level.text)}</span></td>
+      <td><span class="badge">${esc(kind)}</span></td>
+      <td>${esc(item.title)}</td>
+      <td class="meta">${esc(item.detail)}</td>
+      <td data-sort-value="${esc(item.at)}">${esc(formatTimestamp(item.at))}</td>
+      <td>${esc(item.goalTitle ?? "—")}</td>
+      <td>${open}
         ${goal}
-      </div>
-    </div>`;
+        <button data-action="dismiss" data-id="${esc(item.id)}" title="Hide this from the Digest. Nothing else changes.">Dismiss</button>
+      </td>
+    </tr>`;
   });
-  return `<h2>Time-sensitive</h2><p class="sub">Meetings to prepare for, conversations nobody answered, and deadlines close or past. Most pressing first.</p>${cards.join("")}`;
+  return `<h2>Time-sensitive</h2><p class="sub">Meetings to prepare for, conversations nobody answered, and deadlines close or past. Most pressing first.</p>
+    <table class="sortable">
+      <thead><tr><th data-sort="text" data-filter="enum">Level</th><th data-sort="text" data-filter="enum">Kind</th><th data-sort="text" data-filter="text">What</th><th data-sort="text" data-filter="text">Detail</th><th data-sort="text" data-filter="date">When</th><th data-sort="text" data-filter="text">Goal</th><th></th></tr></thead>
+      <tbody>${rows.join("")}</tbody>
+    </table>`;
 }

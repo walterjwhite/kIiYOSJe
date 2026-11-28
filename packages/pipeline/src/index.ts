@@ -1,4 +1,5 @@
 export * from "./acknowledge.js";
+export * from "./activity.js";
 export * from "./adapter-registry.js";
 export * from "./backup.js";
 export * from "./call-queue.js";

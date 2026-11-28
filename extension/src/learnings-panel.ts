@@ -6,23 +6,14 @@ import {
   openDraftedDirection,
   openDraftedLearning,
 } from "./learning-detail-panel.js";
+import { LearningFilePanel, type LearningFileView } from "./learning-file-panel.js";
 import type { ProposalView, ScheduleView } from "./learnings-model.js";
 import { describeProposal, describeSchedule } from "./learnings-model.js";
 import { esc, SectionPanel } from "./webview-base.js";
 
 type DirectionProposal = ProposalView;
 
-interface LearningFile {
-  id: string;
-  path: string;
-  title: string;
-  applies: "classify" | "draft" | "both";
-  direction: string | null;
-  enabled: boolean;
-  body: string;
-  /** When the file was last saved. */
-  updatedAt?: string | null;
-}
+interface LearningFile extends LearningFileView {}
 
 interface LearningFiles {
   dir: string;
@@ -107,6 +98,11 @@ export class LearningsPanel extends SectionPanel {
     const m = msg as { command?: string; id?: string };
     if (m.command === "openLearning" && m.id) {
       // The path comes from the server's list, never from the message.
+      const file = this.files?.learnings.find((l) => l.id === m.id);
+      if (file) LearningFilePanel.show(file);
+      return;
+    }
+    if (m.command === "openFile" && m.id) {
       const file =
         this.files?.learnings.find((l) => l.id === m.id)?.path ??
         this.files?.problems.find((l) => l.id === m.id)?.path;
@@ -196,7 +192,8 @@ export class LearningsPanel extends SectionPanel {
   private render(): void {
     if (this.isDisposed) return;
     if (this.loadError) {
-      this.panel.webview.html = this.shell(
+      this.renderPage(
+        `err:${this.loadError}`,
         "Learnings",
         `<p class="danger">Can't reach the mind server.</p>
          <p class="sub">${esc(this.loadError)}</p>
@@ -235,21 +232,18 @@ export class LearningsPanel extends SectionPanel {
     const resolvedRows = resolved.map(card).join("");
 
     const files = this.files;
+    // The list is a table, not cards: the body moved to the detail page, which
+    // is what made a long learnings folder an unreadable wall of text.
     const learningRows = (files?.learnings ?? [])
       .map((l) => {
-        const scope = [
-          l.applies === "both" ? "classify and draft" : l.applies,
-          l.direction ? `only ${l.direction}` : "every Direction",
-          l.enabled ? "on" : "off",
-        ].join(" · ");
-        return `<div class="card">
-          <div><strong>${esc(l.title)}</strong> <span class="sub">${esc(scope)}</span></div>
-          ${l.updatedAt ? `<div class="meta">Last edited ${esc(stamp(l.updatedAt))}</div>` : ""}
-          <div class="sub">${esc(l.body)}</div>
-          <div class="toolbar" style="margin-top: 6px; margin-bottom: 0;">
-            <button data-action="openLearning" data-id="${esc(l.id)}">Edit file</button>
-          </div>
-        </div>`;
+        const applies = l.applies === "both" ? "classify and draft" : l.applies;
+        return `<tr class="clickable" data-action="openLearning" data-id="${esc(l.id)}">
+          <td>${esc(l.title)}</td>
+          <td>${esc(applies)}</td>
+          <td>${esc(l.direction ?? "every Direction")}</td>
+          <td>${l.enabled ? "on" : "off"}</td>
+          <td data-sort-value="${esc(l.updatedAt ?? "")}">${l.updatedAt ? esc(stamp(l.updatedAt)) : "—"}</td>
+        </tr>`;
       })
       .join("");
     const problemRows = (files?.problems ?? [])
@@ -257,7 +251,7 @@ export class LearningsPanel extends SectionPanel {
         (
           p,
         ) => `<div class="card"><div class="danger">${esc(p.id)}.md is not used: ${esc(p.reason)}</div>
-          <div class="toolbar" style="margin-top: 6px; margin-bottom: 0;"><button data-action="openLearning" data-id="${esc(p.id)}">Edit file</button></div></div>`,
+          <div class="toolbar" style="margin-top: 6px; margin-bottom: 0;"><button data-action="openFile" data-id="${esc(p.id)}">Edit file</button></div></div>`,
       )
       .join("");
 
@@ -298,8 +292,15 @@ export class LearningsPanel extends SectionPanel {
         <button data-action="run"${this.running ? ' disabled title="The learning loop is running"' : ""}>${this.running ? "Running…" : "Run learning loop now"}</button>
       </div>
       <h2>Your learnings (${files?.learnings.length ?? 0})</h2>
-      <p class="sub">Plain notes you write in <code>${esc(files?.dir ?? "learnings")}</code>, one <code>.md</code> file each. They are added to the prompts the classifier and drafter see, so edit them like any file and commit them to git. They can change how a message is judged or worded. They cannot allow a send.</p>
-      ${learningRows || '<p class="empty">No learnings yet. Add a file such as learnings/tone.md. See learnings/README.md.</p>'}
+      <p class="sub">Plain notes you write in <code>${esc(files?.dir ?? "learnings")}</code>, one <code>.md</code> file each. They are added to the prompts the classifier and drafter see, so edit them like any file and commit them to git. They can change how a message is judged or worded. They cannot allow a send. Click a row for the full note.</p>
+      ${
+        learningRows
+          ? `<table class="sortable">
+              <thead><tr><th data-sort="text" data-filter="text">Title</th><th data-sort="text" data-filter="enum">Applies</th><th data-sort="text" data-filter="enum">Direction</th><th data-sort="text" data-filter="enum">State</th><th data-sort="text" data-filter="date">Last edited</th></tr></thead>
+              <tbody>${learningRows}</tbody>
+            </table>`
+          : '<p class="empty">No learnings yet. Add a file such as learnings/tone.md. See learnings/README.md.</p>'
+      }
       ${problemRows}
       <h2>Suggested changes</h2>
       <p class="sub">${esc(this.schedule ? describeSchedule(this.schedule, (iso) => `${formatTimestamp(iso)} (${ago(iso)})`) : "")}</p>
@@ -320,7 +321,15 @@ export class LearningsPanel extends SectionPanel {
       }
     `;
 
-    this.panel.webview.html = this.shell(
+    this.renderPage(
+      JSON.stringify({
+        p: this.proposals,
+        r: this.reclassifications,
+        i: this.insights,
+        s: this.schedule,
+        f: this.files,
+        run: this.running,
+      }),
       "Learnings",
       body,
       ".proposal-card { cursor: pointer; } .proposal-card:hover { background: var(--mind-row-hover); }",

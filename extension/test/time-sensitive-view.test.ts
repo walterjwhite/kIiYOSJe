@@ -19,6 +19,13 @@ describe("renderTimeSensitive", () => {
     expect(renderTimeSensitive([])).toBe("");
   });
 
+  it("is a sortable, filterable table", () => {
+    const html = renderTimeSensitive([item({})]);
+    expect(html).toContain('class="sortable"');
+    expect(html).toContain('data-filter="enum"'); // Level, Kind
+    expect(html).toContain('data-filter="date"'); // When
+  });
+
   it("says the level and the kind in words, not only by colour", () => {
     const html = renderTimeSensitive([
       item({
@@ -52,13 +59,14 @@ describe("renderTimeSensitive", () => {
       item({ kind: "thought", signalId: null, thoughtId: "t3", id: "thought:t3" }),
     ]);
     expect(html).toContain('data-action="open" data-id="m1"');
+    // Rows without a signal open their goal when clicked.
     expect(html).toContain('data-action="goal" data-id="t2"');
     expect(html).toContain('data-action="goal" data-id="t3"');
     expect(html).not.toContain('data-action="queue"');
     expect(html.match(/data-action="dismiss"/g)).toHaveLength(3);
   });
 
-  it("names the goal on the right when the title does not already say it", () => {
+  it("names the goal on its own button only when the title does not already say it", () => {
     const html = renderTimeSensitive([
       item({
         kind: "conversation",
@@ -77,14 +85,15 @@ describe("renderTimeSensitive", () => {
         goalTitle: "Renew passport",
       }),
     ]);
-    // The conversation card shows the goal name beside it, opening the goal.
-    expect(html).toContain(
-      'data-action="goal" data-id="t2" title="Open the goal this item is about">Book the venue</button>',
-    );
-    // The deadline card's title already is the goal name: it is not repeated.
-    expect(html.match(/Renew passport/g)).toHaveLength(1);
-    // Both cards still open their goal when clicked.
+    // The conversation row offers the goal name as a button.
+    expect(html).toContain('data-action="goal" data-id="t2"');
+    // The deadline row's title already is the goal name: no goal button (the
+    // row itself still opens the goal, which is a different attribute pair).
+    expect(html.match(/<button[^>]*data-action="goal" data-id="t3"/g)).toBeNull();
+    // Both rows still open their goal when clicked.
     expect(html.match(/class="clickable" data-action="goal"/g)).toHaveLength(2);
+    // …but the Goal column still names it for filtering.
+    expect(html.match(/Renew passport/g)?.length).toBeGreaterThanOrEqual(2);
   });
 
   it("escapes text that came from a message", () => {

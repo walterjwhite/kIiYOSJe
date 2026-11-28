@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { installAdapterFromFolder } from "./adapters-install.js";
 import { configureAiProvider, createAiStatusBarItem, refreshAiStatusBarItem } from "./ai-config.js";
+import { ActivityPanel } from "./activity-panel.js";
 import { AnalyticsPanel } from "./analytics-panel.js";
 import { apiFetch } from "./api-client.js";
 import { startDirector, stopDirector } from "./demo-director.js";
@@ -86,6 +87,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.learnings", () => LearningsPanel.show()),
+    vscode.commands.registerCommand("mind.activity", () => ActivityPanel.show()),
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.analytics", () => AnalyticsPanel.show()),

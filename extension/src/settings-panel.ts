@@ -70,6 +70,7 @@ interface SendingSwitch {
 interface SendingState {
   send: SendingSwitch;
   mailboxWrite: SendingSwitch;
+  acknowledgeTrash: SendingSwitch;
 }
 
 /** Wording for the two Sending switches; the confirmation is asked in the editor, not the page. */
@@ -89,6 +90,14 @@ const SENDING_SWITCHES = {
     confirm:
       "Let mind move mail to Trash when a Direction's resolve rule says so? Pause still stops it, and Restore brings a message back.",
     env: "MIND_MAILBOX_WRITE_ENABLED",
+  },
+  acknowledgeTrash: {
+    field: "acknowledgeTrash",
+    label: "Acknowledge moves mail to Trash",
+    help: "When you press Acknowledge on an email signal, the email also goes to Trash. Gmail keeps Trash for 30 days, and Restore brings it back. Signals that are not mail are unaffected.",
+    confirm:
+      "Move mail to Trash whenever you acknowledge it? Pause still stops it, and Restore brings a message back.",
+    env: "MIND_ACK_TRASH_ENABLED",
   },
 } as const;
 
@@ -381,7 +390,10 @@ export class SettingsPanel extends SectionPanel {
     };
     if (m.command === "refresh") this.load();
     else if (m.command === "toggleField" && m.field) this.toggleField(m.field);
-    else if (m.command === "toggleSending" && (m.field === "send" || m.field === "mailboxWrite")) {
+    else if (
+      m.command === "toggleSending" &&
+      (m.field === "send" || m.field === "mailboxWrite" || m.field === "acknowledgeTrash")
+    ) {
       void this.toggleSending(m.field);
     } else if (m.command === "toggleAutoDownload" && this.audio) {
       void this.saveAudio({ ...this.audio, autoDownload: !this.audio.autoDownload });
@@ -647,7 +659,7 @@ export class SettingsPanel extends SectionPanel {
    * Turns a Sending switch on or off. Turning one on asks first, in a modal the
    * page cannot answer for you. A switch the environment sets is not changed.
    */
-  private async toggleSending(which: "send" | "mailboxWrite"): Promise<void> {
+  private async toggleSending(which: "send" | "mailboxWrite" | "acknowledgeTrash"): Promise<void> {
     const current = this.sending?.[which];
     if (!current || current.locked) return;
     const spec = SENDING_SWITCHES[which];
@@ -945,9 +957,9 @@ export class SettingsPanel extends SectionPanel {
 
       <div class="setsec" data-sec="safety">
       <h2>Sending</h2>
-      <p class="sub">Two switches for things mind may do without asking you each time. Both are off until you turn them on. Pause (mind: Pause) stops both whatever they say. A switch set by an environment variable on the server is shown locked.</p>
+      <p class="sub">Switches for things mind may do to your mail. All are off until you turn them on. Pause (mind: Pause) stops them whatever they say. A switch set by an environment variable on the server is shown locked.</p>
       <table>
-        ${(["send", "mailboxWrite"] as const)
+        ${(["send", "mailboxWrite", "acknowledgeTrash"] as const)
           .map((k) => {
             const spec = SENDING_SWITCHES[k];
             const st = sd[k];

@@ -119,10 +119,12 @@ describe("/admin/sending", () => {
       (await (await app.request("/admin/sending", { headers: headers() })).json()) as {
         send: { enabled: boolean; locked: boolean };
         mailboxWrite: { enabled: boolean; locked: boolean };
+        acknowledgeTrash: { enabled: boolean; locked: boolean };
       };
     expect(await get()).toEqual({
       send: { enabled: false, locked: false },
       mailboxWrite: { enabled: false, locked: false },
+      acknowledgeTrash: { enabled: false, locked: false },
     });
     const put = (body: unknown) =>
       app.request("/admin/sending", {

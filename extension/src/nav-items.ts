@@ -113,6 +113,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     command: "mind.learnings",
   },
   {
+    id: "activity",
+    label: "Activity",
+    icon: "pulse",
+    command: "mind.activity",
+  },
+  {
     id: "analytics",
     label: "Analytics",
     icon: "graph",
@@ -159,6 +165,7 @@ const ORDER: readonly string[] = [
   "signals",
   "directions",
   "learnings",
+  "activity",
   "analytics",
   "journal",
   "developer",

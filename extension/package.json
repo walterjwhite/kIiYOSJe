@@ -39,6 +39,10 @@
         "title": "mind: Open Learnings"
       },
       {
+        "command": "mind.activity",
+        "title": "mind: Open Activity"
+      },
+      {
         "command": "mind.analytics",
         "title": "mind: Open Analytics"
       },

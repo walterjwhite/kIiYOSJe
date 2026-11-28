@@ -1,5 +1,6 @@
 import * as crypto from "node:crypto";
 import * as vscode from "vscode";
+import { registerNavActiveSink } from "./nav-active.js";
 import { navCommandFor, navHtml } from "./nav-view.js";
 
 /**
@@ -21,6 +22,10 @@ export class NavProvider implements vscode.WebviewViewProvider {
   resolveWebviewView(view: vscode.WebviewView): void {
     view.webview.options = { enableScripts: true };
     view.webview.html = navHtml(crypto.randomBytes(16).toString("base64"));
+    const unregister = registerNavActiveSink((id) => {
+      void view.webview.postMessage({ command: "active", id });
+    });
+    view.onDidDispose(unregister);
     view.webview.onDidReceiveMessage((message: unknown) => {
       const m = message as { command?: unknown; id?: unknown };
       if (m.command !== "open") return;

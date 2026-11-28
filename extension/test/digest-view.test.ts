@@ -39,6 +39,7 @@ const moved = (over: Partial<Resolution> = {}): Resolution => ({
   status: "trashed",
   key: "pr:1",
   state: "merged",
+  rule: "pr_merged",
   sender: "github@example.com",
   subject: "[repo] PR #1 merged",
   movedAt: new Date().toISOString(),
@@ -50,15 +51,19 @@ describe("filedMailSection", () => {
     expect(filedMailSection({ forYou: [], news: [], adverts: [] })).toBe("");
   });
 
-  it("groups For you, news, and adverts, each item openable", () => {
+  it("is a sortable, filterable table with every item openable", () => {
     const html = filedMailSection({
       forYou: [filed({ id: "f1", category: "news", matched: ["rust"] })],
       news: [filed({ id: "n1" })],
       adverts: [filed({ id: "a1", category: "advert" })],
     });
-    expect(html).toContain("<h2>For you</h2>");
-    expect(html).toContain("<h2>News and newsletters</h2>");
-    expect(html).toContain("<h2>Adverts</h2>");
+    expect(html).toContain("<h2>Filed mail</h2>");
+    expect(html).toContain('class="sortable"');
+    expect(html).toContain('data-filter="enum"'); // Category
+    expect(html).toContain('data-filter="date"'); // Received
+    expect(html).toContain(">For you</td>");
+    expect(html).toContain(">Newsletter</td>");
+    expect(html).toContain(">Advert</td>");
     expect(html).toContain('data-action="open" data-id="f1"');
     expect(html).toContain('data-action="ack" data-id="n1"');
     expect(html).toContain('data-action="unfile" data-id="a1"');
@@ -81,12 +86,13 @@ describe("newSignalsSection", () => {
     expect(newSignalsSection([])).toBe("");
   });
 
-  it("opens the signal on click and the goal by name on the right", () => {
+  it("opens the signal on row click and the goal by name on the right", () => {
     const html = newSignalsSection([goalSignal()]);
     expect(html).toContain("<h2>New signals</h2>");
     expect(html).toContain('class="clickable" data-action="open" data-id="g1"');
     expect(html).toContain('data-action="goal" data-id="t1"');
     expect(html).toContain(">Book the venue</button>");
+    expect(html).toContain("sortable");
   });
 });
 
@@ -101,5 +107,12 @@ describe("movedToTrashSection", () => {
     expect(html).toContain("Pull request merged");
     expect(html).toContain('data-action="restore" data-id="a1"');
     expect(html).toContain('data-action="dismiss" data-id="a1"');
+    expect(html).toContain("sortable");
+  });
+
+  it("labels an acknowledged move differently from a rule-driven one", () => {
+    const html = movedToTrashSection([moved({ rule: "acknowledge", key: null, state: null })]);
+    expect(html).toContain("Acknowledged — moved to Trash");
+    expect(html).not.toContain("Pull request");
   });
 });

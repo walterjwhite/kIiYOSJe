@@ -148,24 +148,34 @@ export class AnalyticsPanel extends SectionPanel {
   }
 
   private async load(): Promise<void> {
-    try {
-      this.metrics = await apiFetch<MetricsPayload>(`/metrics?window=${FLOW_WINDOW}`);
-      const flow = await apiFetch<{ links: FlowRow[] }>(`/metrics/flow?window=${FLOW_WINDOW}`);
-      this.flow = buildFlow(flow.links);
+    // The three sources are independent; fetching them together is what keeps
+    // the screen from feeling slow on every live-event reload.
+    const [metricsR, flowR, coverageR] = await Promise.allSettled([
+      apiFetch<MetricsPayload>(`/metrics?window=${FLOW_WINDOW}`),
+      apiFetch<{ links: FlowRow[] }>(`/metrics/flow?window=${FLOW_WINDOW}`),
+      apiFetch<CoverageReport>(`/metrics/coverage?weeks=${this.coverageWeeks}`),
+    ]);
+    if (metricsR.status === "fulfilled" && flowR.status === "fulfilled") {
+      this.metrics = metricsR.value;
+      this.flow = buildFlow(flowR.value.links);
       this.loadError = undefined;
-    } catch (err) {
-      this.loadError = String(err);
+    } else {
+      this.loadError = String(
+        metricsR.status === "rejected"
+          ? metricsR.reason
+          : flowR.status === "rejected"
+            ? flowR.reason
+            : "",
+      );
     }
 
     // The curve is the point of the screen, so a failure here is reported in
     // place rather than blanking the rest of Analytics.
-    try {
-      this.coverage = await apiFetch<CoverageReport>(
-        `/metrics/coverage?weeks=${this.coverageWeeks}`,
-      );
+    if (coverageR.status === "fulfilled") {
+      this.coverage = coverageR.value;
       this.coverageError = undefined;
-    } catch (err) {
-      this.coverageError = String(err);
+    } else {
+      this.coverageError = String(coverageR.reason);
     }
 
     this.drilldownLabel = "";
@@ -307,7 +317,8 @@ export class AnalyticsPanel extends SectionPanel {
   private render(): void {
     if (this.isDisposed) return;
     if (this.loadError) {
-      this.panel.webview.html = this.shell(
+      this.renderPage(
+        `err:${this.loadError}`,
         "Analytics",
         `<p class="danger">Can't reach the mind server.</p>
          <p class="sub">${esc(this.loadError)}</p>
@@ -323,8 +334,8 @@ export class AnalyticsPanel extends SectionPanel {
       .map(
         (d) => `<tr class="clickable" data-action="drilldown" data-direction-id="${esc(d.id)}">
           <td>${esc(d.name)}</td><td data-sort-value="${d.signals}">${d.signals}</td>
-          <td data-sort-value="${d.absorbRate ?? ""}">${d.absorbRate != null ? (d.absorbRate * 100).toFixed(0) + "%" : "—"}</td>
-          <td data-sort-value="${d.overrideRate ?? ""}">${d.overrideRate != null ? (d.overrideRate * 100).toFixed(0) + "%" : "—"}</td>
+          <td data-sort-value="${d.absorbRate != null ? d.absorbRate * 100 : ""}">${d.absorbRate != null ? (d.absorbRate * 100).toFixed(0) + "%" : "—"}</td>
+          <td data-sort-value="${d.overrideRate != null ? d.overrideRate * 100 : ""}">${d.overrideRate != null ? (d.overrideRate * 100).toFixed(0) + "%" : "—"}</td>
         </tr>`,
       )
       .join("");
@@ -379,7 +390,7 @@ export class AnalyticsPanel extends SectionPanel {
 
       <h2>By direction</h2>
       <table class="sortable">
-        <thead><tr><th data-sort="text" data-filter="text">Direction</th><th data-sort="num">Signals</th><th data-sort="num">Absorb rate</th><th data-sort="num">Override rate</th></tr></thead>
+        <thead><tr><th data-sort="text" data-filter="enum">Direction</th><th data-sort="num" data-filter="num">Signals</th><th data-sort="num" data-filter="num">Absorb rate</th><th data-sort="num" data-filter="num">Override rate</th></tr></thead>
         <tbody>${directionRows}</tbody>
       </table>
 
@@ -396,7 +407,16 @@ export class AnalyticsPanel extends SectionPanel {
       ${drilldown}
     `;
 
-    this.panel.webview.html = this.shell(
+    this.renderPage(
+      JSON.stringify({
+        m,
+        c: this.coverage,
+        ce: this.coverageError,
+        w: this.coverageWeeks,
+        f: this.flow,
+        dl: this.drilldownLabel,
+        dr: this.drilldownRows,
+      }),
       "Analytics",
       body,
       `${COVERAGE_STYLE}\n${FLOW_STYLE}`,

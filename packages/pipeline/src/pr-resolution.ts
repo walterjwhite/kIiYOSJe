@@ -452,6 +452,57 @@ async function moveToTrash(
   }
 }
 
+/**
+ * The operator asked for this email to go to Trash by acknowledging it
+ * (ux-improvements spec). The click is the approval, so the Direction's
+ * autonomy does not apply; what still gates the write is the adapter's
+ * capability, the pause flag, and the held check — the same protections a
+ * rule-driven move gets, minus the autonomy bound and the automatic-move
+ * switch. Intent is recorded first, exactly like `moveToTrash`, so the move
+ * shows under Moved to Trash with Restore and a repeat call is harmless.
+ */
+export async function moveSignalToTrash(
+  db: Db,
+  adapters: AdapterRegistry,
+  signalId: string,
+): Promise<TrashResult> {
+  const signal = db.select().from(signals).where(eq(signals.id, signalId)).get();
+  if (!signal) return { ok: false, status: 404, error: "Signal not found" };
+  const adapter = adapters.get(signal.adapter);
+  const fail = (gate: string): TrashResult => {
+    event(db, "signal.trash_blocked", { signalId: signal.id, gate, actor: "user" });
+    return { ok: false, status: 409, error: `Not moved to Trash: ${gate}` };
+  };
+  if (adapter?.capabilities.canTrash !== true || typeof adapter.trash !== "function") {
+    return fail("adapter_cannot_trash");
+  }
+  if (isPaused()) return fail("paused");
+  if (held(db, signal.id)) return fail("held");
+
+  const detail = { rule: "acknowledge", actor: "user" };
+  const actionId = record(db, signal, "trash", "trash_pending", detail);
+  try {
+    await adapter.trash(signal.externalId);
+    setStatus(db, actionId, "trashed", true);
+    event(db, "signal.trashed", {
+      signalId: signal.id,
+      actionId,
+      actor: "user",
+      rule: "acknowledge",
+    });
+    return { ok: true, status: "trashed" };
+  } catch (err) {
+    setStatus(db, actionId, "trash_error");
+    const reason = describeModelError(err);
+    log.warn(
+      { adapter: signal.adapter, actionId, err: reason },
+      "pr-resolution: acknowledge-trash failed",
+    );
+    event(db, "signal.trash_failed", { signalId: signal.id, actionId, error: reason });
+    return { ok: false, status: 502, error: "The mail provider did not move it to Trash" };
+  }
+}
+
 /** The operator approved a pending move in the Queue. Every gate except autonomy still applies. */
 export function approveTrash(
   db: Db,

@@ -142,7 +142,8 @@ and nothing else — no signal, thought or action is changed.
 ## Learnings
 
 Three things. **Your learnings** are the notes in `learnings/` (see
-`learnings/README.md`). **Suggested changes** are narrow and widen proposals for a
+`learnings/README.md`), listed as a table — click a row for the full note, its
+path, and Edit file. **Suggested changes** are narrow and widen proposals for a
 Direction. They are rule-based: a periodic pass counts how often drafts were
 overridden against approved unedited, and proposes a change only when that rate
 crosses a fixed threshold. A model is asked afterwards for a short explanation,
@@ -151,6 +152,15 @@ YAML edit to make by hand. A note can also be suggested: after three corrections
 for one Direction in 30 days, the model drafts a note for you to edit and save, or
 reject. The reclassification log lists signals moved to a different Direction
 after the first match.
+
+## Activity
+
+What mind did each day, written by mind itself. Every night it appends one dated
+section — goals worked or completed, signals by outcome, replies sent, mail moved
+to Trash, learnings accepted — to that week's file under
+`~/.data/mind/activity/<yyyy>/<mm>.<Month>/<monday>` (`MIND_ACTIVITY_DIR` moves
+it). The files are notes, not data: mind only ever appends, so edit them freely.
+Click a week to open its file.
 
 ## Analytics
 
@@ -234,9 +244,10 @@ Six tabs.
 - **Model.** **Model calls:** timeout, retries, circuit breaker, calls at once and
   per minute. **Decisions:** the confidence margin, and whether the model also checks
   each message for instructions aimed at mind.
-- **Safety.** **Sending:** the two switches (Directions at `autonomy: send` may send
-  on their own; mind may move mail to Trash). Each shows as locked when
-  `MIND_SEND_ENABLED` or `MIND_MAILBOX_WRITE_ENABLED` is set. **Sensitive topics:**
+- **Safety.** **Sending:** three switches (Directions at `autonomy: send` may send
+  on their own; mind may move mail to Trash; acknowledging a signal also moves its
+  mail to Trash). Each shows as locked when `MIND_SEND_ENABLED`,
+  `MIND_MAILBOX_WRITE_ENABLED`, or `MIND_ACK_TRASH_ENABLED` is set. **Sensitive topics:**
   topics whose keywords hold a message for you.
 - **Display & sound.** **Signal fields:** which signal fields (subject, Cc, Bcc,
   HTML body) the Signal Detail screen shows by default. **Audio summary:** voice, speed (0.5 to 2), tone (calm, neutral, upbeat), speaker
