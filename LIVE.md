@@ -221,7 +221,9 @@ events it sent itself. Inbound texts become signals with the room as the thread,
 so a reply from the Queue goes back through the same room as an SMS.
 
 If you are not running the bridge yet, the other three sources still work; SMS is
-the one to add last.
+the one to add last — it is deliberately deferred until the more commonly used
+platforms are integrated, so `mind doctor` reporting `MISS sms` is expected
+meanwhile.
 
 ## 6. Jira
 

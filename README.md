@@ -13,7 +13,7 @@ within the limits you set. See [STATUS.md](STATUS.md) for what is built and veri
 [PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
 project is betting on. The server is the one source of truth; the VS Code extension
 is the only client right now; an Android client lives in [`android/`](android/)
-but has not yet been exercised on a device.
+and is work in progress — it has not yet been exercised on a device.
 
 ## Requirements
 

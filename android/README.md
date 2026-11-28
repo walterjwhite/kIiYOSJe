@@ -1,5 +1,9 @@
 # mind — Android client
 
+> **Work in progress.** This client has not yet been exercised on a device.
+> Treat pairing, send approvals, and offline caching as unverified until a
+> real-device pass is done.
+
 A paired phone client for the local `mind` server: see the Queue, capture a
 thought, acknowledge a signal, and — only if the device was granted the `send`
 permission — approve or discard a drafted reply. Pairing is the only setup.
@@ -27,7 +31,7 @@ server cannot be reached.
    (a phone defaults to `read` + `capture`); the pairing code appears at once.
 
 3. In the app: **Scan pairing QR code**, and point the phone at the code beside
-   the six digits. The QR code carries the address *and* the code, so both
+   the six digits. The QR code carries the address _and_ the code, so both
    fields are filled in; pairing is still one explicit tap, so a code scanned by
    mistake is not spent. Both fields stay editable and can be typed by hand.
 

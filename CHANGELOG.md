@@ -20,6 +20,11 @@ versions while the project is `0.x`).
 - An approval names the draft text on screen. If the text was edited or steered since, the send is refused
   (`draft_changed`, or `approval_required` when the approval names no text) and recorded as `action.send_refused`.
   The Queue, the signal page, and the phone app send the fingerprint; an unedited draft still sends without one.
+- `esbuild` is pinned to 0.28.2 for `@esbuild-kit/core-utils` (drizzle-kit's
+  config loader) via an npm override. The transitive copy was 0.18.20, inside
+  the range of GHSA-67mh-4wv8-2f99 (dev-server request forgery). The package
+  only uses esbuild's transform API and never starts a dev server, so the
+  issue was not reachable — the override removes the flagged version anyway.
 - Before applying a migration to a database that holds data, the server writes a copy to
   `backups/pre-migration-*.db` (mode 600). It refuses to start on a database with a migration it does not know.
 - Every send gate is read again at send time, after the draft is written: the adapter, the Direction's autonomy
@@ -71,6 +76,9 @@ versions while the project is `0.x`).
   the pre-migration backup already had it.
 - The demo video pipeline's sample server loaded every sample under
   `directions/`; it now loads only `directions/demo/`, like `demo:serve`.
+- Every extension panel logged `Error: Webview is disposed` when its async
+  load finished after the panel closed. `SectionPanel` now tracks disposal
+  and each panel's `render()` returns early once the webview is gone.
 - A meeting that was moved or cancelled leaves the Digest's Time-sensitive list (and the spoken summary) once the
   calendar's next poll no longer returns it. A moved meeting shows at its new time. Only a calendar that answered in
   full, for a meeting inside the poll's 24-hour window, can take a meeting off; otherwise it stays. iCal events marked
