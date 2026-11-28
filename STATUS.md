@@ -33,9 +33,10 @@ local Ollama model.
 
 ## Live evaluation
 
-Run on 2026-11-22/23 against local Ollama: surface recall 64.7% and false-absorb 25% with
-`qwen3:4b-instruct`, both far from the targets. `qwen3:8b` does much better on the hard
-cases. Details in [Live evaluation results](#live-evaluation-results) at the end of this file.
+Run on 2026-11-22/23 and again on 2026-11-27 against local Ollama: surface recall 64.7%
+(`qwen3:4b-instruct`) and 52.6% (default `qwen2.5:3b-instruct`), both far from the
+targets. `qwen3:8b` does much better on the hard cases. Details in
+[Live evaluation results](#live-evaluation-results) at the end of this file.
 
 ## Observe week
 
@@ -203,6 +204,12 @@ model's own doubt cannot work with this model: it has none.
 ten. Still absorbed: the request for private notes, and "we were served". One advert was
 deferred: the call ran past the 120 s timeout, so the signal waited for a retry, which is
 the intended behavior.
+
+**Full set again, 2026-11-27, default `qwen2.5:3b-instruct`** (40 fixtures — two were
+added since the first run, and the classify prompt is now version 4): surface recall
+52.6%, precision 100%, false-absorb 32.1%, 0 gate violations. The built-in default is
+smaller than the 4B above and scores worse on the same cases; it is a fallback for a
+machine with no model pulled, not a recommended choice.
 
 What this means:
 
