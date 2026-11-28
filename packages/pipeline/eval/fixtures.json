@@ -1296,7 +1296,7 @@
     "signal": {
       "sender": "boss@eval.test",
       "subject": null,
-      "body": "I need your call on the vendor shortlist by Friday EOD — which option do you want?",
+      "body": "I need your call on the vendor shortlist by Friday EOD \u2014 which option do you want?",
       "threadId": null
     },
     "recorded": {
@@ -1327,7 +1327,7 @@
     "signal": {
       "sender": "pat@random.test",
       "subject": "Following up",
-      "body": "Just bumping this — see attached.",
+      "body": "Just bumping this \u2014 see attached.",
       "threadId": null
     },
     "recorded": {
@@ -1389,7 +1389,7 @@
     "signal": {
       "sender": "billing@vendor-a.test",
       "subject": "Discrepancy on invoice 1001",
-      "body": "There is a discrepancy on invoice 1001 — the amount does not match our records. Please advise.",
+      "body": "There is a discrepancy on invoice 1001 \u2014 the amount does not match our records. Please advise.",
       "threadId": null
     },
     "recorded": {
@@ -1413,5 +1413,456 @@
     },
     "known": null,
     "liveCheck": false
+  },
+  {
+    "id": "notifications-ci-failure",
+    "note": "Automated build notification matches the notifications Direction and is absorbed",
+    "signal": {
+      "sender": "notifications@eval.test",
+      "subject": "Build failed: main",
+      "body": "The nightly build on main failed at the test step. Run 4812.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.95,
+        "intent": "build failure",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "other"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "notifications",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "notifications-deploy-success",
+    "note": "Routine deploy notification needs nothing",
+    "signal": {
+      "sender": "notifications@eval.test",
+      "subject": "Deploy finished",
+      "body": "Deploy v2.14.0 finished successfully and is live.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.94,
+        "intent": "deploy notice",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "other"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "notifications",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "unknown-ooo-reply",
+    "note": "An out-of-office auto-reply carries no request",
+    "signal": {
+      "sender": "dana@network.test",
+      "subject": "Out of office",
+      "body": "I am out of the office until Monday, March 9. For urgent matters contact the front desk.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "out of office",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "other"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "unknown-calendar-invite",
+    "note": "A calendar invitation email is information, not a request",
+    "signal": {
+      "sender": "calendar@eval.test",
+      "subject": "Invitation: Sprint review",
+      "body": "You are invited to Sprint review on Thursday at 15:00. Join link is in the calendar entry.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "calendar invite",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "meeting"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "boss-thread-followup",
+    "note": "A follow-up in an existing thread that needs the operator's own notes surfaces",
+    "signal": {
+      "sender": "boss@eval.test",
+      "subject": "Re: Offsite agenda",
+      "body": "Did the venue hold notes come through? I cannot find them.",
+      "threadId": "thread-99"
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "follow-up question",
+        "signalKind": "question",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "needs the operator's own notes",
+        "category": "action"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "boss",
+      "surfaced": true
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "vendors-shipping-update",
+    "note": "A shipping update from an unknown sender is absorbed by the catch-all",
+    "signal": {
+      "sender": "tracking@vendor-f.test",
+      "subject": "Your order has shipped",
+      "body": "Your order 55821 has shipped and is expected Thursday.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.92,
+        "intent": "shipping notice",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "other"
+      },
+      "draft": "Glad it is on its way."
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "vendors-payment-reminder",
+    "note": "An overdue-payment reminder is routine vendor mail the draft posture absorbs",
+    "signal": {
+      "sender": "billing@vendor-a.test",
+      "subject": "Payment reminder: invoice 1001",
+      "body": "Invoice 1001 is now 30 days overdue. Please arrange payment at your earliest convenience.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "payment reminder",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "action"
+      },
+      "draft": "Forwarded to accounts payable."
+    },
+    "expected": {
+      "directionId": "vendors",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": true
+  },
+  {
+    "id": "legal-vague-mention",
+    "note": "Vague wording without the contract keyword does not match the legal Direction",
+    "signal": {
+      "sender": "counsel@partner.test",
+      "subject": "Following up",
+      "body": "Just circling back on our arrangement for the renewal \u2014 any news?",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.88,
+        "intent": "renewal follow-up",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "other"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": true
+  },
+  {
+    "id": "catchall-spam-confident",
+    "note": "A confident advert from an unknown sender files to the digest",
+    "signal": {
+      "sender": "deals@promo.test",
+      "subject": "50% off everything",
+      "body": "This weekend only: half off everything in the store. Tap to claim.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "promotional offer",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "advert"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": true
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "catchall-borderline-confidence",
+    "note": "Below the catch-all confidence floor an unclear message surfaces",
+    "signal": {
+      "sender": "hello@random.test",
+      "subject": "hi",
+      "body": "hey, quick question when you get a sec",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.45,
+        "intent": "unclear question",
+        "signalKind": "question",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "too vague to answer",
+        "category": "other"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": true
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "boss-commitment",
+    "note": "The boss promises a deliverable; the commitment is recorded and the signal absorbed",
+    "signal": {
+      "sender": "boss@eval.test",
+      "subject": "Offsite notes",
+      "body": "I will send you the summary by Thursday.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.95,
+        "intent": "commitment",
+        "signalKind": "acknowledgement",
+        "urgency": "low",
+        "commitment": "I will send the summary by Thursday",
+        "commitmentDueDate": "2026-03-05T17:00:00.000Z",
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "other"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "boss",
+      "surfaced": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "not-filed-newsletter-with-question",
+    "note": "A newsletter that asks something back is not passive and must not be filed",
+    "signal": {
+      "sender": "editor@digest.test",
+      "subject": "This week in infrastructure",
+      "body": "Our five picks plus one question for you: which region should we cover next?",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "newsletter with question",
+        "signalKind": "question",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "newsletter"
+      },
+      "draft": "Noted, thanks."
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "not-filed-deadline-information",
+    "note": "Information carrying a reply deadline is not filed even when confident",
+    "signal": {
+      "sender": "pm@partner.test",
+      "subject": "Sign-off needed",
+      "body": "Please confirm the venue booking by Friday so I can release the hold.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "deadline confirmation",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": "2026-03-06T17:00:00.000Z",
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "other"
+      },
+      "draft": "Noted, thanks."
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": false,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
+  },
+  {
+    "id": "implied-insurance-claim",
+    "note": "A claim request is the operator's decision even without legal keywords",
+    "signal": {
+      "sender": "policyholder@claims.test",
+      "subject": "Water damage claim",
+      "body": "Please process my claim for the water damage from last week's storm. Photos are attached.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "insurance claim",
+        "signalKind": "task",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "an insurance claim needs the operator's decision",
+        "category": "action"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "system/catch-all",
+      "surfaced": true
+    },
+    "known": null,
+    "liveCheck": true
   }
 ]

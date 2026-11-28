@@ -12,3 +12,4 @@
 - [x] 10. Candidate fixtures are written automatically for each signal pulled out of the digest (`eval-candidates.ts`, nightly and idle, invented text unless `MIND_DEV_REAL_FIXTURES` in development; `eval/cli.ts --fixtures`). Other kinds of misclassification (a wrongly absorbed signal the operator reopens) need `correction` events (`learning-loop-metrics` task 5) and are not covered.
 - [ ] 10a. Review the first real candidates and promote the ones you agree with into `fixtures.json`
 - [ ] 11. Compare a run with and without a learning (`learnings-files` task 10) (open: runner in packages/pipeline/src/eval has no learning on/off option)
+- [x] 12. Fixture coverage expansion (issue #25): automated notifications Direction, out-of-office and calendar invites, thread follow-ups, commitments, deadline-carrying information, borderline confidence, sensitive-adjacent routine mail — 14 new fixtures, 59 total

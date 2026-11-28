@@ -1,0 +1,9 @@
+name: notifications
+scope:
+  kind: person
+  value: "notifications@eval.test"
+posture: absorb
+autonomy: observe
+confidenceMin: 0.5
+standard: |
+  Automated system notifications need no reply. Never respond to them.
