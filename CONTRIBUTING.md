@@ -11,6 +11,7 @@ npm ci
 npm run lint       # typecheck, then Biome on files changed vs origin/main
 npm test
 npm run test:coverage
+npm run test:ui        # optional: extension panel tests in a real VS Code host
 npm run format     # Biome formatter
 npm run license:check
 ```

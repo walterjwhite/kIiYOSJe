@@ -140,6 +140,9 @@ versions while the project is `0.x`).
 
 ### Added
 
+- `npm run test:ui` launches a real VS Code via `@vscode/test-electron` and opens every
+  section panel in the extension host, verifying commands register and panels render.
+  Set `MIND_VSCODE_EXECUTABLE` to reuse an installed VS Code.
 - `PRIVACY.md`: a draft privacy policy (data read, storage, the one egress, Google user data, retention).
 - The Digest's Time-sensitive section lists replies that failed to send, or were interrupted by a crash, for 14 days
   (**Send failed**). Check your Sent folder: an interrupted one may have gone out.

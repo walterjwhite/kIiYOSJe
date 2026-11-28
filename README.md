@@ -490,8 +490,14 @@ chat model you pick there. Nothing in mind reads from it yet
 ## Tests
 
 ```bash
-npm test
+npm test                 # unit tests (vitest)
+npm run test:ui          # VS Code extension UI tests in a real extension host
 ```
+
+`test:ui` launches VS Code via `@vscode/test-electron`, activates the
+extension, and opens every section panel to verify it renders. It needs a
+display; set `MIND_VSCODE_EXECUTABLE` to a `code` binary to reuse an installed
+VS Code instead of downloading a test build.
 
 ### Evaluation
 

@@ -24,7 +24,8 @@
     "demo:seed": "npm run build --workspace=packages/demo-data --if-present && node packages/demo-data/dist/cli.js seed",
     "demo:reset": "node packages/demo-data/dist/cli.js reset",
     "demo:summary": "node packages/demo-data/dist/cli.js summary",
-    "demo:serve": "node -e \"const os=require('os'),path=require('path');process.env.MIND_DB_PATH=process.env.MIND_DB_PATH||(process.env.MIND_DATA_DIR||path.join(os.homedir(),'.data','kIiYOSJe','mind'))+'/demo.db';process.env.MIND_RETENTION_DAYS='36500';process.env.MIND_ADAPTERS='none';process.env.MIND_DIRECTIONS_DIR=process.env.MIND_DIRECTIONS_DIR||path.resolve('directions/demo');require('child_process').spawn('npm',['run','dev','--workspace=packages/server'],{stdio:'inherit',env:process.env})\""
+    "demo:serve": "node -e \"const os=require('os'),path=require('path');process.env.MIND_DB_PATH=process.env.MIND_DB_PATH||(process.env.MIND_DATA_DIR||path.join(os.homedir(),'.data','kIiYOSJe','mind'))+'/demo.db';process.env.MIND_RETENTION_DAYS='36500';process.env.MIND_ADAPTERS='none';process.env.MIND_DIRECTIONS_DIR=process.env.MIND_DIRECTIONS_DIR||path.resolve('directions/demo');require('child_process').spawn('npm',['run','dev','--workspace=packages/server'],{stdio:'inherit',env:process.env})\"",
+    "test:ui": "npm run test:ui --workspace extension"
   },
   "engines": {
     "node": ">=24"
@@ -32,6 +33,10 @@
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
+    },
+    "mocha": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.9"
     }
   },
   "allowScripts": {
