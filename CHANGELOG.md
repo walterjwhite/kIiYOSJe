@@ -45,6 +45,7 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- The GitHub adapter tests passed `undefined` for the token, which triggers the constructor's `configuredToken()` default and picks up the developer's real GitHub credentials — the "unconfigured" cases then made real api.github.com calls and timed out on machines with credentials. They now pass an empty string, which is falsy and never reaches the credential lookup.
 - `demo:seed` and `demo:serve` still read the operator's real config dir: the demo now gets `MIND_CONFIG_DIR=<data dir>/demo-config`, so it never reads the real `token`, `sensitive.yml`, `credentials.yml`, or settings — and `demo:serve` creates a demo-local API token instead of sharing the production one. `MIND_CONFIG_DIR` overrides the path, the same way `MIND_AI_CONFIG` does.
 - `demo:seed` and `demo:serve` now run on the demo's own model config: the checked-in `demo/ai.yml` (local Ollama) is copied to `<data dir>/demo-ai.yml` and `MIND_AI_CONFIG` points at it, so the demo no longer reads the operator's real `ai.yml` or sends signal text to a configured cloud provider. `MIND_AI_CONFIG` overrides the path everywhere else too, the same way `MIND_DB_PATH` and `MIND_DIRECTIONS_DIR` do.
 - Nightly backups are named after the database they hold (`demo-<date>.db` for the demo database, `mind-<date>.db` for the real one) and rotation only counts backups of the same database, so a demo server sharing the data directory can no longer overwrite or evict the real backups.

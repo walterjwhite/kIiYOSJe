@@ -104,7 +104,7 @@ describe("GitHubAdapter.githubStates", () => {
   });
 
   it("knows nothing without a token", async () => {
-    const adapter = new GitHubAdapter(undefined);
+    const adapter = new GitHubAdapter("");
     expect(Object.fromEntries(await adapter.githubStates(["pr:octo/app#1"]))).toEqual({
       "pr:octo/app#1": "unknown",
     });

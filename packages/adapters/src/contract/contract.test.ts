@@ -103,7 +103,7 @@ adapterContract({
   name: "github",
   describes: true,
   revoked: () => new Response(JSON.stringify({ message: "Bad credentials" }), { status: 401 }),
-  unconfigured: () => new GitHubAdapter(undefined, POLL),
+  unconfigured: () => new GitHubAdapter("", POLL),
   configured: () => new GitHubAdapter(FAKE_TOKEN, POLL, "default", "https://github.test"),
 });
 
