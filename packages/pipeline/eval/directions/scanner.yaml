@@ -1,0 +1,10 @@
+name: scanner
+scope:
+  kind: person
+  value: "scanner@eval.test"
+posture: surface
+autonomy: observe
+confidenceMin: 0.6
+standard: |
+  Automated security and dependency scan reports are evidence to review on a
+  cadence. Surface them as Thoughts; never reply to the scanner.

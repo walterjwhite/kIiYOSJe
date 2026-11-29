@@ -227,6 +227,10 @@ versions while the project is `0.x`).
 
 ### Added
 
+- The eval fixture set gains a `scanner` Direction and three security/scanner
+  report cases, including a regression for the misclassification observed in
+  the demo (a critical scan report labelled `newsletter`): the authored
+  Direction decides, so it surfaces and is never filed to the digest.
 - Settings gains a filter box: type to search setting names and help text across
   all tabs (case-insensitive), with matches highlighted and a no-results state.
   The query survives saves and refreshes.
