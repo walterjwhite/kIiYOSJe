@@ -12,7 +12,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Db } from "@mind/core";
 import { dataDir, openDb } from "@mind/core";
-import { ensureFallbackDirection } from "@mind/pipeline";
+import { ensureFallbackDirection, holdModelCallEventLoop } from "@mind/pipeline";
 import { devsecopsScenario } from "./personas/devsecops.js";
 import { engineerScenario } from "./personas/engineer.js";
 import { pmScenario } from "./personas/pm.js";
@@ -82,10 +82,24 @@ export async function seedDemo(
   const db = openDb(path);
   ensureFallbackDirection(db);
 
+  // The demo must not read the operator's real learnings: classify()/draft()
+  // would inject them into demo prompts. directionsRoot is <root>/directions,
+  // so the demo learnings live beside it at <root>/learnings/demo.
+  process.env["MIND_LEARNINGS_DIR"] ??= join(directionsRoot, "..", "learnings", "demo");
+
+  // Every ingest() queues real model calls; once they start waiting on the
+  // per-minute window or a provider pause, the queue's unref'd wait timer is
+  // the only pending handle and Node exits 13 mid-seed. Hold the loop for
+  // the run (same fix as the eval CLI, via the shared queue).
+  const releaseEventLoop = holdModelCallEventLoop();
   const results: ReplayResult[] = [];
-  for (const persona of personas) {
-    const result = await replayPersona(db, persona, directionsRoot);
-    results.push(result);
+  try {
+    for (const persona of personas) {
+      const result = await replayPersona(db, persona, directionsRoot);
+      results.push(result);
+    }
+  } finally {
+    releaseEventLoop();
   }
 
   return { db, results };

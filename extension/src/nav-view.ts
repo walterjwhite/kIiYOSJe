@@ -1,3 +1,4 @@
+import { esc } from "./escape-html.js";
 import { NAV_ITEMS, type NavItem, navChildren, navTopLevel } from "./nav-items.js";
 
 /**
@@ -90,15 +91,6 @@ const SCRIPT = `
   });
 })();
 `;
-
-function esc(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function icon(name: string, className = ""): string {
   return `<svg${className ? ` class="${className}"` : ""} viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[name] ?? ""}</svg>`;

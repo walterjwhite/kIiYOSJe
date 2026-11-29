@@ -5,11 +5,9 @@
  * tags are added. The classes are styled in webview-base.ts.
  */
 
-const escape = (s: string): string =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-  .replace(/'/g, "&#39;");
+import { esc } from "./escape-html.js";
 
-const span = (cls: string, text: string): string => `<span class="${cls}">${escape(text)}</span>`;
+const span = (cls: string, text: string): string => `<span class="${cls}">${esc(text)}</span>`;
 
 function render(value: unknown, indent: number, depth: number, out: string[]): void {
   if (value === null || value === undefined) {
@@ -66,6 +64,6 @@ export function jsonTextToHtml(text: string, indent = 0): string {
   try {
     return jsonToHtml(JSON.parse(text), indent);
   } catch {
-    return escape(text);
+    return esc(text);
   }
 }

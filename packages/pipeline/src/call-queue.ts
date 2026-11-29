@@ -92,6 +92,7 @@ export class CallQueue {
   private starts: number[] = [];
   private pausedUntil = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private held = 0;
 
   constructor(
     private limits: QueueLimits,
@@ -130,6 +131,25 @@ export class CallQueue {
   pauseFor(ms: number): void {
     this.pausedUntil = Math.max(this.pausedUntil, Date.now() + Math.max(0, ms));
     this.pump();
+  }
+
+  /**
+   * Keep the process alive while calls wait in the queue. The wait timer is
+   * unref'd so a queued call cannot keep a server alive on shutdown; a
+   * short-lived CLI (demo seed, eval) has no other pending work and would
+   * exit 13 mid-run once calls start queueing. Hold the loop for the
+   * duration of such a run and call the returned release when it ends.
+   * Holds nest; the loop is unref'd again only when the last one releases.
+   */
+  holdEventLoop(): () => void {
+    this.held++;
+    this.timer?.ref?.();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--this.held === 0) this.timer?.unref?.();
+    };
   }
 
   /** Milliseconds left on a provider pause; 0 when calls may start. */
@@ -180,7 +200,8 @@ export class CallQueue {
       this.timer = undefined;
       this.pump();
     }, ms);
-    // A waiting model call must not keep the process alive on shutdown.
-    this.timer.unref?.();
+    // A waiting model call must not keep the process alive on shutdown,
+    // unless a caller holds the loop (holdEventLoop) for a finite run.
+    if (this.held === 0) this.timer.unref?.();
   }
 }

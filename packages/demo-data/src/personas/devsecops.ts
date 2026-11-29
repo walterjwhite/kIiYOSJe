@@ -9,9 +9,10 @@
  * still block the autonomous send if the body trips it.
  */
 
-import type { PersonaScenario } from "../types.js";
+import { daysAgo, type PersonaScenario } from "../types.js";
 
-const START = new Date("2026-10-12T09:00:00.000Z");
+// Signals span atHour 0–50, so the historical era covers roughly the last four days.
+const START = daysAgo(4);
 
 export const devsecopsScenario: PersonaScenario = {
   id: "devsecops",

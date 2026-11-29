@@ -8,9 +8,10 @@
  * of them — building real override history for the learning loop to react to.
  */
 
-import type { PersonaScenario } from "../types.js";
+import { daysAgo, type PersonaScenario } from "../types.js";
 
-const START = new Date("2026-10-19T09:00:00.000Z");
+// Signals span atHour 0–72, so the historical era covers roughly the last five days.
+const START = daysAgo(5);
 
 export const pmScenario: PersonaScenario = {
   id: "pm",

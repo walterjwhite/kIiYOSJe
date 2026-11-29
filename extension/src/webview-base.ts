@@ -1,5 +1,6 @@
 import * as crypto from "node:crypto";
 import * as vscode from "vscode";
+import { esc } from "./escape-html.js";
 import { liveEvents } from "./live-events.js";
 import { matchesKind, RefreshGate } from "./live-events-core.js";
 import { reportActivePanel } from "./nav-active.js";
@@ -1375,14 +1376,7 @@ ${extraScript}
   }
 }
 
-export function esc(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { esc };
 
 /** A toggle switch — posts `action` with the given data attributes on click or Enter/Space when focused. No separate label needed; pair it with text in the caller. */
 export function toggleSwitch(on: boolean, action: string, data: Record<string, string>): string {

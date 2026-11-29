@@ -45,6 +45,21 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- `npm run demo:seed` (and `mind demo`) could exit mid-run with code 13 once
+  model calls started queueing: the shared call queue unrefs its wait timer so
+  a queued call cannot keep a server alive on shutdown, and the short-lived
+  seed process had no other pending work. `CallQueue.holdEventLoop()` now lets
+  a finite run hold the loop; the seed and the eval CLI both use it, replacing
+  the eval CLI's ad-hoc keep-alive interval.
+- The demo read the operator's real `learnings/` during seeding and serving.
+  `seedDemo` and `demo:serve` now point `MIND_LEARNINGS_DIR` at the empty
+  `learnings/demo/` unless it is already set.
+- Demo persona timestamps were fixed calendar dates, so every deadline was in
+  the past and the demo always opened on stale escalations. Each persona's
+  historical era now starts a fixed number of days before seed time.
+- `npm run demo:serve` is now `scripts/demo-serve.mjs` instead of an inline
+  `node -e` one-liner, and the README documents running it on another port
+  with `MIND_PORT` when 8787 is taken.
 - Map: shift-click range selection no longer includes records hidden by the
   search or field filters; only visible cards are selected.
 - Model Trace: the diagram now widens with the number of models instead of
