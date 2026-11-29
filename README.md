@@ -328,7 +328,7 @@ names `demo.db`.
 - `config/token` — API bearer token
 - `config/paused` — send kill-switch flag
 - `data/mind.db` — database; `data/demo.db` — demo database
-- `data/backups/` — a copy of the database every 24 hours (`mind-<date>.db`, the 14 newest kept) and
+- `data/backups/` — a copy of the database every 24 hours (`<db>-<date>.db`, named after the database — `mind-<date>.db` for the real one, `demo-<date>.db` for the demo — the 14 newest of each kept) and
   the copy taken before a migration (`pre-migration-*.db`, never rotated); `data/snapshots/` — named
   archives from `mind snapshot`
 - `data/eval-candidates.json` — fixture candidates for the evaluation (see Evaluation)
