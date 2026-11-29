@@ -6,7 +6,8 @@
  */
 
 const escape = (s: string): string =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 const span = (cls: string, text: string): string => `<span class="${cls}">${escape(text)}</span>`;
 

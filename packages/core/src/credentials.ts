@@ -22,7 +22,7 @@
  * changes, so rotating a token needs no restart.
  */
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 import { configDir } from "./config.js";
 
@@ -60,8 +60,12 @@ export function credentialsPath(): string {
 
 export function loadCredentials(): Credentials {
   const path = credentialsPath();
-  if (!existsSync(path)) return {};
-  const mtime = statSync(path).mtimeMs;
+  let mtime: number;
+  try {
+    mtime = statSync(path).mtimeMs;
+  } catch {
+    return {};
+  }
   if (cached?.at === mtime) return cached.value;
 
   const parsed = parseYaml(readFileSync(path, "utf8")) as unknown;

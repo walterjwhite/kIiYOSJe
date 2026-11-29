@@ -9,7 +9,8 @@ import { renderTimeSensitive, type TimeSensitiveView } from "./time-sensitive-vi
 
 /** Escapes text for HTML content and double-quoted attributes. Local so this file needs no VS Code. */
 const esc = (s: string): string =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 export interface DigestItem {
   id: string;

@@ -15,7 +15,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, existsSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,8 +61,13 @@ let findings = 0;
 for (const rel of candidateFiles()) {
   if (SKIP_PATH.test(rel)) continue;
   const abs = resolve(ROOT, rel);
-  if (!existsSync(abs) || !statSync(abs).isFile() || statSync(abs).size > 2_000_000) continue;
-  const lines = readFileSync(abs, "utf8").split("\n");
+  let lines;
+  try {
+    if (statSync(abs).size > 2_000_000) continue;
+    lines = readFileSync(abs, "utf8").split("\n");
+  } catch {
+    continue;
+  }
   lines.forEach((line, i) => {
     if (line.includes("secret-scan:allow")) return;
     for (const [re, label] of RULES) {

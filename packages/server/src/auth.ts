@@ -19,7 +19,7 @@
  * The route itself is rate-limited and code attempts are capped.
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import type { Db } from "@mind/core";
 import {
   deviceAccess,
@@ -37,11 +37,21 @@ import { createMiddleware } from "hono/factory";
 function loadOrCreateToken(): string {
   ensureDirs();
   const path = tokenPath();
-  if (existsSync(path)) {
+  try {
     return readFileSync(path, "utf8").trim();
+  } catch {
+    // Missing or unreadable: fall through and create it.
   }
   const token = crypto.randomUUID() + "-" + crypto.randomUUID();
-  writeFileSync(path, token, { mode: 0o600 });
+  try {
+    writeFileSync(path, token, { mode: 0o600, flag: "wx" });
+  } catch (err) {
+    // Another process created it first; use theirs.
+    if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+      return readFileSync(path, "utf8").trim();
+    }
+    throw err;
+  }
   logger.info({ tokenPath: path }, "Generated new API token");
   return token;
 }

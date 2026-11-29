@@ -122,7 +122,7 @@ function readForwarded(raw: string): { text: string; disclaimer: boolean } {
   while (i < lines.length && (lines[i] ?? "").trim() === "") i++;
   for (; i < lines.length; i++) {
     const line = lines[i] ?? "";
-    const m = /^(From|Date|Sent|Subject|To|Cc|Bcc|Reply-To):\s*(.*)$/i.exec(line);
+    const m = /^(From|Date|Sent|Subject|To|Cc|Bcc|Reply-To):(.*)$/i.exec(line);
     if (!m) break;
     const field = (m[1] ?? "").toLowerCase();
     const value = m[2] ?? "";
