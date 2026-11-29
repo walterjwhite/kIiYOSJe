@@ -227,6 +227,7 @@ versions while the project is `0.x`).
 
 ### Added
 
+- README gains a "Hardware for the demo" note under Requirements: the class of machine the demo timings were measured on (genericized) plus measured seed/test/build times, so reviewers can set expectations. The demo section now also says Directions can auto-disable during seeding (the learning loop working, not a bug) and quotes the measured seed duration; `demo/ai.yml` mentions the wait too.
 - The eval fixture set gains a `scanner` Direction and three security/scanner
   report cases, including a regression for the misclassification observed in
   the demo (a critical scan report labelled `newsletter`): the authored
