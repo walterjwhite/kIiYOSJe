@@ -9,7 +9,9 @@ signal is scripted or looked up from a table. The only fake things are the
 signal data itself and the outbound side effect (no email actually leaves
 the machine).
 
-This runs against a dedicated SQLite file at `~/.data/kIiYOSJe/mind/demo.db`.
+This runs against a dedicated SQLite file at
+`~/.data/kIiYOSJe/mind/demo/demo.db` — the demo's own data dir, so its
+`status.json`, snapshots, and backups never mix with the real ones either.
 It is never the real `mind.db`, and the demo never reads or writes real
 directions outside `directions/demo/`.
 
@@ -18,11 +20,11 @@ directions outside `directions/demo/`.
 An AI provider must be configured before seeding — otherwise `classify()`/
 `draft()` fall back to a zero-confidence stub and every signal just
 escalates, which proves nothing. The demo uses its own config: `demo/ai.yml`
-in the repo is copied to `<data dir>/demo-ai.yml` on first use and
+in the repo is copied to `<data dir>/demo/config/ai.yml` on first use and
 `MIND_AI_CONFIG` points at the copy, so your real `ai.yml` is never read.
-`MIND_CONFIG_DIR` points at `<data dir>/demo-config`, so the demo also gets
-its own API token, `sensitive.yml`, and settings instead of reading the
-operator's.
+`MIND_DATA_DIR` points at `<data dir>/demo` and `MIND_CONFIG_DIR` at
+`<data dir>/demo/config`, so the demo also gets its own API token,
+`sensitive.yml`, and settings instead of reading the operator's.
 The default provider is **ollama**, local and free:
 
 ```bash
@@ -30,7 +32,7 @@ ollama serve                        # if not already running
 ollama pull qwen2.5:3b-instruct      # ~2GB, first time only
 ```
 
-To seed against a different provider, edit `<data dir>/demo-ai.yml` or set
+To seed against a different provider, edit `<data dir>/demo/config/ai.yml` or set
 `MIND_AI_CONFIG` to any other `ai.yml` before running `demo:seed`.
 
 Seeding calls a real model once per signal for classification and again for
@@ -93,12 +95,13 @@ on first run. It also sets `MIND_ADAPTERS=none`, so the server registers no
 live Gmail, Calendar, GitHub, Outlook or Google Messages source and cannot pull
 real mail or events into the demo database. The server applies the same lock
 whenever `MIND_DB_PATH` names `demo.db`, so a manual `mind start` against it is
-safe too — but set `MIND_RETENTION_DAYS` yourself first. `demo:serve` honors
-`MIND_DATA_DIR` (the demo database lands in `<MIND_DATA_DIR>/demo.db`) and
-`MIND_CONFIG_DIR`, and loads only the directions under `directions/demo/`.
+safe too — but set `MIND_RETENTION_DAYS` yourself first. `demo:serve` puts the
+demo's data dir at `<MIND_DATA_DIR>/demo` (the demo database lands in
+`<MIND_DATA_DIR>/demo/demo.db`) and its config dir at `<MIND_DATA_DIR>/demo/config`,
+and loads only the directions under `directions/demo/`.
 `demo:seed`, `demo:reset`, and `demo:summary` resolve the same file:
-`MIND_DB_PATH` when set, else `<MIND_DATA_DIR>/demo.db` — and they refuse any
-path not named `demo.db`, so they can never touch the real `mind.db`.
+`MIND_DB_PATH` when set, else `<MIND_DATA_DIR>/demo/demo.db` — and they refuse
+any path not named `demo.db`, so they can never touch the real `mind.db`.
 
 Once running, point the VS Code extension's `mind.serverUrl` setting at
 `http://127.0.0.1:8787` — Thoughts, Review, and the Today brief read the

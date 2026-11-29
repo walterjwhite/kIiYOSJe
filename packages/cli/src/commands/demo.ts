@@ -15,6 +15,13 @@ function directionsRoot(): string {
 }
 
 export async function demo(personas: string[]): Promise<void> {
+  // Isolate the demo's data/config dirs before checking the provider or
+  // resolving demoDbPath() — same as `npm run demo:seed`.
+  const { useDemoIsolation, ALL_PERSONAS, demoDbPath, resetDemoDb, seedDemo } = await import(
+    "@mind/demo-data"
+  );
+  useDemoIsolation();
+
   const { aiConfigured, aiProvider } = await import("@mind/core");
   if (!aiConfigured()) {
     throw new Error(
@@ -22,8 +29,6 @@ export async function demo(personas: string[]): Promise<void> {
         "Start Ollama (the default provider) or configure one via the extension.",
     );
   }
-  const { ALL_PERSONAS, demoDbPath, resetDemoDb, seedDemo } = await import("@mind/demo-data");
-
   const requested =
     personas.length > 0
       ? ALL_PERSONAS.filter((persona) => personas.includes(persona.id))

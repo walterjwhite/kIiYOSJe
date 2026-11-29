@@ -1,18 +1,24 @@
 /**
- * The demo's own ai.yml.
+ * The demo's own directories.
  *
- * `demo:seed` and `demo:serve` point MIND_AI_CONFIG at <data dir>/demo-ai.yml,
- * seeded once from the checked-in template demo/ai.yml (local Ollama). The
- * copy lives in the data dir, not the repo, so the server can write it
- * (provider changes from the extension) without dirtying the checkout, and
- * operator edits to the demo copy persist between runs.
+ * `demo:seed`, `mind demo`, and `demo:serve` isolate the demo from the
+ * operator's real install: its database, model config, API token, and every
+ * other file the server writes under the data dir (status.json, snapshots,
+ * backups) live under `<data dir>/demo/` — set via MIND_DATA_DIR — with the
+ * config files under `<data dir>/demo/config/` — set via MIND_CONFIG_DIR.
  *
- * MIND_AI_CONFIG set by the operator always wins — same override contract as
- * MIND_DB_PATH and MIND_DIRECTIONS_DIR.
+ * On first run after the move, state written by earlier versions is carried
+ * over: `demo.db`, `demo-ai.yml`, and `demo-config/` are renamed or copied
+ * into the new layout so an existing demo (and any provider edits in the
+ * demo ai.yml) survives.
+ *
+ * Every MIND_* var set here keeps the same override contract as
+ * MIND_DB_PATH and MIND_DIRECTIONS_DIR: an operator-provided value always
+ * wins.
  */
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dataDir } from "@mind/core";
 
@@ -20,26 +26,54 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // packages/demo-data/dist -> workspace root -> demo/ai.yml
 const TEMPLATE = join(__dirname, "..", "..", "..", "demo", "ai.yml");
 
-/** Where the demo's ai.yml lives. */
-export function demoAiConfigPath(): string {
-  return join(dataDir(), "demo-ai.yml");
+let dataDirApplied = false;
+
+/**
+ * Points MIND_DATA_DIR at `<data dir>/demo` unless it already names a demo
+ * dir, so status.json, snapshots/, backups/, and the database never mix with
+ * the real ones. Returns the effective data dir. Idempotent per process.
+ */
+export function useDemoDataDir(): string {
+  if (dataDirApplied) return dataDir();
+
+  const base = dataDir();
+  const dir = basename(base) === "demo" ? base : join(base, "demo");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+
+  // Carry over a demo.db seeded before the demo got its own data dir.
+  const legacyDb = join(base, "demo.db");
+  if (dir !== base && !existsSync(join(dir, "demo.db")) && existsSync(legacyDb)) {
+    renameSync(legacyDb, join(dir, "demo.db"));
+  }
+
+  process.env["MIND_DATA_DIR"] = dir;
+  dataDirApplied = true;
+  return dir;
 }
 
-/** Where the demo's config dir lives — its own token, sensitive.yml, and settings files. */
+/** The demo's config dir — its own token, ai.yml, sensitive.yml, and settings. */
 export function demoConfigDir(): string {
-  return join(dataDir(), "demo-config");
+  return join(dataDir(), "config");
+}
+
+/** Where the demo's ai.yml lives. */
+export function demoAiConfigPath(): string {
+  return join(demoConfigDir(), "ai.yml");
 }
 
 /**
  * Points MIND_CONFIG_DIR at the demo config dir unless the operator already
- * chose one, so the demo never reads the real token, sensitive.yml, or
- * credentials.yml — and the server creates a demo-local API token there.
+ * chose one, carrying over a `demo-config/` dir written by earlier versions.
  */
 export function useDemoConfigDir(): string {
+  useDemoDataDir();
+
   const chosen = process.env["MIND_CONFIG_DIR"];
   if (chosen) return chosen;
 
   const dir = demoConfigDir();
+  const legacy = join(dirname(dataDir()), "demo-config");
+  if (!existsSync(dir) && existsSync(legacy)) renameSync(legacy, dir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   process.env["MIND_CONFIG_DIR"] = dir;
   return dir;
@@ -47,25 +81,35 @@ export function useDemoConfigDir(): string {
 
 /**
  * Points MIND_AI_CONFIG at the demo ai.yml unless the operator already chose
- * one, copying the template on first use. Returns the effective path.
+ * one, seeding it from the checked-in template demo/ai.yml (local Ollama) or
+ * carrying over a `demo-ai.yml` written by earlier versions. Returns the
+ * effective path.
  */
 export function useDemoAiConfig(): string {
-  // Config isolation comes first: everything else the demo reads or writes
-  // under the config dir (token, sensitive.yml, settings) lands in the demo
-  // copy, never the operator's.
   useDemoConfigDir();
 
   const chosen = process.env["MIND_AI_CONFIG"];
   if (chosen) return chosen;
 
   const target = demoAiConfigPath();
-  mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
   if (!existsSync(target)) {
-    copyFileSync(TEMPLATE, target);
+    const legacy = join(dirname(dataDir()), "demo-ai.yml");
+    copyFileSync(existsSync(legacy) ? legacy : TEMPLATE, target);
   }
   // It may hold an API key (a demo switched to a cloud provider), and
   // assertSecretFilesPrivate refuses group/other-readable secret files.
   chmodSync(target, 0o600);
   process.env["MIND_AI_CONFIG"] = target;
   return target;
+}
+
+/**
+ * Applies the demo's full isolation — data dir, config dir, and ai.yml — in
+ * dependency order. Every demo entry point should call this before resolving
+ * demo paths or checking whether a provider is configured.
+ */
+export function useDemoIsolation(): string {
+  useDemoDataDir();
+  useDemoConfigDir();
+  return useDemoAiConfig();
 }

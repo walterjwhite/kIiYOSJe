@@ -3,8 +3,9 @@
  *
  * The demo always writes to its own SQLite file, never the real mind.db, so
  * running or resetting the demo can never touch real signals, thoughts, or
- * directions. The file lives at $MIND_DATA_DIR/demo.db, or at $MIND_DB_PATH
- * when that is set — but only ever under the name demo.db, which is also the
+ * directions. The file lives at $MIND_DATA_DIR/demo/demo.db once demo
+ * isolation is applied (see demo-config.ts), or at $MIND_DB_PATH when that is
+ * set — but only ever under the name demo.db, which is also the
  * marker the server uses to refuse live adapters.
  */
 
@@ -13,7 +14,7 @@ import { join } from "node:path";
 import type { Db } from "@mind/core";
 import { dataDir, openDb } from "@mind/core";
 import { ensureFallbackDirection, holdModelCallEventLoop } from "@mind/pipeline";
-import { useDemoAiConfig } from "./demo-config.js";
+import { useDemoIsolation } from "./demo-config.js";
 import { devsecopsScenario } from "./personas/devsecops.js";
 import { engineerScenario } from "./personas/engineer.js";
 import { pmScenario } from "./personas/pm.js";
@@ -78,6 +79,11 @@ export async function seedDemo(
   directionsRoot: string,
   personas: PersonaScenario[] = ALL_PERSONAS,
 ): Promise<{ db: Db; results: ReplayResult[] }> {
+  // Isolate before resolving demoDbPath(): the demo's data dir must be in
+  // place so the database, backups, and status.json stay out of the real
+  // data dir.
+  useDemoIsolation();
+
   const path = demoDbPath();
   assertDemoDbPath(path);
   const db = openDb(path);
@@ -87,10 +93,6 @@ export async function seedDemo(
   // would inject them into demo prompts. directionsRoot is <root>/directions,
   // so the demo learnings live beside it at <root>/learnings/demo.
   process.env["MIND_LEARNINGS_DIR"] ??= join(directionsRoot, "..", "learnings", "demo");
-
-  // Same for the model config: the demo runs on its own ai.yml (local Ollama)
-  // unless the operator pointed MIND_AI_CONFIG somewhere else.
-  useDemoAiConfig();
 
   // Every ingest() queues real model calls; once they start waiting on the
   // per-minute window or a provider pause, the queue's unref'd wait timer is

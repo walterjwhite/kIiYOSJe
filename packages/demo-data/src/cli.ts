@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { actions, aiConfigPath, directions, signals, thoughts } from "@mind/core";
 import { sql } from "drizzle-orm";
-import { useDemoAiConfig } from "./demo-config.js";
+import { useDemoIsolation } from "./demo-config.js";
 import { ALL_PERSONAS, assertDemoDbPath, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
 import { seedOutcomeNote } from "./outcome-note.js";
 
@@ -25,10 +25,12 @@ const DIRECTIONS_ROOT = join(__dirname, "..", "..", "..", "directions");
 
 const [, , command, ...args] = process.argv;
 
+// Every command resolves demo paths and may read config — isolate first so
+// summary/reset hit the same demo.db demo:serve uses.
+useDemoIsolation();
+
 switch (command) {
   case "seed": {
-    // The demo uses its own ai.yml (local Ollama) unless MIND_AI_CONFIG says otherwise.
-    useDemoAiConfig();
     const { aiConfigured, aiProvider } = await import("@mind/core");
     if (!aiConfigured()) {
       console.error(
