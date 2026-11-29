@@ -62,6 +62,13 @@ between model/provider choices. That's expected. The `intent` field on each
 `ScenarioSignal` documents what the signal is _designed_ to exercise — not
 a guarantee of what the model will decide.
 
+In particular, the number of live proposed actions can legitimately be
+**zero** on a given run — a weaker local model may escalate or absorb
+almost everything. That is a normal outcome, not a broken seed: check
+`npm run demo:summary` for the absorbed/escalated counts, the digest, and
+the Directions table instead of expecting a full Review queue. Re-seeding
+with a different provider or model will usually produce a different mix.
+
 ## Usage
 
 ```bash

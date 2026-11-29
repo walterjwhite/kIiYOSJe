@@ -17,6 +17,7 @@ import { actions, aiConfigPath, directions, signals, thoughts } from "@mind/core
 import { sql } from "drizzle-orm";
 import { useDemoAiConfig } from "./demo-config.js";
 import { ALL_PERSONAS, assertDemoDbPath, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
+import { seedOutcomeNote } from "./outcome-note.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // packages/demo-data/dist/cli.js -> walk up to workspace root -> directions/
@@ -69,9 +70,7 @@ switch (command) {
         `  signals: ${r.signalsIngested}  historical sent: ${r.historicalResolved.sent}  historical discarded: ${r.historicalResolved.discarded}  live proposed: ${r.liveLeftProposed}  learning proposals: ${r.learningProposals}\n`,
       );
     }
-    console.log(
-      "Open the mind extension in VS Code and work the Review panel — the live-era\nsignals above are real proposed actions waiting for you, produced by the\nconfigured AI provider, not scripted.",
-    );
+    console.log(seedOutcomeNote(results));
     break;
   }
 

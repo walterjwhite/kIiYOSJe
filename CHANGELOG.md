@@ -56,6 +56,12 @@ versions while the project is `0.x`).
 - `generateStructured` used the deprecated AI SDK `generateObject`; it now calls
   `generateText` with `Output.object({ schema })`, so classify and draft no
   longer emit `[AISDK_DEP_GENERATE_OBJECT]` warnings.
+- `mind-demo seed` closed by promising "real proposed actions waiting for
+  you", but live proposed counts are genuinely probabilistic and can be zero.
+  The closing note (new `seedOutcomeNote`) now states that outcomes vary,
+  reports this run's count, and points at `demo:summary`, the digest, and the
+  Directions table when nothing was proposed; the README and demo-data docs
+  say the same.
 - `npm run demo:seed` (and `mind demo`) could exit mid-run with code 13 once
   model calls started queueing: the shared call queue unrefs its wait timer so
   a queued call cannot keep a server alive on shutdown, and the short-lived
