@@ -1,0 +1,17 @@
+# Model provider for the demo (`npm run demo:seed`, `npm run demo:serve`).
+#
+# demo-serve.mjs and the demo-data CLI copy this file to
+# <data dir>/demo-ai.yml on first use and point MIND_AI_CONFIG at the copy,
+# so the demo never reads or writes your real ai.yml — and edits you make to
+# the demo copy survive while edits here stay a template.
+#
+# Local Ollama is the default: free, and nothing leaves the machine. Pull the
+# model once with `ollama pull qwen2.5:3b-instruct` (~2 GB).
+#
+# To use a different provider for the demo, either edit the demo copy at
+# <data dir>/demo-ai.yml, or point MIND_AI_CONFIG at any other ai.yml —
+# the same override as MIND_DB_PATH or MIND_DIRECTIONS_DIR.
+provider: "ollama"
+classifyModel: "qwen2.5:3b-instruct"
+draftModel: "qwen2.5:3b-instruct"
+baseURL: "http://localhost:11434/v1"
