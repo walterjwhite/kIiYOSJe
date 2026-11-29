@@ -49,6 +49,29 @@ describe("useDemoDataDir", () => {
     expect(existsSync(join(base, "demo.db"))).toBe(false);
     expect(existsSync(join(base, "demo", "demo.db"))).toBe(true);
   });
+
+  it("carries over the SQLite WAL sidecars with a legacy demo.db", async () => {
+    isolate();
+    const base = process.env["MIND_DATA_DIR"] ?? "";
+    writeFileSync(join(base, "demo.db"), "old demo");
+    writeFileSync(join(base, "demo.db-wal"), "wal frames");
+    writeFileSync(join(base, "demo.db-shm"), "shm");
+    const { useDemoDataDir } = await load();
+    useDemoDataDir();
+    for (const suffix of ["", "-wal", "-shm"]) {
+      expect(existsSync(join(base, `demo.db${suffix}`))).toBe(false);
+      expect(existsSync(join(base, "demo", `demo.db${suffix}`))).toBe(true);
+    }
+  });
+
+  it("does not move orphaned WAL sidecars when no legacy demo.db exists", async () => {
+    isolate();
+    const base = process.env["MIND_DATA_DIR"] ?? "";
+    writeFileSync(join(base, "demo.db-wal"), "orphaned wal");
+    const { useDemoDataDir } = await load();
+    useDemoDataDir();
+    expect(existsSync(join(base, "demo", "demo.db-wal"))).toBe(false);
+  });
 });
 
 describe("useDemoConfigDir", () => {
