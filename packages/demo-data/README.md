@@ -20,6 +20,9 @@ An AI provider must be configured before seeding — otherwise `classify()`/
 escalates, which proves nothing. The demo uses its own config: `demo/ai.yml`
 in the repo is copied to `<data dir>/demo-ai.yml` on first use and
 `MIND_AI_CONFIG` points at the copy, so your real `ai.yml` is never read.
+`MIND_CONFIG_DIR` points at `<data dir>/demo-config`, so the demo also gets
+its own API token, `sensitive.yml`, and settings instead of reading the
+operator's.
 The default provider is **ollama**, local and free:
 
 ```bash

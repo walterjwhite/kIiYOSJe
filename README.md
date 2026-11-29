@@ -273,6 +273,9 @@ in the repo, copied to `<data dir>/demo-ai.yml` on first use — which points at
 local Ollama, so the demo never reads your real `ai.yml` or sends signal text to
 a cloud provider you did not choose. To use a different provider for the demo,
 edit `<data dir>/demo-ai.yml` or set `MIND_AI_CONFIG` to any other `ai.yml`.
+The demo also gets its own config dir at `<data dir>/demo-config` (its own API
+token, `sensitive.yml`, and settings), so it never reads your real config or
+shares your production token — set `MIND_CONFIG_DIR` to point it elsewhere.
 `demo:seed` makes a real model call for every signal (classification, and
 another for each drafted reply) — roughly 25–30 round-trips across the three
 personas. On a CPU-only laptop expect several minutes, not seconds; a larger
@@ -292,7 +295,7 @@ on another one: `MIND_PORT=8799 npm run demo:serve`.
 Once `demo:serve` is up you can check it without VS Code:
 
 ```bash
-TOKEN=$(cat ~/.config/kIiYOSJe/mind/token)   # or $MIND_CONFIG_DIR/token
+TOKEN=$(cat ~/.data/kIiYOSJe/mind/demo-config/token)   # the demo's own token; or $MIND_CONFIG_DIR/token
 PORT=${MIND_PORT:-8787}
 curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT/queue"
 curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT/summary"

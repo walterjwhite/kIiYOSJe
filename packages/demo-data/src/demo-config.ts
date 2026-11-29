@@ -25,11 +25,36 @@ export function demoAiConfigPath(): string {
   return join(dataDir(), "demo-ai.yml");
 }
 
+/** Where the demo's config dir lives — its own token, sensitive.yml, and settings files. */
+export function demoConfigDir(): string {
+  return join(dataDir(), "demo-config");
+}
+
+/**
+ * Points MIND_CONFIG_DIR at the demo config dir unless the operator already
+ * chose one, so the demo never reads the real token, sensitive.yml, or
+ * credentials.yml — and the server creates a demo-local API token there.
+ */
+export function useDemoConfigDir(): string {
+  const chosen = process.env["MIND_CONFIG_DIR"];
+  if (chosen) return chosen;
+
+  const dir = demoConfigDir();
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  process.env["MIND_CONFIG_DIR"] = dir;
+  return dir;
+}
+
 /**
  * Points MIND_AI_CONFIG at the demo ai.yml unless the operator already chose
  * one, copying the template on first use. Returns the effective path.
  */
 export function useDemoAiConfig(): string {
+  // Config isolation comes first: everything else the demo reads or writes
+  // under the config dir (token, sensitive.yml, settings) lands in the demo
+  // copy, never the operator's.
+  useDemoConfigDir();
+
   const chosen = process.env["MIND_AI_CONFIG"];
   if (chosen) return chosen;
 
