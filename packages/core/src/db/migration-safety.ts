@@ -12,7 +12,7 @@
  * Rollback is restoring that copy (`release.md`), not a down-migration.
  */
 
-import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type Database from "better-sqlite3";
 
@@ -69,6 +69,18 @@ function appliedTimestamps(sqlite: Database.Database): number[] | null {
 
 const stamp = (now: Date) => now.toISOString().replace(/[:.]/g, "-");
 
+/** Pre-migration copies kept per `<from>-to-<to>` pair; older ones are pruned after each write. */
+const KEEP_PRE_MIGRATION_COPIES = 5;
+
+function prunePreMigrationCopies(backupDir: string, suffix: string): void {
+  const matching = readdirSync(backupDir)
+    .filter((name) => name.startsWith("pre-migration-") && name.endsWith(suffix))
+    .sort();
+  for (const name of matching.slice(0, Math.max(0, matching.length - KEEP_PRE_MIGRATION_COPIES))) {
+    rmSync(join(backupDir, name), { force: true });
+  }
+}
+
 /**
  * Throws SchemaTooNewError, or writes a copy and returns what is pending. Call before `migrate`.
  */
@@ -100,6 +112,11 @@ export function checkBeforeMigrating(
   try {
     sqlite.prepare("VACUUM INTO ?").run(backupPath);
     chmodSync(backupPath, 0o600);
+    try {
+      prunePreMigrationCopies(backupDir, `-${appliedKnown}-to-${journal.length}.db`);
+    } catch {
+      // Housekeeping only: a prune failure must not block the migration.
+    }
   } catch (err) {
     throw new Error(
       `Could not write a backup before migrating, so nothing was migrated: ${
