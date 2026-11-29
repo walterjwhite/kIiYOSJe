@@ -275,12 +275,17 @@ configured model (check `~/.config/kIiYOSJe/mind/ai.yml`) takes proportionally
 longer. Without a reachable model the seed still completes, but every signal
 falls back to a zero-confidence stub and escalates, which proves nothing.
 
+`demo:serve` listens on `MIND_PORT` (default 8787). If that port is already
+taken — for example by a mind server that is already running — start the demo
+on another one: `MIND_PORT=8799 npm run demo:serve`.
+
 Once `demo:serve` is up you can check it without VS Code:
 
 ```bash
 TOKEN=$(cat ~/.config/kIiYOSJe/mind/token)   # or $MIND_CONFIG_DIR/token
-curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/queue
-curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/summary
+PORT=${MIND_PORT:-8787}
+curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT/queue"
+curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT/summary"
 ```
 
 See `packages/demo-data/README.md` for details.

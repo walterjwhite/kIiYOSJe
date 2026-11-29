@@ -7,9 +7,10 @@
  * in Review for the operator to act on.
  */
 
-import type { PersonaScenario } from "../types.js";
+import { daysAgo, type PersonaScenario } from "../types.js";
 
-const START = new Date("2026-10-26T09:00:00.000Z");
+// Signals span atHour 0–9, so the historical era covers roughly the last two days.
+const START = daysAgo(2);
 
 export const engineerScenario: PersonaScenario = {
   id: "engineer",

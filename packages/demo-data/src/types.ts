@@ -20,6 +20,15 @@
 
 import type { NewSignal } from "@mind/core";
 
+/**
+ * A persona's historical-era start, relative to seed time. A fixed calendar
+ * date would leave every deadline in the past once real time moves on, so the
+ * demo would always open on stale escalations instead of fresh ones.
+ */
+export function daysAgo(days: number): Date {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+}
+
 export interface ScenarioSignal {
   /**
    * Offset from the scenario's start, in simulated hours. Determines
@@ -66,7 +75,7 @@ export interface PersonaScenario {
    * them without searching the directions tree.
    */
   directionFiles: string[];
-  /** Simulated start time for the historical era. Live signals land "now". */
+  /** Historical-era start (see `daysAgo`); live signals land "now". */
   startAt: Date;
   signals: ScenarioSignal[];
 }
