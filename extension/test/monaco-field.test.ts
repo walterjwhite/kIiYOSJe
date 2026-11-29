@@ -40,4 +40,11 @@ describe("inline Markdown field", () => {
   it("has a page script with no syntax error", () => {
     expect(() => new Function("post", MARKDOWN_FIELD_SCRIPT)).not.toThrow();
   });
+
+  it("routes copy, cut and paste through the extension host clipboard", () => {
+    // Monaco's own clipboard path uses navigator.clipboard, which a webview
+    // iframe cannot always reach; the page must ask the host instead.
+    expect(MARKDOWN_FIELD_SCRIPT).toContain("mdClipboard");
+    expect(MARKDOWN_FIELD_SCRIPT).toContain("executeEdits");
+  });
 });

@@ -126,6 +126,51 @@ export const MARKDOWN_FIELD_SCRIPT = `
     });
     editor.onDidChangeModelContent(changed);
     editor.addCommand(m.KeyMod.CtrlCmd | m.KeyCode.KeyS, save);
+    // Copy, cut and paste go through the extension host: a webview iframe
+    // cannot always reach navigator.clipboard, so the page asks and the
+    // host answers with an 'mdClipboard' message. The listener sits on the
+    // editor's container in the capture phase, ahead of Monaco's own
+    // clipboard handling, which is the part that fails here.
+    var clipSeq = 0;
+    var clipPending = {};
+    host.addEventListener('keydown', function (e) {
+      var op = null;
+      var k = e.key.toLowerCase();
+      if (e.ctrlKey || e.metaKey) {
+        if (!e.altKey && k === 'c') op = 'copy';
+        else if (!e.altKey && k === 'x') op = 'cut';
+        else if (!e.altKey && k === 'v') op = 'paste';
+        else if (e.key === 'Insert' && !e.shiftKey) op = 'copy';
+      } else if (e.key === 'Insert' && e.shiftKey) op = 'paste';
+      if (!op) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (op === 'paste') {
+        clipPending[++clipSeq] = 'paste';
+        post({ command: 'mdClipboard', op: 'paste', requestId: clipSeq });
+        return;
+      }
+      var sel = editor.getSelection();
+      if (!sel || sel.isEmpty()) return;
+      var model = editor.getModel();
+      clipPending[++clipSeq] = op === 'cut' ? sel : 'copy';
+      post({ command: 'mdClipboard', op: op, text: model ? model.getValueInRange(sel) : '', requestId: clipSeq });
+    }, true);
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!d || d.type !== 'mdClipboard') return;
+      var p = clipPending[d.requestId];
+      delete clipPending[d.requestId];
+      if (p === 'paste') {
+        editor.pushUndoStop();
+        editor.executeEdits('mind-paste', [{ range: editor.getSelection(), text: typeof d.text === 'string' ? d.text : '', forceMoveMarkers: true }]);
+        editor.pushUndoStop();
+      } else if (p && p !== 'copy') {
+        editor.pushUndoStop();
+        editor.executeEdits('mind-cut', [{ range: p, text: '', forceMoveMarkers: true }]);
+        editor.pushUndoStop();
+      }
+    });
     plain.hidden = true;
     host.hidden = false;
     editor.layout();
