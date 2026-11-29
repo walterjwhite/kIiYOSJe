@@ -1,9 +1,5 @@
+import { esc } from "./escape-html.js";
 import { formatTimestamp } from "./format.js";
-
-/** Escapes text for HTML content and double-quoted attributes. Local so this file needs no VS Code. */
-const esc = (s: string): string =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-  .replace(/'/g, "&#39;");
 
 export interface TimeSensitiveView {
   id: string;

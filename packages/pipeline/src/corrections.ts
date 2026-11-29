@@ -15,6 +15,7 @@
 import type { Db } from "@mind/core";
 import { actions, events, signals } from "@mind/core";
 import { and, eq, gte, inArray } from "drizzle-orm";
+import { clip } from "./clip.js";
 
 export type CorrectionKind = "edited" | "discarded" | "moved" | "unfiled";
 
@@ -37,11 +38,6 @@ export interface Correction {
 
 export const MAX_CORRECTION_CHARS = 300;
 const SUBJECT_CHARS = 120;
-
-const clip = (text: string, max: number): string => {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
-};
 
 /** Retention's marker is never sent to a model (`privacy-data.md` rule 2). */
 const redacted = (text: string | null | undefined): boolean =>

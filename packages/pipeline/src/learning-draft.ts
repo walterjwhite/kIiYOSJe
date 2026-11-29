@@ -26,6 +26,7 @@ import { stringify } from "yaml";
 import { z } from "zod";
 import type { DirectionDraft } from "./charter.js";
 import { toDirection } from "./charter.js";
+import { clip } from "./clip.js";
 import type { ModelTrace } from "./model.js";
 import { generateStructured } from "./model.js";
 import { neutralizeTags } from "./prompt-data.js";
@@ -49,11 +50,6 @@ export const MAX_HANDLED_SIGNALS = 8;
 const SUBJECT_CHARS = 120;
 const EXCERPT_CHARS = 300;
 const REPLY_CHARS = 300;
-
-const clip = (text: string, max: number): string => {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
-};
 
 /** The reply text of an action row, or null when its payload is unreadable. */
 function replyBody(payload: string): string | null {
