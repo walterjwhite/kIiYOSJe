@@ -50,8 +50,14 @@ export function snapshotDir(): string {
   return join(dataDir(), "snapshots");
 }
 
+/**
+ * The ai.yml the model config is read from and written to. `MIND_AI_CONFIG`
+ * names a different file — the same kind of override as MIND_DB_PATH or
+ * MIND_DIRECTIONS_DIR — which is how the demo points at its own ai.yml
+ * without touching the operator's. Unset, it is <config dir>/ai.yml.
+ */
 export function aiConfigPath(): string {
-  return join(configDir(), "ai.yml");
+  return process.env["MIND_AI_CONFIG"] ?? join(configDir(), "ai.yml");
 }
 
 export function statusPath(): string {
@@ -167,7 +173,8 @@ export function resume(): void {
  * Which provider to use for classification and drafting.
  *
  * Config lives at ~/.config/kIiYOSJe/mind/ai.yml (mode 600), read fresh on every
- * call — no server restart needed to switch providers or models. This file
+ * call — no server restart needed to switch providers or models. `MIND_AI_CONFIG`
+ * points at a different file instead (the demo uses its own). This file
  * is what the VS Code extension's "mind: Configure AI Provider" command
  * writes to, so toggling providers from the editor takes effect immediately
  * on the next signal.

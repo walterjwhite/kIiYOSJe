@@ -45,6 +45,8 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- `demo:seed` and `demo:serve` now run on the demo's own model config: the checked-in `demo/ai.yml` (local Ollama) is copied to `<data dir>/demo-ai.yml` and `MIND_AI_CONFIG` points at it, so the demo no longer reads the operator's real `ai.yml` or sends signal text to a configured cloud provider. `MIND_AI_CONFIG` overrides the path everywhere else too, the same way `MIND_DB_PATH` and `MIND_DIRECTIONS_DIR` do.
+- Nightly backups are named after the database they hold (`demo-<date>.db` for the demo database, `mind-<date>.db` for the real one) and rotation only counts backups of the same database, so a demo server sharing the data directory can no longer overwrite or evict the real backups.
 - `POST /signals` accepted only email-shaped `sender` values even though the
   pipeline's `NewSignal.sender` is a plain string used by non-mail adapters
   (SMS numbers, chat handles, PR authors). It now accepts any non-empty
