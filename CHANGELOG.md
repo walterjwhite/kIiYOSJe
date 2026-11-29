@@ -230,6 +230,7 @@ versions while the project is `0.x`).
 
 ### Added
 
+- The "Hardware for the demo" README note now frames the measured machine as the floor rather than the target: a hardware-class table shows what bigger machines unlock (8–14B and 30B+ quantized local models), the cost argument for local vs per-token API spend, and a pointer to `eval/cli.js --live` so reviewers can measure their own setup.
 - README gains a "Hardware for the demo" note under Requirements: the class of machine the demo timings were measured on (genericized) plus measured seed/test/build times, so reviewers can set expectations. The demo section now also says Directions can auto-disable during seeding (the learning loop working, not a bug) and quotes the measured seed duration; `demo/ai.yml` mentions the wait too.
 - The eval fixture set gains a `scanner` Direction and three security/scanner
   report cases, including a regression for the misclassification observed in

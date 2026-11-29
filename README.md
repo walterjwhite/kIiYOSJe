@@ -44,16 +44,40 @@ and the order to add them in.
 ### Hardware for the demo
 
 mind itself is light — the demo's cost is local model inference, and no
-discrete GPU is needed (Ollama runs on CPU/integrated graphics). Measured on
-a mid-range laptop (8-core/16-thread x86-64 CPU, 16 GB RAM, NVMe SSD):
+discrete GPU is needed (Ollama runs on CPU/integrated graphics). The numbers
+below were measured on a mid-range laptop (8-core/16-thread x86-64 CPU,
+16 GB RAM, integrated graphics, NVMe SSD). Treat that as the **floor, not
+the target**: most development machines are considerably stronger, and model
+quality scales directly with the hardware you give it.
+
+| Hardware class                                             | What it unlocks                                                                                                                                                                         |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mid-range laptop (the measured floor)                      | 3B-class models on CPU; seed ~6–7 min; the eval set's hard cases are mostly missed                                                                                                      |
+| Typical dev box — desktop CPU or mid-range GPU, 32 GB+ RAM | 8–14B-class quantized models; the project's own live runs show a larger classifier (`qwen3:8b`) doing markedly better on the hard fixtures than the smaller default                     |
+| Workstation or discrete GPU                                | 30B+ quantized models; the gap toward hosted-model quality narrows further — local still trails frontier cloud APIs on the hardest cases, but the margin shrinks every model generation |
+
+The economics favor local: a one-time hardware cost versus per-token API
+spend forever, and the capability curve keeps rising — a model that needed a
+server two years ago runs on a laptop today. `MIND_AI_CONFIG` remains the
+escape hatch when you want hosted latency or quality without the hardware.
+
+To measure your own setup instead of trusting anyone's table, run the live
+evaluation against your configured model:
+
+```bash
+node packages/pipeline/dist/eval/cli.js --live
+```
+
+It reports surface recall, precision, and false-absorb rate — the same
+numbers `STATUS.md` tracks — so "is my hardware good enough" has a measured
+answer, not a guess.
+
+Measured on the reference laptop:
 
 - `npm run demo:seed` — about 6–7 minutes for the full 30-signal seed on
   `qwen2.5:3b-instruct`
 - `npm test` — about 20 seconds (1,600+ tests)
 - `bash scripts/build-server.sh` — a few minutes including `npm install`
-
-Expect roughly proportional scaling with CPU inference speed; a hosted
-provider via `MIND_AI_CONFIG` removes the inference wait entirely.
 
 ## Contents
 
