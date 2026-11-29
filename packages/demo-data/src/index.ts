@@ -1,3 +1,4 @@
+export * from "./demo-config.js";
 export * from "./types.js";
 export * from "./replay.js";
 export * from "./personas/engineer.js";
