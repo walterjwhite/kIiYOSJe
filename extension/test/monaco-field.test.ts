@@ -47,4 +47,13 @@ describe("inline Markdown field", () => {
     expect(MARKDOWN_FIELD_SCRIPT).toContain("mdClipboard");
     expect(MARKDOWN_FIELD_SCRIPT).toContain("executeEdits");
   });
+
+  it("shims navigator.clipboard so context-menu and command pastes reach the bridge", () => {
+    // Right-click Cut/Copy/Paste and any Monaco command go through
+    // navigator.clipboard, not the keydown listener — the shim must replace it
+    // before the editor loads and resolve through the same mdClipboard replies.
+    expect(MARKDOWN_FIELD_SCRIPT).toContain("navigator, 'clipboard'");
+    expect(MARKDOWN_FIELD_SCRIPT).toContain("readText");
+    expect(MARKDOWN_FIELD_SCRIPT).toContain("writeText");
+  });
 });
