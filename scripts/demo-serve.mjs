@@ -3,45 +3,56 @@
 //
 // demo-serve — start the server against the demo database.
 //
-// Points the server at demo.db (a name the server treats as "no live
-// adapters"), long retention, the demo directions, an empty demo learnings
-// dir, the demo ai.yml (local Ollama), and a demo config dir — so nothing
-// real is read or written. MIND_PORT overrides the default 8787 when it is
-// already taken; MIND_AI_CONFIG, MIND_CONFIG_DIR, MIND_DATA_DIR and the
-// other MIND_* vars override the demo defaults the same way they do
+// Points the server at <data dir>/demo/ — its own data dir (demo.db, status,
+// snapshots, backups), config dir (token, ai.yml, settings), demo directions,
+// an empty demo learnings dir, and the demo ai.yml (local Ollama) — so
+// nothing real is read or written. MIND_PORT overrides the default 8787 when
+// it is already taken; MIND_AI_CONFIG, MIND_CONFIG_DIR, MIND_DATA_DIR, and
+// the other MIND_* vars override the demo defaults the same way they do
 // everywhere else.
 
 import { spawn } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DATA_DIR = process.env.MIND_DATA_DIR ?? join(homedir(), ".data", "kIiYOSJe", "mind");
+const BASE_DATA_DIR = process.env.MIND_DATA_DIR ?? join(homedir(), ".data", "kIiYOSJe", "mind");
+const DATA_DIR = basename(BASE_DATA_DIR) === "demo" ? BASE_DATA_DIR : join(BASE_DATA_DIR, "demo");
 
+process.env.MIND_DATA_DIR = DATA_DIR;
 process.env.MIND_DB_PATH = process.env.MIND_DB_PATH ?? join(DATA_DIR, "demo.db");
 process.env.MIND_RETENTION_DAYS = "36500";
 process.env.MIND_ADAPTERS = "none";
 process.env.MIND_DIRECTIONS_DIR = process.env.MIND_DIRECTIONS_DIR ?? resolve("directions/demo");
 process.env.MIND_LEARNINGS_DIR = process.env.MIND_LEARNINGS_DIR ?? resolve("learnings/demo");
+process.env.MIND_CONFIG_DIR = process.env.MIND_CONFIG_DIR ?? join(DATA_DIR, "config");
 
-// The demo gets its own config dir too, so it never reads the operator's
-// token, sensitive.yml, credentials.yml, or settings — the server creates a
-// demo-local API token on first start.
-process.env.MIND_CONFIG_DIR = process.env.MIND_CONFIG_DIR ?? join(DATA_DIR, "demo-config");
-
-// The demo runs on its own ai.yml — local Ollama by default — copied from
-// demo/ai.yml into the data dir on first use, so provider changes made from
-// the extension land outside the repo. An explicit MIND_AI_CONFIG wins.
-if (!process.env.MIND_AI_CONFIG) {
-  const target = join(DATA_DIR, "demo-ai.yml");
-  mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-  if (!existsSync(target)) copyFileSync(join(ROOT, "demo", "ai.yml"), target);
-  // It may hold an API key; the server refuses group/other-readable secret files.
-  chmodSync(target, 0o600);
-  process.env.MIND_AI_CONFIG = target;
+// One-time carry-over for state written before the demo got its own data
+// dir: demo.db, demo-ai.yml, and demo-config/ move into the new layout.
+const moved = (from, to) => {
+  if (existsSync(from) && !existsSync(to)) renameSync(from, to);
+};
+if (process.env.MIND_DB_PATH === join(DATA_DIR, "demo.db")) {
+  moved(join(BASE_DATA_DIR, "demo.db"), process.env.MIND_DB_PATH);
 }
+const AI_CONFIG = process.env.MIND_AI_CONFIG ?? join(process.env.MIND_CONFIG_DIR, "ai.yml");
+if (process.env.MIND_CONFIG_DIR === join(DATA_DIR, "config")) {
+  moved(join(BASE_DATA_DIR, "demo-config"), process.env.MIND_CONFIG_DIR);
+}
+if (!process.env.MIND_AI_CONFIG) {
+  moved(join(BASE_DATA_DIR, "demo-ai.yml"), AI_CONFIG);
+}
+
+// The demo runs on its own ai.yml — local Ollama by default — inside the
+// demo config dir on first use, so provider changes made from the extension
+// land outside the repo. An explicit MIND_AI_CONFIG wins.
+mkdirSync(dirname(AI_CONFIG), { recursive: true, mode: 0o700 });
+if (!existsSync(AI_CONFIG)) copyFileSync(join(ROOT, "demo", "ai.yml"), AI_CONFIG);
+// It may hold an API key; the server refuses group/other-readable secret files.
+chmodSync(AI_CONFIG, 0o600);
+process.env.MIND_AI_CONFIG = AI_CONFIG;
 
 const child = spawn("npm", ["run", "dev", "--workspace=packages/server"], {
   stdio: "inherit",

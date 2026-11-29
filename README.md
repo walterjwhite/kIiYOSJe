@@ -283,19 +283,22 @@ npm run demo:reset    # wipes the demo database
 ```
 
 `demo:seed` and `demo:serve` run on the demo's own model config — `demo/ai.yml`
-in the repo, copied to `<data dir>/demo-ai.yml` on first use — which points at
+in the repo, copied to `<data dir>/demo/config/ai.yml` on first use — which points at
 local Ollama, so the demo never reads your real `ai.yml` or sends signal text to
 a cloud provider you did not choose. To use a different provider for the demo,
-edit `<data dir>/demo-ai.yml` or set `MIND_AI_CONFIG` to any other `ai.yml`.
-The demo also gets its own config dir at `<data dir>/demo-config` (its own API
-token, `sensitive.yml`, and settings), so it never reads your real config or
-shares your production token — set `MIND_CONFIG_DIR` to point it elsewhere.
+edit `<data dir>/demo/config/ai.yml` or set `MIND_AI_CONFIG` to any other `ai.yml`.
+The demo also gets its own data dir at `<data dir>/demo/` — database,
+`status.json`, snapshots, and backups — and config dir at
+`<data dir>/demo/config/` (its own API token, `sensitive.yml`, and settings),
+so it never reads your real config, shares your production token, or mixes
+state with the real server — set `MIND_DATA_DIR`/`MIND_CONFIG_DIR` to point
+it elsewhere.
 `demo:seed` makes a real model call for every signal (classification, and
 another for each drafted reply) — roughly 25–30 round-trips across the three
 personas — about 6–7 minutes on the reference hardware
 ([Hardware for the demo](#hardware-for-the-demo)). On a
 CPU-only laptop expect several minutes, not seconds; a larger
-configured model (check `<data dir>/demo-ai.yml`) takes proportionally
+configured model (check `<data dir>/demo/config/ai.yml`) takes proportionally
 longer. Without a reachable model the seed still completes, but every signal
 falls back to a zero-confidence stub and escalates, which proves nothing.
 
@@ -316,7 +319,7 @@ on another one: `MIND_PORT=8799 npm run demo:serve`.
 Once `demo:serve` is up you can check it without VS Code:
 
 ```bash
-TOKEN=$(cat ~/.data/kIiYOSJe/mind/demo-config/token)   # the demo's own token; or $MIND_CONFIG_DIR/token
+TOKEN=$(cat ~/.data/kIiYOSJe/mind/demo/config/token)   # the demo's own token; or $MIND_CONFIG_DIR/token
 PORT=${MIND_PORT:-8787}
 curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT/queue"
 curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:$PORT/summary"
@@ -334,7 +337,7 @@ live source, which is how `demo:serve` keeps real mail and calendar events out
 of the demo database; the server applies the same lock whenever `MIND_DB_PATH`
 names `demo.db`.
 
-- `config/ai.yml` — provider, models, base URL, API key, and optionally `contextTokens` (see [Long messages](#long-messages)). `MIND_AI_CONFIG` names a different file instead; the demo uses its own (`demo/ai.yml`, copied to `<data dir>/demo-ai.yml`)
+- `config/ai.yml` — provider, models, base URL, API key, and optionally `contextTokens` (see [Long messages](#long-messages)). `MIND_AI_CONFIG` names a different file instead; the demo uses its own (`demo/ai.yml`, copied to `<data dir>/demo/config/ai.yml`)
 - `config/credentials.yml` — Google, Outlook, GitHub, and Google Messages
   bridge credentials, one or more accounts per source (mode 600, never
   committed)
@@ -356,7 +359,7 @@ names `demo.db`.
 - `config/directions/` — your Directions (see above)
 - `config/token` — API bearer token
 - `config/paused` — send kill-switch flag
-- `data/mind.db` — database; `data/demo.db` — demo database
+- `data/mind.db` — database; `data/demo/` — the demo's own data dir (`demo.db`, backups, snapshots, status) with its config in `data/demo/config/`
 - `data/backups/` — a copy of the database every 24 hours (`<db>-<date>.db`, named after the database — `mind-<date>.db` for the real one, `demo-<date>.db` for the demo — the 14 newest of each kept) and
   the copy taken before a migration (`pre-migration-*.db`, never rotated); `data/snapshots/` — named
   archives from `mind snapshot`
