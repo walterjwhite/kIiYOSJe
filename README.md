@@ -275,6 +275,11 @@ configured model (check `~/.config/kIiYOSJe/mind/ai.yml`) takes proportionally
 longer. Without a reachable model the seed still completes, but every signal
 falls back to a zero-confidence stub and escalates, which proves nothing.
 
+How many signals end up as proposed actions varies run to run — it is a real
+model making real decisions, so a seed can legitimately leave the Review
+queue nearly empty. `npm run demo:summary` shows what actually happened;
+the absorbed, escalated, and digest views are worth exploring either way.
+
 `demo:serve` listens on `MIND_PORT` (default 8787). If that port is already
 taken — for example by a mind server that is already running — start the demo
 on another one: `MIND_PORT=8799 npm run demo:serve`.
