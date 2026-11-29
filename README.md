@@ -492,6 +492,16 @@ Every route needs the bearer token (see [Host and Origin](#configuration)). Rout
   `/notifications`, `/display`, `/audio`, `/autolink`, `/focus`, `/triage`, `/meetings`, `/digest`,
   `/resilience`, `/sending`, `/decision`, `/sensitive`, `/clarify`, `/learning`.
 
+`POST /signals` ingests one signal from any source. Required body fields: `adapter`,
+`externalId`, `threadId` (string or null), `sender` (any non-empty string — an email
+address for mail, a phone number or username for other channels), `recipients`
+(string array), `kind`, `body`, `receivedAt` (ISO 8601), `urgencyHint` (number or
+null). Optional: `account`, `dedupeId`, `cc`, `bcc`, `subject`, `htmlBody`. A
+validation failure returns `422` with `{ "error": "invalid signal", "issues":
+[{ "path", "message" }] }`. Responses are `201` with the full ingest result
+(`disposition`, `signalId`, `thoughtId`, `actionId`, `reason`), or `200` with the
+same shape when the signal was a duplicate.
+
 `GET /stream/signals` and `GET /stream/events` are Server-Sent Events for other local
 programs (read-only, same bearer token, resume with `Last-Event-ID`, `?since=<ISO>`,
 `?omitBody=1`; on `/stream/events` also `?kindsOnly=1` and `?interval=<ms>`). The first consumer is a separate extension, Mind Knowledge, which keeps its own
