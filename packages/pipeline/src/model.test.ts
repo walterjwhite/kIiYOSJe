@@ -36,7 +36,8 @@ beforeAll(async () => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", () => {
-      const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const body = JSON.parse(raw || "{}") as {
         model?: string;
         response_format?: unknown;
       };
@@ -46,7 +47,9 @@ beforeAll(async () => {
         structured: body.response_format !== undefined,
       });
       const content = body.response_format
-        ? JSON.stringify(CLASSIFICATION)
+        ? raw.includes("return-invalid")
+          ? "this is not json"
+          : JSON.stringify(CLASSIFICATION)
         : "  The numbers land today.  ";
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(
@@ -106,6 +109,15 @@ describe("model transport", () => {
     expect(classify?.model).toBe("stub-classify");
     expect(classify?.auth).toBe("Bearer sk-test");
     expect(draft?.model).toBe("stub-draft");
+  });
+
+  it("rejects when the model's structured output fails the schema", async () => {
+    await expect(
+      generateStructured(ClassifierOutputSchema, {
+        system: "sys",
+        prompt: "return-invalid",
+      }),
+    ).rejects.toThrow();
   });
 
   it("reports a trace with provider, model, endpoint, timing and no message text", async () => {
