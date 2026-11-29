@@ -51,8 +51,17 @@ BASE="$(cd "$HERE/.." && pwd)"
 ROOT="$(cd "$BASE/../.." && pwd)"
 OUT="$ROOT/out"
 FRAMES="$BASE/frames"
-DEMO_DB="${MIND_DEMO_DB:-$HOME/.data/kIiYOSJe/mind/demo.db}"
-TOKEN_FILE="${MIND_TOKEN_FILE:-$HOME/.config/kIiYOSJe/mind/token}"
+# The demo keeps its own data dir — <data dir>/demo — with its config under
+# <data dir>/demo/config (see useDemoIsolation in packages/demo-data). Honor
+# MIND_DATA_DIR the same way, including a data dir already named "demo".
+DEMO_BASE="${MIND_DATA_DIR:-$HOME/.data/kIiYOSJe/mind}"
+if [[ "$(basename "$DEMO_BASE")" == "demo" ]]; then
+  DEMO_DATA_DIR="$DEMO_BASE"
+else
+  DEMO_DATA_DIR="$DEMO_BASE/demo"
+fi
+DEMO_DB="${MIND_DEMO_DB:-$DEMO_DATA_DIR/demo.db}"
+TOKEN_FILE="${MIND_TOKEN_FILE:-$DEMO_DATA_DIR/config/token}"
 SERVER_URL="${MIND_SERVER_URL:-http://127.0.0.1:8787}"
 
 SEED=0
@@ -247,10 +256,14 @@ if [[ "$USE_RUNNING" == "0" && "$REAL" == "1" ]]; then
   mkdir -p "$OUT" "$HOME/.data/kIiYOSJe/mind-demo"
   echo "==> starting a sample server on $SERVER_URL ($DEMO_DB)"
   npx tsc --build >/dev/null
-  # Its own data folder (status, logs, backups), so it never writes over your server's.
+  # Its own data folder (status, logs, backups), so it never writes over your
+  # server's — and the demo's own config, so it never reads your real token,
+  # ai.yml, or learnings.
   setsid env MIND_PORT="$DEMO_PORT" MIND_DB_PATH="$DEMO_DB" MIND_ADAPTERS=none \
     MIND_DATA_DIR="$HOME/.data/kIiYOSJe/mind-demo" MIND_DIRECTIONS_DIR="$ROOT/directions/demo" \
-    MIND_RETENTION_DAYS=36500 node packages/server/dist/main.js >"$OUT/server.log" 2>&1 &
+    MIND_CONFIG_DIR="$DEMO_DATA_DIR/config" MIND_AI_CONFIG="$DEMO_DATA_DIR/config/ai.yml" \
+    MIND_LEARNINGS_DIR="$ROOT/learnings/demo" MIND_RETENTION_DAYS=36500 \
+    node packages/server/dist/main.js >"$OUT/server.log" 2>&1 &
   SERVER_PID=$!
   STARTED_SERVER=1
 elif [[ "$USE_RUNNING" == "0" ]]; then

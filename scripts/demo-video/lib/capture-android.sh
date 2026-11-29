@@ -5,8 +5,8 @@
 #   ./capture-android.sh --reset
 #   ./capture-android.sh --server-url http://10.0.2.2:8787
 #
-# Pairing is started through the server API (the operator token is read from
-# ~/.config/kIiYOSJe/mind/token and never printed), then typed into the app.
+# Pairing is started through the server API (the demo token is read from
+# <data dir>/demo/config/token and never printed), then typed into the app.
 # Taps are located by visible text via uiautomator, not by coordinates.
 #
 # Produces:
@@ -96,8 +96,15 @@ sleep 3
 screenshot 12-android-pair
 
 if [[ "$PAIR" == "1" ]]; then
-  TOKEN_FILE="${MIND_TOKEN_FILE:-$HOME/.config/kIiYOSJe/mind/token}"
-  [[ -f "$TOKEN_FILE" ]] || { echo "error: no operator token at $TOKEN_FILE" >&2; exit 1; }
+  # The demo token lives in the demo's own config dir — <data dir>/demo/config.
+  DEMO_BASE="${MIND_DATA_DIR:-$HOME/.data/kIiYOSJe/mind}"
+  if [[ "$(basename "$DEMO_BASE")" == "demo" ]]; then
+    DEMO_DATA_DIR="$DEMO_BASE"
+  else
+    DEMO_DATA_DIR="$DEMO_BASE/demo"
+  fi
+  TOKEN_FILE="${MIND_TOKEN_FILE:-$DEMO_DATA_DIR/config/token}"
+  [[ -f "$TOKEN_FILE" ]] || { echo "error: no demo token at $TOKEN_FILE" >&2; exit 1; }
 
   pairing="$(curl -fsS -X POST \
     -H "Authorization: Bearer $(cat "$TOKEN_FILE")" \

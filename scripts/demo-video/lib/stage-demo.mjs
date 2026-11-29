@@ -5,7 +5,7 @@
  * demo.db. Every row it writes has an id starting with "stage-", and `prepare`
  * removes the previous ones first, so it can be run before every take.
  *
- *   MIND_DB_PATH=~/.data/kIiYOSJe/mind/demo.db node stage-demo.mjs prepare
+ *   MIND_DB_PATH=~/.data/kIiYOSJe/mind/demo/demo.db node stage-demo.mjs prepare
  *   ... stage-demo.mjs urgent      an urgent signal arrives (Focus mode shot)
  *   ... stage-demo.mjs call        a model call starts (Model Trace "Running now")
  *   ... stage-demo.mjs call-done   that call ends

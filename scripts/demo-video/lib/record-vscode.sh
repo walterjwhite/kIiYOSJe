@@ -124,8 +124,15 @@ if [[ -z "$ext_pkg" ]] || ! grep -q "\"$needs_cmd\"" "$ext_pkg"; then
   exit 1
 fi
 
-# The director reads its file beside the API token (demo-director.ts).
-DIRECTOR_FILE="$(dirname "${MIND_TOKEN_FILE:-${MIND_CONFIG_DIR:-$HOME/.config/kIiYOSJe/mind}/token}")/demo-director.json"
+# The director reads its file beside the API token (demo-director.ts). The
+# demo token lives in the demo's own config dir — <data dir>/demo/config.
+DEMO_BASE="${MIND_DATA_DIR:-$HOME/.data/kIiYOSJe/mind}"
+if [[ "$(basename "$DEMO_BASE")" == "demo" ]]; then
+  DEMO_DATA_DIR="$DEMO_BASE"
+else
+  DEMO_DATA_DIR="$DEMO_BASE/demo"
+fi
+DIRECTOR_FILE="$(dirname "${MIND_TOKEN_FILE:-${MIND_CONFIG_DIR:-$DEMO_DATA_DIR/config}/token}")/demo-director.json"
 ACK_FILE="${DIRECTOR_FILE%.json}.ack"
 SEQ="$(date +%s)"
 ACK_WAIT=5             # seconds to wait for the director to confirm a shot
