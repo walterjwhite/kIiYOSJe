@@ -124,6 +124,45 @@ describe("checkBeforeMigrating", () => {
     expect(readFileSync(file).equals(before)).toBe(true);
   });
 
+  it("keeps only the newest few copies per migration pair", () => {
+    const dir = tempDir();
+    const sqlite = databaseAt(join(dir, "old.db"), partialDir(total - 1));
+    const backups = join(dir, "backups");
+    mkdirSync(backups);
+    const suffix = `-${total - 1}-to-${total}.db`;
+    for (let i = 1; i <= 6; i++) {
+      writeFileSync(
+        join(backups, `pre-migration-2026-01-0${i}T00-00-00-000Z${suffix}`),
+        "old copy",
+      );
+    }
+    // Decoys: a different migration pair and a non-backup name must survive.
+    writeFileSync(
+      join(backups, `pre-migration-2026-01-01T00-00-00-000Z-${total - 2}-to-${total}.db`),
+      "other pair",
+    );
+    writeFileSync(join(backups, "mind-2026-01-01.db"), "nightly");
+
+    const check = checkBeforeMigrating(
+      sqlite,
+      MIGRATIONS_DIR,
+      backups,
+      new Date("2026-11-25T10:00:00Z"),
+    );
+    expect(check.backupPath).not.toBeNull();
+
+    const kept = readdirSync(backups).filter((f) => f.endsWith(suffix));
+    expect(kept).toHaveLength(5);
+    expect(kept).toContain(`pre-migration-2026-11-25T10-00-00-000Z${suffix}`);
+    // The two oldest were pruned; the rest of the pair and the decoys remain.
+    expect(kept).not.toContain(`pre-migration-2026-01-01T00-00-00-000Z${suffix}`);
+    expect(kept).not.toContain(`pre-migration-2026-01-02T00-00-00-000Z${suffix}`);
+    expect(readdirSync(backups)).toContain(
+      `pre-migration-2026-01-01T00-00-00-000Z-${total - 2}-to-${total}.db`,
+    );
+    expect(readdirSync(backups)).toContain("mind-2026-01-01.db");
+  });
+
   it("migrates nothing when the copy cannot be written", () => {
     const dir = tempDir();
     const sqlite = databaseAt(join(dir, "old.db"), partialDir(total - 1));
