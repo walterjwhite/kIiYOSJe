@@ -21,7 +21,7 @@ import {
   modelReasoningEffort,
   modelTemperature,
 } from "@mind/core";
-import { generateObject, generateText, type LanguageModel } from "ai";
+import { generateText, type LanguageModel, Output } from "ai";
 import { z } from "zod";
 import { acpAgent, acpPrompt } from "./acp.js";
 import { type CallPriority, currentPriority, currentSignalId } from "./call-queue.js";
@@ -217,18 +217,18 @@ export async function generateStructured<T>(
       }
       // maxRetries 0: retrying is the resilience policy's job, not the SDK's, so
       // the count, the backoff, and the circuit breaker are the operator's settings.
-      const { object, usage } = await generateObject({
+      const { output, usage } = await generateText({
         model: await httpModel(model),
-        schema,
         system: request.system,
         prompt: request.prompt,
+        output: Output.object({ schema }),
         ...samplingOptions(model),
         abortSignal: signal,
         maxRetries: 0,
       });
       return {
-        value: object as T,
-        responseChars: JSON.stringify(object).length,
+        value: output as T,
+        responseChars: JSON.stringify(output).length,
         inputTokens: usage?.inputTokens,
         outputTokens: usage?.outputTokens,
       };
