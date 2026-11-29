@@ -104,6 +104,30 @@ export const MARKDOWN_FIELD_SCRIPT = `
 
   var base = field.getAttribute('data-base');
   if (!base) return;
+  // Monaco reaches the clipboard through navigator.clipboard for every path —
+  // keyboard, context menu, commands — and a webview iframe cannot always use
+  // the real one, so the property is replaced before the editor loads and its
+  // calls are routed through the same 'mdClipboard' bridge. clipPending holds
+  // either a keydown operation ('paste', 'copy', or a cut Range) or a { resolve }
+  // for a shim promise.
+  var clipSeq = 0;
+  var clipPending = {};
+  function clipAsk(op, text) {
+    return new Promise(function (resolve) {
+      var id = ++clipSeq;
+      clipPending[id] = { resolve: resolve };
+      post({ command: 'mdClipboard', op: op, text: text, requestId: id });
+    });
+  }
+  try {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: function (t) { return clipAsk('copy', String(t)).then(function () {}); },
+        readText: function () { return clipAsk('paste').then(function (t) { return typeof t === 'string' ? t : ''; }); }
+      }
+    });
+  } catch (e) { /* keep the real clipboard if it cannot be replaced */ }
   function start() {
     var m = globalThis.mindMonaco;
     if (!m) return;
@@ -130,9 +154,8 @@ export const MARKDOWN_FIELD_SCRIPT = `
     // cannot always reach navigator.clipboard, so the page asks and the
     // host answers with an 'mdClipboard' message. The listener sits on the
     // editor's container in the capture phase, ahead of Monaco's own
-    // clipboard handling, which is the part that fails here.
-    var clipSeq = 0;
-    var clipPending = {};
+    // clipboard handling, which is the part that fails here. The
+    // navigator.clipboard shim above covers the context menu and commands.
     host.addEventListener('keydown', function (e) {
       var op = null;
       var k = e.key.toLowerCase();
@@ -161,6 +184,7 @@ export const MARKDOWN_FIELD_SCRIPT = `
       if (!d || d.type !== 'mdClipboard') return;
       var p = clipPending[d.requestId];
       delete clipPending[d.requestId];
+      if (p && typeof p.resolve === 'function') { p.resolve(d.text); return; }
       if (p === 'paste') {
         editor.pushUndoStop();
         editor.executeEdits('mind-paste', [{ range: editor.getSelection(), text: typeof d.text === 'string' ? d.text : '', forceMoveMarkers: true }]);
