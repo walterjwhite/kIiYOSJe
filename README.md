@@ -41,9 +41,23 @@ belonging to the same person — a signal records which account it came from,
 and a reply leaves from that account. [LIVE.md](LIVE.md) has the setup
 and the order to add them in.
 
+### Hardware for the demo
+
+mind itself is light — the demo's cost is local model inference, and no
+discrete GPU is needed (Ollama runs on CPU/integrated graphics). Measured on
+a mid-range laptop (8-core/16-thread x86-64 CPU, 16 GB RAM, NVMe SSD):
+
+- `npm run demo:seed` — about 6–7 minutes for the full 30-signal seed on
+  `qwen2.5:3b-instruct`
+- `npm test` — about 20 seconds (1,600+ tests)
+- `bash scripts/build-server.sh` — a few minutes including `npm install`
+
+Expect roughly proportional scaling with CPU inference speed; a hosted
+provider via `MIND_AI_CONFIG` removes the inference wait entirely.
+
 ## Contents
 
-- [Requirements](#requirements)
+- [Requirements](#requirements) (including [Hardware for the demo](#hardware-for-the-demo))
 - [1. Install, build, and start](#1-install-build-and-start)
 - [2. Run it in the foreground (optional)](#2-run-it-in-the-foreground-optional)
 - [3. Install the VS Code extension](#3-install-the-vs-code-extension)
@@ -278,10 +292,17 @@ token, `sensitive.yml`, and settings), so it never reads your real config or
 shares your production token — set `MIND_CONFIG_DIR` to point it elsewhere.
 `demo:seed` makes a real model call for every signal (classification, and
 another for each drafted reply) — roughly 25–30 round-trips across the three
-personas. On a CPU-only laptop expect several minutes, not seconds; a larger
+personas — about 6–7 minutes on the reference hardware
+([Hardware for the demo](#hardware-for-the-demo)). On a
+CPU-only laptop expect several minutes, not seconds; a larger
 configured model (check `<data dir>/demo-ai.yml`) takes proportionally
 longer. Without a reachable model the seed still completes, but every signal
 falls back to a zero-confidence stub and escalates, which proves nothing.
+
+Directions can also disable themselves during the seed: when the simulated
+operator overrides a direction's drafts often enough, the auto-disable rule
+fires and the learning loop may propose a fix. That is the system working,
+not a broken demo — check the Directions table and Learnings afterwards.
 
 How many signals end up as proposed actions varies run to run — it is a real
 model making real decisions, so a seed can legitimately leave the Review

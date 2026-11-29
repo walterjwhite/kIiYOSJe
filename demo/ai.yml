@@ -8,6 +8,9 @@
 # Local Ollama is the default: free, and nothing leaves the machine. Pull the
 # model once with `ollama pull qwen2.5:3b-instruct` (~2 GB).
 #
+# Seeding makes a real model call per signal — expect several minutes for the
+# full demo on this 3B model (see "Hardware for the demo" in the README).
+#
 # To use a different provider for the demo, either edit the demo copy at
 # <data dir>/demo-ai.yml, or point MIND_AI_CONFIG at any other ai.yml —
 # the same override as MIND_DB_PATH or MIND_DIRECTIONS_DIR.
