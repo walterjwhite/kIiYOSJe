@@ -47,14 +47,15 @@ async function main(): Promise<number> {
   // The shared call queue unrefs its wait timer so a queued call cannot keep a
   // server alive on shutdown (call-queue.ts). This process is short-lived and
   // has no other pending work while it waits, so without a held handle Node
-  // exits 13 mid-run once calls start queueing. Keep the loop alive ourselves.
-  const keepAlive = setInterval(() => undefined, 1_000);
+  // exits 13 mid-run once calls start queueing. Hold the loop for the run.
+  const { holdModelCallEventLoop } = await import("../resilience.js");
+  const releaseEventLoop = holdModelCallEventLoop();
   try {
     const report = await runEval(fixtures, { live: args.has("--live") });
     process.stdout.write(args.has("--json") ? formatJson(report) : formatReport(report));
     return report.metrics.failures.length > 0 || report.metrics.gateViolations > 0 ? 1 : 0;
   } finally {
-    clearInterval(keepAlive);
+    releaseEventLoop();
   }
 }
 

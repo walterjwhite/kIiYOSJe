@@ -215,6 +215,17 @@ export async function withResilience<T>(
   }
 }
 
+/**
+ * Keep this process alive while model calls wait in the shared queue. The
+ * queue unrefs its wait timer so a queued call cannot keep a server alive on
+ * shutdown; a short-lived CLI (demo seed, eval) has nothing else holding the
+ * event loop and exits 13 mid-run once calls start queueing. Call this for
+ * the duration of such a run and invoke the returned function when it ends.
+ */
+export function holdModelCallEventLoop(): () => void {
+  return queue.holdEventLoop();
+}
+
 export interface ResilienceState {
   readonly circuit: "closed" | "open" | "half-open" | "isolated";
   readonly running: number;
