@@ -3,18 +3,18 @@
  * Uses an in-memory database — no file I/O, no migration folder dependency.
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { eq } from "drizzle-orm";
-import { mkdtempSync, unlinkSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
-import { notificationsConfigPath, displaySettingsPath } from "@mind/core";
+import { displaySettingsPath, notificationsConfigPath } from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
+import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApp } from "./app.js";
 
 // Point to core's migrations
