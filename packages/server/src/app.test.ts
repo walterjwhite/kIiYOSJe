@@ -375,6 +375,53 @@ describe("/signals (list + reclassify)", () => {
     expect(body.reason.length).toBeGreaterThan(0);
   });
 
+  it("accepts a non-email sender for non-mail adapters", async () => {
+    const db = openTestDb();
+    const app = buildApp(db, new AdapterRegistry());
+    const token = auth.getToken();
+
+    const res = await app.request("/signals", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        adapter: "test",
+        externalId: "ingress-sms-1",
+        threadId: null,
+        sender: "+15551234567",
+        recipients: ["+15557654321"],
+        kind: "sms",
+        body: "Running 10 min late",
+        receivedAt: new Date().toISOString(),
+        urgencyHint: null,
+      }),
+    });
+
+    expect(res.status).toBe(201);
+  });
+
+  it("returns a sanitized error for an invalid ingest body", async () => {
+    const db = openTestDb();
+    const app = buildApp(db, new AdapterRegistry());
+    const token = auth.getToken();
+
+    const res = await app.request("/signals", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ adapter: "test" }),
+    });
+
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.error).toBeTruthy();
+    expect(JSON.stringify(body)).not.toContain("ZodError");
+  });
+
   it("lists signals and reclassifies one to a different direction", async () => {
     const db = openTestDb();
     const adapters = new AdapterRegistry();
