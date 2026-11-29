@@ -45,6 +45,7 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Nightly backups are named after the database they hold (`demo-<date>.db` for the demo database, `mind-<date>.db` for the real one) and rotation only counts backups of the same database, so a demo server sharing the data directory can no longer overwrite or evict the real backups.
 - `npm run demo:seed` (and `mind demo`) could exit mid-run with code 13 once
   model calls started queueing: the shared call queue unrefs its wait timer so
   a queued call cannot keep a server alive on shutdown, and the short-lived
