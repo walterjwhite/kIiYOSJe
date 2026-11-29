@@ -268,10 +268,15 @@ npm run demo:summary  # prints what happened
 npm run demo:reset    # wipes the demo database
 ```
 
+`demo:seed` and `demo:serve` run on the demo's own model config — `demo/ai.yml`
+in the repo, copied to `<data dir>/demo-ai.yml` on first use — which points at
+local Ollama, so the demo never reads your real `ai.yml` or sends signal text to
+a cloud provider you did not choose. To use a different provider for the demo,
+edit `<data dir>/demo-ai.yml` or set `MIND_AI_CONFIG` to any other `ai.yml`.
 `demo:seed` makes a real model call for every signal (classification, and
 another for each drafted reply) — roughly 25–30 round-trips across the three
 personas. On a CPU-only laptop expect several minutes, not seconds; a larger
-configured model (check `~/.config/kIiYOSJe/mind/ai.yml`) takes proportionally
+configured model (check `<data dir>/demo-ai.yml`) takes proportionally
 longer. Without a reachable model the seed still completes, but every signal
 falls back to a zero-confidence stub and escalates, which proves nothing.
 
@@ -300,7 +305,7 @@ live source, which is how `demo:serve` keeps real mail and calendar events out
 of the demo database; the server applies the same lock whenever `MIND_DB_PATH`
 names `demo.db`.
 
-- `config/ai.yml` — provider, models, base URL, API key, and optionally `contextTokens` (see [Long messages](#long-messages))
+- `config/ai.yml` — provider, models, base URL, API key, and optionally `contextTokens` (see [Long messages](#long-messages)). `MIND_AI_CONFIG` names a different file instead; the demo uses its own (`demo/ai.yml`, copied to `<data dir>/demo-ai.yml`)
 - `config/credentials.yml` — Google, Outlook, GitHub, and Google Messages
   bridge credentials, one or more accounts per source (mode 600, never
   committed)
@@ -323,7 +328,7 @@ names `demo.db`.
 - `config/token` — API bearer token
 - `config/paused` — send kill-switch flag
 - `data/mind.db` — database; `data/demo.db` — demo database
-- `data/backups/` — a copy of the database every 24 hours (`mind-<date>.db`, the 14 newest kept) and
+- `data/backups/` — a copy of the database every 24 hours (`<db>-<date>.db`, named after the database — `mind-<date>.db` for the real one, `demo-<date>.db` for the demo — the 14 newest of each kept) and
   the copy taken before a migration (`pre-migration-*.db`, never rotated); `data/snapshots/` — named
   archives from `mind snapshot`
 - `data/eval-candidates.json` — fixture candidates for the evaluation (see Evaluation)
@@ -331,6 +336,7 @@ names `demo.db`.
   summary (`summary.wav`) and the text it was made from
 
 Environment overrides: `MIND_AI_PROVIDER`, `MIND_AI_API_KEY`, `MIND_AI_BASE_URL`,
+`MIND_AI_CONFIG` (path to a different `ai.yml`; unset means `config/ai.yml`),
 `MIND_CLASSIFY_MODEL`, `MIND_DRAFT_MODEL`, `MIND_CONTEXT_TOKENS`, `MIND_RETENTION_DAYS`,
 `MIND_SEND_ENABLED`, `MIND_MAILBOX_WRITE_ENABLED`, `MIND_LOG_LEVEL`, `MIND_DIRECTIONS_DIR`, `MIND_DB_PATH`,
 `MIND_ADAPTERS` (set it to `none` to start no live source), `MIND_LEARNINGS_DIR`,
@@ -485,6 +491,16 @@ Every route needs the bearer token (see [Host and Origin](#configuration)). Rout
 - `/admin`: `POST /pause`, `/resume`, `/shutdown`, `GET /status`, and `GET|PUT` for `/ai-config`,
   `/notifications`, `/display`, `/audio`, `/autolink`, `/focus`, `/triage`, `/meetings`, `/digest`,
   `/resilience`, `/sending`, `/decision`, `/sensitive`, `/clarify`, `/learning`.
+
+`POST /signals` ingests one signal from any source. Required body fields: `adapter`,
+`externalId`, `threadId` (string or null), `sender` (any non-empty string — an email
+address for mail, a phone number or username for other channels), `recipients`
+(string array), `kind`, `body`, `receivedAt` (ISO 8601), `urgencyHint` (number or
+null). Optional: `account`, `dedupeId`, `cc`, `bcc`, `subject`, `htmlBody`. A
+validation failure returns `422` with `{ "error": "invalid signal", "issues":
+[{ "path", "message" }] }`. Responses are `201` with the full ingest result
+(`disposition`, `signalId`, `thoughtId`, `actionId`, `reason`), or `200` with the
+same shape when the signal was a duplicate.
 
 `GET /stream/signals` and `GET /stream/events` are Server-Sent Events for other local
 programs (read-only, same bearer token, resume with `Last-Event-ID`, `?since=<ISO>`,

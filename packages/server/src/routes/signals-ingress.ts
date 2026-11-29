@@ -41,7 +41,7 @@ const NewSignalSchema = z.object({
   externalId: z.string(),
   dedupeId: z.string().optional(),
   threadId: z.string().nullable(),
-  sender: z.string().email(),
+  sender: z.string().min(1),
   recipients: z.array(z.string()),
   cc: z.array(z.string()).optional(),
   bcc: z.array(z.string()).optional(),
@@ -70,18 +70,34 @@ const RANGE_HOURS: Record<string, number> = {
 export function signalsRouter(db: Db, adapters: AdapterRegistry) {
   const app = new Hono();
 
-  app.post("/", zValidator("json", NewSignalSchema), async (c) => {
-    const raw = c.req.valid("json");
-    const signal: NewSignal = {
-      ...raw,
-      receivedAt: new Date(raw.receivedAt),
-    };
+  app.post(
+    "/",
+    zValidator("json", NewSignalSchema, (result, c) => {
+      if (result.success) return;
+      return c.json(
+        {
+          error: "invalid signal",
+          issues: result.error.issues.map((issue) => ({
+            path: issue.path.join("."),
+            message: issue.message,
+          })),
+        },
+        422,
+      );
+    }),
+    async (c) => {
+      const raw = c.req.valid("json");
+      const signal: NewSignal = {
+        ...raw,
+        receivedAt: new Date(raw.receivedAt),
+      };
 
-    // Full result, not just the disposition: callers can follow the ids to
-    // the signal, Thought, and proposed action without a second request.
-    const result = await ingest(db, signal, adapters);
-    return c.json(result, result.disposition === "duplicate" ? 200 : 201);
-  });
+      // Full result, not just the disposition: callers can follow the ids to
+      // the signal, Thought, and proposed action without a second request.
+      const result = await ingest(db, signal, adapters);
+      return c.json(result, result.disposition === "duplicate" ? 200 : 201);
+    },
+  );
 
   // GET /signals?range=1h|4h|12h|today|7d|30d|all&directionId=&adapter=&account=
   // &thoughtId=<goal id> limits it to the signals linked to that goal.

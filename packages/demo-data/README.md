@@ -17,18 +17,18 @@ directions outside `directions/demo/`.
 
 An AI provider must be configured before seeding — otherwise `classify()`/
 `draft()` fall back to a zero-confidence stub and every signal just
-escalates, which proves nothing. The default provider is **ollama**, local
-and free:
+escalates, which proves nothing. The demo uses its own config: `demo/ai.yml`
+in the repo is copied to `<data dir>/demo-ai.yml` on first use and
+`MIND_AI_CONFIG` points at the copy, so your real `ai.yml` is never read.
+The default provider is **ollama**, local and free:
 
 ```bash
 ollama serve                        # if not already running
 ollama pull qwen2.5:3b-instruct      # ~2GB, first time only
 ```
 
-No further configuration needed — `~/.config/kIiYOSJe/mind/ai.yml` defaults to
-`provider: ollama` pointed at `http://localhost:11434/v1`. To use a cloud
-provider instead, run the **mind: Configure AI Provider** command in VS
-Code, or write the file directly (see `packages/core/src/config.ts`).
+To seed against a different provider, edit `<data dir>/demo-ai.yml` or set
+`MIND_AI_CONFIG` to any other `ai.yml` before running `demo:seed`.
 
 Seeding calls a real model once per signal for classification and again for
 any drafted reply — expect roughly 25–30 real model round-trips across all

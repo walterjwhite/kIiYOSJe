@@ -13,6 +13,7 @@ import { join } from "node:path";
 import type { Db } from "@mind/core";
 import { dataDir, openDb } from "@mind/core";
 import { ensureFallbackDirection, holdModelCallEventLoop } from "@mind/pipeline";
+import { useDemoAiConfig } from "./demo-config.js";
 import { devsecopsScenario } from "./personas/devsecops.js";
 import { engineerScenario } from "./personas/engineer.js";
 import { pmScenario } from "./personas/pm.js";
@@ -86,6 +87,10 @@ export async function seedDemo(
   // would inject them into demo prompts. directionsRoot is <root>/directions,
   // so the demo learnings live beside it at <root>/learnings/demo.
   process.env["MIND_LEARNINGS_DIR"] ??= join(directionsRoot, "..", "learnings", "demo");
+
+  // Same for the model config: the demo runs on its own ai.yml (local Ollama)
+  // unless the operator pointed MIND_AI_CONFIG somewhere else.
+  useDemoAiConfig();
 
   // Every ingest() queues real model calls; once they start waiting on the
   // per-minute window or a provider pause, the queue's unref'd wait timer is
