@@ -60,6 +60,7 @@ const host = vi.hoisted(() => {
     infos: [] as string[],
     nextInput: undefined as string | undefined,
     nextFolder: undefined as string | undefined,
+    clipboardText: "",
     warnings: [] as Array<{ message: string; items: string[] }>,
     errors: [] as string[],
     opened: [] as string[],
@@ -203,7 +204,15 @@ const host = vi.hoisted(() => {
           state.commands.push(id);
         },
       },
-      env: { openExternal: async () => true },
+      env: {
+        openExternal: async () => true,
+        clipboard: {
+          writeText: async (text: string) => {
+            state.clipboardText = text;
+          },
+          readText: async () => state.clipboardText,
+        },
+      },
       Uri: {
         parse: (value: string) => value,
         file: (fsPath: string) => ({ fsPath, toString: () => `file://${fsPath}` }),
@@ -1794,6 +1803,39 @@ describe("goal details: description and dates", () => {
     );
     send({ command: "refresh" });
     await waitFor(() => !host.state.html.includes("Saved text"), "the old text gone");
+  });
+
+  it("bridges the Markdown editor's clipboard through the extension host", async () => {
+    db.insert(thoughts).values({ id: "clip-goal", title: "Clip goal", state: "goal" }).run();
+    GoalDetailPanel.show("clip-goal");
+    await waitFor(() => host.state.html.includes("data-md-field"), "the inline editor");
+
+    // Copy and cut: the page sends the selected text, the host writes it.
+    send({ command: "mdClipboard", op: "copy", text: "selected text", requestId: 1 });
+    await waitFor(() => host.state.clipboardText === "selected text", "the copied text");
+    send({ command: "mdClipboard", op: "cut", text: "cut text", requestId: 2 });
+    await waitFor(() => host.state.clipboardText === "cut text", "the cut text");
+
+    // Paste: the host reads the clipboard and answers with the text.
+    host.state.clipboardText = "pasted line";
+    send({ command: "mdClipboard", op: "paste", requestId: 3 });
+    await waitFor(
+      () =>
+        host.state.posts.some(
+          (m) =>
+            (m as { type?: string; requestId?: number; text?: string }).type === "mdClipboard" &&
+            (m as { requestId?: number }).requestId === 3 &&
+            (m as { text?: string }).text === "pasted line",
+        ),
+      "the paste reply",
+    );
+    // Copy and cut also get a reply so the page can drop the pending request.
+    await waitFor(
+      () =>
+        host.state.posts.filter((m) => (m as { type?: string }).type === "mdClipboard").length ===
+        3,
+      "all clipboard replies",
+    );
   });
 
   it("sets a review date from the day choices and clears it", async () => {

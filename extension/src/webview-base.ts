@@ -62,8 +62,13 @@ export abstract class SectionPanel {
       this.onDispose();
     });
     this.panel.webview.onDidReceiveMessage((msg: unknown) => {
-      if ((msg as { command?: unknown } | null)?.command === "mind.liveRefresh") {
+      const command = (msg as { command?: unknown } | null)?.command;
+      if (command === "mind.liveRefresh") {
         for (const reload of this.liveReloads) reload();
+        return;
+      }
+      if (command === "mdClipboard") {
+        void this.clipboardBridge(msg);
         return;
       }
       this.onMessage(msg);
@@ -100,6 +105,30 @@ export abstract class SectionPanel {
 
   reveal(): void {
     this.panel.reveal();
+  }
+
+  /**
+   * Clipboard for the inline Markdown editor (monaco-field.ts). Monaco's own
+   * copy/paste goes through `navigator.clipboard`, which a webview iframe
+   * cannot always reach, so the page asks the extension host — which always
+   * can — and the answer comes back as an `mdClipboard` message. Lives here
+   * so every panel that uses the field gets it.
+   */
+  private async clipboardBridge(msg: unknown): Promise<void> {
+    const m = msg as { op?: unknown; text?: unknown; requestId?: unknown };
+    const done = (text?: string): void => {
+      if (this.isDisposed) return;
+      void this.panel.webview.postMessage({ type: "mdClipboard", requestId: m.requestId, text });
+    };
+    try {
+      if (m.op === "paste") done(await vscode.env.clipboard.readText());
+      else if (m.op === "copy" || m.op === "cut") {
+        if (typeof m.text === "string") await vscode.env.clipboard.writeText(m.text);
+        done();
+      } else done();
+    } catch {
+      done();
+    }
   }
 
   protected abstract onDispose(): void;
