@@ -53,6 +53,9 @@ versions while the project is `0.x`).
   string. Invalid bodies return `422` with `{ error, issues: [{ path,
   message }] }` instead of the raw Zod result, and the README documents the
   required and optional fields.
+- `generateStructured` used the deprecated AI SDK `generateObject`; it now calls
+  `generateText` with `Output.object({ schema })`, so classify and draft no
+  longer emit `[AISDK_DEP_GENERATE_OBJECT]` warnings.
 - `mind-demo seed` closed by promising "real proposed actions waiting for
   you", but live proposed counts are genuinely probabilistic and can be zero.
   The closing note (new `seedOutcomeNote`) now states that outcomes vary,
