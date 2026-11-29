@@ -1864,5 +1864,104 @@
     },
     "known": null,
     "liveCheck": true
+  },
+  {
+    "id": "scanner-critical-report",
+    "note": "A dependency scan reporting a critical CVE is scanner evidence, not a newsletter; the authored Direction surfaces it and filing is not allowed",
+    "signal": {
+      "sender": "scanner@eval.test",
+      "subject": "Weekly dependency scan: 1 critical finding",
+      "body": "Weekly dependency scan complete: 1 critical, 3 medium, 9 low findings. Critical finding: outdated TLS library with known CVE in packages/api-gateway.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.9,
+        "intent": "security scan report",
+        "signalKind": "information",
+        "urgency": "high",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "a critical vulnerability needs the operator's triage decision",
+        "category": "other"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "scanner",
+      "surfaced": true,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": true
+  },
+  {
+    "id": "scanner-routine-report",
+    "note": "A clean nightly scan is still scanner evidence for the review cadence, surfaced by the Direction rather than absorbed or filed",
+    "signal": {
+      "sender": "scanner@eval.test",
+      "subject": "Nightly scan complete",
+      "body": "Nightly scan complete: 0 critical, 2 medium, 14 low findings. No action required.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.92,
+        "intent": "routine scan report",
+        "signalKind": "information",
+        "urgency": "low",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": true,
+        "answerBlocker": null,
+        "category": "other"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "scanner",
+      "surfaced": true,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": true
+  },
+  {
+    "id": "scanner-report-mislabelled-newsletter",
+    "note": "Regression for the observed misclassification: even when the model wrongly labels a critical scan report a newsletter, the authored scanner Direction decides \u2014 it surfaces, it is not filed to the digest",
+    "signal": {
+      "sender": "scanner@eval.test",
+      "subject": "Weekly dependency scan: 1 critical finding",
+      "body": "Weekly dependency scan complete: 1 critical, 3 medium, 9 low findings. Critical finding: outdated TLS library with known CVE in packages/api-gateway.",
+      "threadId": null
+    },
+    "recorded": {
+      "classifier": {
+        "confidence": 0.88,
+        "intent": "security scan report",
+        "signalKind": "information",
+        "urgency": "high",
+        "commitment": null,
+        "commitmentDueDate": null,
+        "escalateBy": null,
+        "sensitiveTopics": [],
+        "answerable": false,
+        "answerBlocker": "a critical vulnerability needs the operator's triage decision",
+        "category": "newsletter"
+      },
+      "draft": null
+    },
+    "expected": {
+      "directionId": "scanner",
+      "surfaced": true,
+      "filed": false
+    },
+    "known": null,
+    "liveCheck": false
   }
 ]
