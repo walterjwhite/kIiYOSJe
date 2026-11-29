@@ -15,6 +15,16 @@ project is betting on. The server is the one source of truth; the VS Code extens
 is the only client right now; an Android client lives in [`android/`](android/)
 and is work in progress — it has not yet been exercised on a device.
 
+mind is built for people whose attention is the scarce resource — software
+engineers and office workers whose day is email, chat, calendars, and code
+review. The Queue, where signals are approved, edited, or discarded, lives
+in the VS Code extension because that is where the work already happens;
+the Android app covers approvals away from a desk, not real triage. The
+project is deliberately single-operator today — one person's Directions,
+learnings, and absorb-rate curve. Multi-user (several operators over one
+instance, each with their own policy) is the planned next phase; see
+[DIRECTION.md](DIRECTION.md) §2.1.
+
 ## Requirements
 
 - Node.js ≥ 24

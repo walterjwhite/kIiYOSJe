@@ -34,8 +34,19 @@ process.env.MIND_CONFIG_DIR = process.env.MIND_CONFIG_DIR ?? join(DATA_DIR, "con
 const moved = (from, to) => {
   if (existsSync(from) && !existsSync(to)) renameSync(from, to);
 };
-if (process.env.MIND_DB_PATH === join(DATA_DIR, "demo.db")) {
-  moved(join(BASE_DATA_DIR, "demo.db"), process.env.MIND_DB_PATH);
+const legacyDb = join(BASE_DATA_DIR, "demo.db");
+if (
+  process.env.MIND_DB_PATH === join(DATA_DIR, "demo.db") &&
+  existsSync(legacyDb) &&
+  !existsSync(process.env.MIND_DB_PATH)
+) {
+  // The SQLite WAL sidecars move with the database — frames committed but
+  // not yet checkpointed live only in demo.db-wal. They move only together
+  // with their demo.db: an orphaned WAL paired with a different database
+  // file is how the last carry-over corrupted the demo database.
+  for (const suffix of ["", "-wal", "-shm"]) {
+    moved(join(BASE_DATA_DIR, `demo.db${suffix}`), `${process.env.MIND_DB_PATH}${suffix}`);
+  }
 }
 const AI_CONFIG = process.env.MIND_AI_CONFIG ?? join(process.env.MIND_CONFIG_DIR, "ai.yml");
 if (process.env.MIND_CONFIG_DIR === join(DATA_DIR, "config")) {

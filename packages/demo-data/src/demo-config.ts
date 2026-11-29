@@ -40,10 +40,16 @@ export function useDemoDataDir(): string {
   const dir = basename(base) === "demo" ? base : join(base, "demo");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
 
-  // Carry over a demo.db seeded before the demo got its own data dir.
+  // Carry over a demo.db seeded before the demo got its own data dir. The
+  // SQLite WAL sidecars move with it — frames committed but not yet
+  // checkpointed live only in demo.db-wal, and leaving it behind orphans
+  // them (or worse, pairs a stale WAL with a different database file).
   const legacyDb = join(base, "demo.db");
   if (dir !== base && !existsSync(join(dir, "demo.db")) && existsSync(legacyDb)) {
-    renameSync(legacyDb, join(dir, "demo.db"));
+    for (const suffix of ["", "-wal", "-shm"]) {
+      const from = `${legacyDb}${suffix}`;
+      if (existsSync(from)) renameSync(from, `${join(dir, "demo.db")}${suffix}`);
+    }
   }
 
   process.env["MIND_DATA_DIR"] = dir;
