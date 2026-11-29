@@ -3,18 +3,18 @@
  * Uses an in-memory database — no file I/O, no migration folder dependency.
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
-import { eq } from "drizzle-orm";
-import { mkdtempSync, unlinkSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
-import { notificationsConfigPath, displaySettingsPath } from "@mind/core";
+import { displaySettingsPath, notificationsConfigPath } from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
+import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApp } from "./app.js";
 
 // Point to core's migrations
@@ -373,6 +373,53 @@ describe("/signals (list + reclassify)", () => {
     expect(body.disposition).not.toBe("duplicate");
     expect(body.signalId).toBeTruthy();
     expect(body.reason.length).toBeGreaterThan(0);
+  });
+
+  it("accepts a non-email sender for non-mail adapters", async () => {
+    const db = openTestDb();
+    const app = buildApp(db, new AdapterRegistry());
+    const token = auth.getToken();
+
+    const res = await app.request("/signals", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        adapter: "test",
+        externalId: "ingress-sms-1",
+        threadId: null,
+        sender: "+15551234567",
+        recipients: ["+15557654321"],
+        kind: "sms",
+        body: "Running 10 min late",
+        receivedAt: new Date().toISOString(),
+        urgencyHint: null,
+      }),
+    });
+
+    expect(res.status).toBe(201);
+  });
+
+  it("returns a sanitized error for an invalid ingest body", async () => {
+    const db = openTestDb();
+    const app = buildApp(db, new AdapterRegistry());
+    const token = auth.getToken();
+
+    const res = await app.request("/signals", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ adapter: "test" }),
+    });
+
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.error).toBeTruthy();
+    expect(JSON.stringify(body)).not.toContain("ZodError");
   });
 
   it("lists signals and reclassifies one to a different direction", async () => {
