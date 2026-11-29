@@ -1,9 +1,10 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   aiBaseUrl,
+  aiConfigPath,
   aiConfigured,
   aiProvider,
   classifyModel,
@@ -29,6 +30,7 @@ const KEY_VARS = [
   "MIND_AI_API_KEY",
   "MIND_AI_PROVIDER",
   "MIND_AI_BASE_URL",
+  "MIND_AI_CONFIG",
 ];
 
 beforeEach(() => {
@@ -109,6 +111,20 @@ describe("providers", () => {
     process.env["GROQ_API_KEY"] = "from-env";
     writeAiConfig({ provider: "groq", apiKey: "from-file" });
     expect(loadApiKey()).toBe("from-file");
+  });
+
+  it("reads ai.yml from MIND_AI_CONFIG when set, else the config dir", () => {
+    const altDir = mkdtempSync(join(tmpdir(), "mind-ai-alt-"));
+    const alt = join(altDir, "ai.yml");
+    writeFileSync(alt, 'provider: "cerebras"\n', { mode: 0o600 });
+
+    process.env["MIND_AI_CONFIG"] = alt;
+    expect(aiConfigPath()).toBe(alt);
+    expect(aiProvider()).toBe("cerebras");
+
+    delete process.env["MIND_AI_CONFIG"];
+    writeAiConfig({ provider: "groq" });
+    expect(aiProvider()).toBe("groq");
   });
 });
 

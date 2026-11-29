@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { actions, aiConfigPath, directions, signals, thoughts } from "@mind/core";
 import { sql } from "drizzle-orm";
+import { useDemoAiConfig } from "./demo-config.js";
 import { ALL_PERSONAS, assertDemoDbPath, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +26,8 @@ const [, , command, ...args] = process.argv;
 
 switch (command) {
   case "seed": {
+    // The demo uses its own ai.yml (local Ollama) unless MIND_AI_CONFIG says otherwise.
+    useDemoAiConfig();
     const { aiConfigured, aiProvider } = await import("@mind/core");
     if (!aiConfigured()) {
       console.error(
@@ -43,7 +46,7 @@ switch (command) {
       process.exit(1);
     }
     console.log(
-      `Using provider: ${aiProvider()}. This calls a real model for every signal — expect this to take a while.\n`,
+      `Using provider: ${aiProvider()} (config: ${aiConfigPath()}). This calls a real model for every signal — expect this to take a while.\n`,
     );
 
     resetDemoDb();
