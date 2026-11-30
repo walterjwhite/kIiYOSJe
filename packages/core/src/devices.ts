@@ -138,6 +138,59 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     return { kind: "scope", scope: "capture" };
   }
 
+  // The Queue's own writes: arranging and completing the operator's goals.
+  // `capture` is the least permission that lets a phone do what the editor
+  // does on its Queue screen; none of these touch sending or the mailbox.
+  if (m === "POST" && /^\/goals\/[^/]+\/(focus|prune|done)$/.test(path)) {
+    return { kind: "scope", scope: "capture" };
+  }
+  if (
+    m === "DELETE" &&
+    (/^\/goals\/[^/]+\/focus$/.test(path) || /^\/goals\/[^/]+$/.test(path))
+  ) {
+    return { kind: "scope", scope: "capture" };
+  }
+
+  // The Digest's triage writes: what to hide, what has been read, and moving a
+  // filed signal into the Queue. Filing decisions are the operator triaging
+  // their own mail, not policy. The summary is a model call, so it asks for
+  // `render` like the spoken brief does.
+  if (
+    m === "POST" &&
+    (path === "/digest/dismiss" ||
+      path === "/digest/read" ||
+      /^\/digest\/[^/]+\/unfile$/.test(path))
+  ) {
+    return { kind: "scope", scope: "capture" };
+  }
+  if (m === "POST" && path === "/digest/summarize") {
+    return { kind: "scope", scope: "render" };
+  }
+
+  // One-step acknowledge, and undo (which the route refuses once a reply has
+  // gone out), are capture: the phone is marking its own reading, not policy.
+  if (m === "POST" && /^\/signals\/[^/]+\/(acknowledge|undo)$/.test(path)) {
+    return { kind: "scope", scope: "capture" };
+  }
+
+  // Authoring a Direction, reloading the set, or a dry run are policy work and
+  // need the same permission as editing one (PUT/DELETE below).
+  if (
+    m === "POST" &&
+    (path === "/directions" || path === "/directions/reload" || path === "/directions/preview")
+  ) {
+    return { kind: "scope", scope: "settings" };
+  }
+
+  // Taking a message back out of Trash and answering "keep this one" change no
+  // policy and send nothing. Moving mail to Trash stays the operator's alone.
+  if (m === "POST" && /^\/resolutions\/[^/]+\/restore$/.test(path)) {
+    return { kind: "scope", scope: "settings" };
+  }
+  if (m === "POST" && /^\/resolutions\/[^/]+\/keep$/.test(path)) {
+    return { kind: "scope", scope: "capture" };
+  }
+
   // Anything that decides an outbound action needs the send scope, including
   // editing a draft: an edit is part of authorizing the send.
   if (
@@ -148,7 +201,8 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
   }
 
   // Turning automatic sends or mailbox writes on, and moving mail to Trash, are
-  // the operator's alone: no device scope grants them.
+  // the operator's alone: no device scope grants them. The restore/keep writes
+  // above are the only exceptions; anything else under /resolutions is refused.
   if (m !== "GET" && (path === "/admin/sending" || path.startsWith("/resolutions"))) {
     return {
       kind: "deny",
