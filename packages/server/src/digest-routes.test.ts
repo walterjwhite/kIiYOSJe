@@ -81,6 +81,7 @@ type Digest = {
   news: { id: string }[];
   adverts: { id: string }[];
   total: number;
+  suggestions: { id: string; sender: string; count: number; unsubscribeUrl: string | null }[];
   newSignals: {
     id: string;
     goalId: string;
@@ -131,6 +132,39 @@ describe("/digest", () => {
     filed(db, "nl", { body: "PRIVATE BODY TEXT" });
     const raw = await (await app.request("/digest")).text();
     expect(raw).not.toContain("PRIVATE BODY TEXT");
+  });
+});
+
+describe("/digest suggestions", () => {
+  function unfile(db: S["db"], signalId: string) {
+    filed(db, signalId, { disposition: "escalated", sender: "deals@shop.example" });
+    db.insert(schema.events)
+      .values({
+        id: `u-${signalId}`,
+        actor: "user",
+        kind: "signal.unfiled",
+        payload: JSON.stringify({ signalId, thoughtId: `t-${signalId}` }),
+      })
+      .run();
+  }
+
+  it("suggests a sender the operator keeps pulling out, until dismissed", async () => {
+    const { db, app } = setup();
+    for (const id of ["a", "b", "c"]) unfile(db, id);
+    filed(db, "other");
+
+    const d = await read(app);
+    expect(d.suggestions).toEqual([
+      expect.objectContaining({
+        id: "unsubscribe:deals@shop.example",
+        sender: "deals@shop.example",
+        count: 3,
+      }),
+    ]);
+
+    const res = await call(app, "/dismiss", { ids: ["unsubscribe:deals@shop.example"] });
+    expect(res.status).toBe(200);
+    expect((await read(app)).suggestions).toEqual([]);
   });
 });
 

@@ -45,6 +45,19 @@ export async function preview(directionId: string, classify: boolean): Promise<v
   print(await api("/directions/preview", "POST", { directionId, classify }));
 }
 
+/**
+ * Re-match stored signals after Directions change. Dry run unless --apply;
+ * applied moves are re-decided by the deferred-retry pass.
+ */
+export async function reprocess(opts: {
+  since?: string | undefined;
+  directionId?: string | undefined;
+  all?: boolean | undefined;
+  apply?: boolean | undefined;
+}): Promise<void> {
+  print(await api("/signals/reprocess", "POST", opts));
+}
+
 /** Proposals come from the learning loop; default to the undecided ones. */
 export async function proposals(status: string): Promise<void> {
   print(await api(`/proposals?status=${status}&days=30`));

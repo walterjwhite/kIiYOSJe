@@ -13,9 +13,30 @@ versions while the project is `0.x`).
   exist yet, and `dist/` is built after `npm install`, so the bin points at a committed
   launcher (`packages/cli/bin/mind.mjs`) that builds the CLI on first use. Run it as
   `npx mind …` from the repo root.
+- The demo-video pipeline no longer lets a sample run silently assemble stale
+  `--real` screen recordings: capture scripts record a `.provenance.json`
+  sidecar, `mask.mjs` carries it into `frames/masked/`, and pass 1 refuses any
+  video in a sample run (naming the file and its age) unless
+  `--allow-stale-frames` is passed. `--real` runs warn on clips they did not
+  record, and pass 1 prints each shot's resolved source with its provenance.
 
 ### Added
 
+- New Direction posture `digest`: decides exactly like `absorb`, but its absorbed
+  signals may file to the end-of-day digest when the filing rules pass (passive
+  advert/news/newsletter, no commitment or deadline, not held). Authored
+  `absorb` Directions still never file — silent absorb remains available — and the
+  coverage metric counts a digest-posture filing as absorbed.
+- `POST /signals/reprocess` and `mind reprocess` re-match stored signals after
+  Directions change. Dry run by default; `--apply` (or `apply: true`) resets moved
+  signals to `new` with a `signal.deferred` event so the deferred-retry pass
+  re-decides them under the new Direction. `--all` re-decides unchanged matches
+  too (for edited standards/postures); `--since` and `--direction` narrow the set.
+- The Digest now suggests senders you keep pulling out ("Worth an unsubscribe?"):
+  three or more unfiles from one sender inside 30 days, muted pulls excluded.
+  When the pulled message carried an unsubscribe link it is offered as a button;
+  nothing is sent and mind never unsubscribes for you. Dismiss hides a sender
+  for good.
 - The Android client opens on a list of every area the VS Code sidebar has, in the
   same order, with the Digest sections and Developer pair grouped. Back returns to
   the list from any area, the open area survives rotation and process death, a

@@ -56,6 +56,7 @@ export class DigestSectionPanel extends SectionPanel {
     total: 0,
     timeSensitive: [],
     newSignals: [],
+    suggestions: [],
   };
   private moved: Resolution[] = [];
   private loadError: string | undefined;

@@ -12,6 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
+import { recordProvenance } from "./provenance.mjs";
 
 const here = import.meta.dirname;
 // frames/ is beside lib/ (git-ignored).
@@ -56,6 +57,7 @@ for (const card of cards) {
     { stdio: ["ignore", "ignore", "pipe"] },
   );
   console.log(`render ${output}`);
+  recordProvenance(frameDir, "sample", [`${card.id}.png`]);
 }
 
 console.log(`\n${cards.length} cards in ${frameDir}`);

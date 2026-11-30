@@ -44,6 +44,7 @@ export * from "./resolve.js";
 export * from "./retention.js";
 export * from "./send-gates.js";
 export * from "./send-intent.js";
+export * from "./sender-fatigue.js";
 export * from "./status-writer.js";
 export * from "./time-sensitive.js";
 export * from "./transform.js";

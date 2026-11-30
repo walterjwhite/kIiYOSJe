@@ -32,6 +32,15 @@ export interface GoalSignal {
   goalTitle: string;
 }
 
+/** A sender the operator keeps pulling out of the digest — advisory only. */
+export interface SenderSuggestion {
+  id: string;
+  sender: string;
+  count: number;
+  lastAt: string;
+  unsubscribeUrl: string | null;
+}
+
 export interface Digest {
   forYou: DigestItem[];
   news: DigestItem[];
@@ -41,6 +50,8 @@ export interface Digest {
   timeSensitive: TimeSensitiveView[];
   /** Signals that arrived for goals in Later. */
   newSignals: GoalSignal[];
+  /** Senders worth an unsubscribe look. Dismiss hides one for good. */
+  suggestions: SenderSuggestion[];
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -141,11 +152,40 @@ export function movedToTrashSection(moved: readonly Resolution[]): string {
     </table>`;
 }
 
+/**
+ * Senders the operator keeps unfiling. Advisory: the unsubscribe link opens a
+ * page the operator chooses to visit; Dismiss records `digest.dismissed` and
+ * the suggestion never comes back.
+ */
+export function senderSuggestionsSection(suggestions: readonly SenderSuggestion[]): string {
+  if (suggestions.length === 0) return "";
+  const rows = suggestions
+    .map((s) => {
+      const link = s.unsubscribeUrl
+        ? `<button data-action="openUrl" data-url="${esc(s.unsubscribeUrl)}" title="Opens the sender's unsubscribe page in your browser. Nothing is sent from here.">Unsubscribe page</button>`
+        : "";
+      return `<tr>
+        <td>${esc(s.sender)}</td>
+        <td>${esc(String(s.count))}</td>
+        <td data-sort-value="${esc(s.lastAt)}">${esc(ago(s.lastAt))}</td>
+        <td>${link}<button data-action="dismiss" data-id="${esc(s.id)}" title="Stop suggesting this sender. Mail keeps arriving as before.">Dismiss</button></td>
+      </tr>`;
+    })
+    .join("");
+  return `<h2>Worth an unsubscribe?</h2>
+    <p class="sub">You have pulled several messages from these senders out of the digest. If they keep arriving, the sender's own unsubscribe page is one click away — mind never unsubscribes for you.</p>
+    <table class="sortable">
+      <thead><tr><th data-sort="text" data-filter="text">Sender</th><th data-sort="num" data-filter="num">Pulled</th><th data-sort="text" data-filter="date">Last</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
 /** Every Digest section in order, for the Overview panel. */
 export function digestSections(d: Digest, moved: readonly Resolution[]): string {
   return [
     renderTimeSensitive(d.timeSensitive),
     newSignalsSection(d.newSignals),
+    senderSuggestionsSection(d.suggestions),
     filedMailSection(d),
     movedToTrashSection(moved),
   ].join("");

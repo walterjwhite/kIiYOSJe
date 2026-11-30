@@ -20,6 +20,46 @@ describe("mondayOf", () => {
 });
 
 describe("weeklyCoverage", () => {
+  it("counts a digest-posture Direction's filed signals as absorbed", () => {
+    const report = weeklyCoverage(
+      {
+        signals: [
+          {
+            receivedAt: "2026-11-17T09:00:00.000Z",
+            disposition: "filed",
+            directionId: "news/digest",
+          },
+          {
+            receivedAt: "2026-11-17T10:00:00.000Z",
+            disposition: "filed",
+            directionId: "work/alice",
+          },
+        ],
+        thoughts: [],
+        directions: [
+          {
+            id: "news/digest",
+            posture: "digest",
+            createdAt: "2026-11-01T00:00:00.000Z",
+            enabled: true,
+          },
+          {
+            id: "work/alice",
+            posture: "absorb",
+            createdAt: "2026-11-01T00:00:00.000Z",
+            enabled: true,
+          },
+        ],
+      },
+      { weeks: 1, now: NOW },
+    );
+
+    // The digest-posture filing is the Direction doing its job; an authored
+    // absorb Direction cannot file at all today, so its filed row (should it
+    // ever exist) is not counted.
+    expect(report.buckets[0]).toMatchObject({ signals: 2, absorbed: 1 });
+  });
+
   it("buckets signals and thoughts by week and computes the ratio", () => {
     const report = weeklyCoverage(
       {

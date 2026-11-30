@@ -1,6 +1,6 @@
-import * as vscode from "vscode";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 
 /**
@@ -28,7 +28,7 @@ const TEMPLATE = (name: string) => `name: ${name}
 scope:
   kind: topic        # person | project | topic | thread
   value: "keyword"   # sender address, thread id, or text found in the signal
-posture: absorb      # absorb | draft | surface | escalate
+posture: absorb      # absorb | digest | draft | surface | escalate
 autonomy: observe    # observe | draft | send
 confidenceMin: 0.7
 standard: |
