@@ -128,7 +128,15 @@ if [[ -z "${DISPLAY:-}" ]]; then
   exit 1
 fi
 
-TOKEN_FILE="${MIND_TOKEN_FILE:-$HOME/.config/kIiYOSJe/mind/token}"
+# The demo token lives in the demo's own config dir — <data dir>/demo/config —
+# not the operator's ~/.config (see useDemoIsolation in packages/demo-data).
+DEMO_BASE="${MIND_DATA_DIR:-$HOME/.data/kIiYOSJe/mind}"
+if [[ "$(basename "$DEMO_BASE")" == "demo" ]]; then
+  DEMO_DATA_DIR="$DEMO_BASE"
+else
+  DEMO_DATA_DIR="$DEMO_BASE/demo"
+fi
+TOKEN_FILE="${MIND_TOKEN_FILE:-$DEMO_DATA_DIR/config/token}"
 SERVER_URL="${MIND_SERVER_URL:-http://127.0.0.1:8787}"
 if [[ -f "$TOKEN_FILE" ]]; then
   if ! curl -fsS -H "Authorization: Bearer $(cat "$TOKEN_FILE")" "$SERVER_URL/health" >/dev/null 2>&1; then

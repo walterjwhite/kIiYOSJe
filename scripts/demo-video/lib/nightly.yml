@@ -38,7 +38,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      MIND_DB_PATH: /home/runner/.data/kIiYOSJe/mind/demo.db
+      # The demo's own data dir (see useDemoIsolation in packages/demo-data):
+      # demo.db, status, backups, and config/token all live under .../mind/demo/.
+      MIND_DATA_DIR: /home/runner/.data/kIiYOSJe/mind/demo
+      MIND_DB_PATH: /home/runner/.data/kIiYOSJe/mind/demo/demo.db
+      MIND_CONFIG_DIR: /home/runner/.data/kIiYOSJe/mind/demo/config
       MIND_RETENTION_DAYS: "36500"
       MIND_BIND_HOST: 0.0.0.0
     steps:
@@ -94,7 +98,7 @@ jobs:
         run: |
           node packages/server/dist/main.js > /tmp/server.log 2>&1 &
           for _ in $(seq 1 60); do
-            token="$HOME/.config/kIiYOSJe/mind/token"
+            token="$HOME/.data/kIiYOSJe/mind/demo/config/token"
             if [ -s "$token" ] && curl -fsS \
               -H "Authorization: Bearer $(cat "$token")" \
               http://127.0.0.1:8787/health >/dev/null 2>&1; then
