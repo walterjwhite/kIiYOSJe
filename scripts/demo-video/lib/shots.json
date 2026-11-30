@@ -393,6 +393,28 @@
       ]
     },
     {
+      "id": "07b-analytics",
+      "duration": "auto",
+      "open": "mind: Open Analytics",
+      "caption": "Coverage: absorbed signals vs. Directions in force",
+      "narration": "Analytics puts the one number the design is betting on first: the share of signals that Directions absorb each week, against the number of Directions in force. The earlier weeks had fewer Directions, and this week has all of them. That curve is the test. If more Directions do not raise it, this is where it shows.",
+      "steps": [
+        {
+          "at": 0,
+          "do": "command",
+          "command": "mind.analytics"
+        },
+        {
+          "at": 3.0,
+          "do": "highlight",
+          "target": {
+            "selector": "svg.cov"
+          },
+          "seconds": 4
+        }
+      ]
+    },
+    {
       "id": "08-trace",
       "duration": "auto",
       "open": "mind: Open Model Trace",

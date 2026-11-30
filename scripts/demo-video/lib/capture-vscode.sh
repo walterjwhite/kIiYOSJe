@@ -334,6 +334,8 @@ open_view "mind: Open Digest"
 shot 06-digest
 open_view "mind: Open Learnings"
 shot 07-learnings
+open_view "mind: Open Analytics"
+shot 07b-analytics
 open_view "mind: Open Model Trace"
 shot 08-trace
 
