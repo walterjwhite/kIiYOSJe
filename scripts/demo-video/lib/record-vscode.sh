@@ -324,11 +324,11 @@ REC_PID=""
 start_recording() {
   local out="$1" geom="$2"
   if [[ "$BACKEND" == "wayland" ]]; then
-    wf-recorder -y -g "$geom" -r "$FPS" -c libx264 -f "$out" >"$WORK/recorder.log" 2>&1 &
+    wf-recorder -y -g "$geom" -r "$FPS" -c libx264 -f "$out" </dev/null >"$WORK/recorder.log" 2>&1 &
   else
     local pos="${geom%% *}" size="${geom##* }"
     ffmpeg -hide_banner -loglevel error -y -f x11grab -draw_mouse 0 -framerate "$FPS" -video_size "$size" \
-      -i "${DISPLAY}+${pos}" -c:v libx264 -preset veryfast -crf 18 "$out" >"$WORK/recorder.log" 2>&1 &
+      -i "${DISPLAY}+${pos}" -c:v libx264 -preset veryfast -crf 18 "$out" </dev/null >"$WORK/recorder.log" 2>&1 &
   fi
   REC_PID=$!
 }
@@ -341,10 +341,42 @@ stop_recording() {
 
 # ── open a new window of your VS Code ─────────────────────────────────────────
 before="$(list_windows | sort)"
-code_args=(--new-window)
-[[ -n "$PROFILE" ]] && code_args+=(--profile "$PROFILE")
-echo "==> opening a new VS Code window (${PROFILE:-default profile}, $BACKEND)"
-code "${code_args[@]}" >"$WORK/vscode.log" 2>&1 &
+code_env=()
+if [[ -n "$SERVER" ]]; then
+  # A dedicated instance: the operator's VS Code may already be running, and
+  # env vars only reach a process we launch ourselves — so --user-data-dir +
+  # --extensions-dir give the take a private profile with the current
+  # extension, and MIND_CONFIG_DIR makes it read the demo token (which also
+  # puts demo-director.json where DIRECTOR_FILE above expects it).
+  USER_DATA="$WORK/vscode-user-data"
+  EXTENSIONS="$WORK/vscode-extensions"
+  VSIX="$(ls -t "$ROOT"/extension/*.vsix 2>/dev/null | head -n1 || true)"
+  [[ -n "$VSIX" ]] || { echo "error: no .vsix found; run bash scripts/build-extension.sh first" >&2; exit 1; }
+  mkdir -p "$USER_DATA/User"
+  cat > "$USER_DATA/User/settings.json" <<'JSON'
+{
+  "workbench.startupEditor": "none",
+  "workbench.welcomePage.walkthroughs.openOnInstall": false,
+  "chat.disableAIFeatures": true,
+  "security.workspace.trust.enabled": false,
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "none"
+}
+JSON
+  code --user-data-dir "$USER_DATA" --extensions-dir "$EXTENSIONS" \
+    --install-extension "$VSIX" --force >/dev/null
+  code_args=(--user-data-dir "$USER_DATA" --extensions-dir "$EXTENSIONS" \
+    --disable-workspace-trust --skip-welcome --skip-release-notes "$ROOT")
+  # Under Xvfb (or any headless X) Electron must not probe Wayland or GL.
+  [[ "$BACKEND" == "x11" ]] && code_args+=(--ozone-platform=x11 --disable-gpu)
+  code_env=(MIND_CONFIG_DIR="$DEMO_DATA_DIR/config")
+  echo "==> opening a dedicated VS Code window ($BACKEND)"
+else
+  code_args=(--new-window)
+  [[ -n "$PROFILE" ]] && code_args+=(--profile "$PROFILE")
+  echo "==> opening a new VS Code window (${PROFILE:-default profile}, $BACKEND)"
+fi
+env "${code_env[@]}" code "${code_args[@]}" >"$WORK/vscode.log" 2>&1 &
 
 WID=""
 for _ in $(seq 1 "$WINDOW_WAIT"); do
