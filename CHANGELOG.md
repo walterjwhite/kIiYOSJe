@@ -7,6 +7,18 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Fixed
+
+- `mind` now works on a fresh clone: npm skips workspace bins whose target does not
+  exist yet, and `dist/` is built after `npm install`, so the bin points at a committed
+  launcher (`packages/cli/bin/mind.mjs`) that builds the CLI on first use. Run it as
+  `npx mind …` from the repo root.
+
+### Added
+
+- README quickstart notes (`MIND_PORT` when 8787 is taken, `npx mind`) and a
+  "What to look at, in order" list for first-time readers.
+
 ## [0.0.1] - 2026-11-30
 
 ### Added

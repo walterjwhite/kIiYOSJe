@@ -11,10 +11,20 @@ npm install
 npm run demo:serve        # seeded demo database, no accounts and no model needed
 ```
 
+The server prints its URL and where it wrote the API token; if port 8787 is
+taken, `MIND_PORT=…` moves it. The `mind …` commands below run as `npx mind …`
+from the repo root — the command builds the CLI on first use.
+
 Then install the VS Code extension ([§3](#3-install-the-vs-code-extension)) and open the
 Queue and Analytics. To write your own Directions against a live model, use a model at
 least the size of `qwen3:8b` (see [STATUS.md](STATUS.md#live-evaluation): the 3B default
 misses the hard cases) or a hosted provider.
+
+What to look at, in order: the [Queue](USAGE.md#queue) (what needs you), the
+[Analytics coverage curve](USAGE.md#analytics) (the claim, week by week), a
+[Direction](USAGE.md#directions) opened to its **Preview** buttons (a dry run
+over stored signals that writes nothing), then [Signals](USAGE.md#signals) and
+[Model Trace](USAGE.md#model-trace) for why each decision happened.
 
 ### Where mind deliberately differs
 
