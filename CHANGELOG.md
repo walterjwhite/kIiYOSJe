@@ -9,6 +9,12 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- The extension no longer sends its bearer token to a `mind.serverUrl` that
+  came from workspace settings: a committed `.vscode/settings.json` could
+  previously redirect every authenticated request — including the `/health`
+  poll — to an arbitrary host. Workspace-configured non-localhost servers
+  now get requests without the token (they answer 401) plus a one-time
+  warning; loopback, user-settings, and demo-override URLs are unchanged.
 - `mind` now works on a fresh clone: npm skips workspace bins whose target does not
   exist yet, and `dist/` is built after `npm install`, so the bin points at a committed
   launcher (`packages/cli/bin/mind.mjs`) that builds the CLI on first use. Run it as
