@@ -11,9 +11,13 @@
       "engine": "piper",
       "piperVoice": "en_US-joe-medium",
       "command": "",
-      "sample": ""
+      "sample": "",
+      "sentenceSilence": 0.5
     },
-    "defaultMasks": []
+    "defaultMasks": [],
+    "shortPauseSeconds": 0.5,
+    "longPauseSeconds": 1.0,
+    "pauseSplitSeconds": 0.6
   },
   "fps": 30,
   "width": 1920,
