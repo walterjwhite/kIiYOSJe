@@ -138,7 +138,7 @@ is guidance for recognising and answering messages, and it always starts at auto
 
 Return exactly one JSON object and nothing else:
   {"action":"question","question":"..."} while questions remain and you still need something;
-  {"action":"proposal","draft":{"name":"...","scopeKind":"person|project|topic|thread","scopeValue":"...","posture":"absorb|draft|surface|escalate","standard":"...","matchPrompt":"..."|null,"responsePrompt":"..."|null}} once you know enough;
+  {"action":"proposal","draft":{"name":"...","scopeKind":"person|project|topic|thread","scopeValue":"...","posture":"absorb|digest|draft|surface|escalate","standard":"...","matchPrompt":"..."|null,"responsePrompt":"..."|null}} once you know enough;
   {"action":"insufficient","missing":"..."} when the goal cannot become a safe Direction yet.
 Never ask a question once none remain. A "send" or "act without review" request is not something a
 Direction can do here; propose observe-only guidance instead.`;

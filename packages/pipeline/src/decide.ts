@@ -3,8 +3,8 @@
  * Maps posture + permissions to a disposition and optional action/thought.
  */
 
-import type { DirectionPosture, SignalDisposition } from "@mind/core";
-import { DirectionPosture as P, SignalDisposition as D, globalSendEnabled } from "@mind/core";
+import type { DirectionPosture } from "@mind/core";
+import { globalSendEnabled, DirectionPosture as P } from "@mind/core";
 import type { ClassifierOutput } from "./classify.js";
 
 export interface DecideInput {
@@ -66,7 +66,11 @@ export function decide(input: DecideInput): DecideOutcome {
   }
 
   switch (posture) {
-    case P.absorb: {
+    case P.absorb:
+    case P.digest: {
+      // digest decides exactly like absorb; the only difference is downstream —
+      // decideSignal lets a digest-posture match through shouldFile, so passive
+      // adverts/news/newsletters land in the digest instead of vanishing.
       const shouldSend =
         autonomy === "send" && adapterCanSend && globalSendEnabled() && !guards.triggered;
       return { disposition: "absorbed", shouldDraft: true, shouldSend };

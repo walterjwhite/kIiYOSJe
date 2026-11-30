@@ -347,7 +347,9 @@ export function decideSignal(ctx: IngestContext): void {
         signalKind: classifierOut.signalKind,
         hasCommitment: classifierOut.commitment !== null,
         hasDeadline: deadline.value !== null,
-        matchedAuthoredDirection: !match.isFallback,
+        // A `digest`-posture Direction opted in to the digest: its absorbed
+        // signals may file like the catch-all's would.
+        matchedAuthoredDirection: !match.isFallback && match.direction.posture !== "digest",
         isCalendarEvent: signal.kind === "event",
         held: injection !== null || sensitive.length > 0,
         settings: triageSettings(),
