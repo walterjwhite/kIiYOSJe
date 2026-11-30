@@ -144,10 +144,7 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
   if (m === "POST" && /^\/goals\/[^/]+\/(focus|prune|done)$/.test(path)) {
     return { kind: "scope", scope: "capture" };
   }
-  if (
-    m === "DELETE" &&
-    (/^\/goals\/[^/]+\/focus$/.test(path) || /^\/goals\/[^/]+$/.test(path))
-  ) {
+  if (m === "DELETE" && (/^\/goals\/[^/]+\/focus$/.test(path) || /^\/goals\/[^/]+$/.test(path))) {
     return { kind: "scope", scope: "capture" };
   }
 
