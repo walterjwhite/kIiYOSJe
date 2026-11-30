@@ -45,6 +45,8 @@ The claim is falsifiable: absorb rate has to rise as Directions are added. `mind
 --svg > coverage.svg` draws that curve, and `mind coverage --markdown` prints it as a
 table you can paste into a pull request or a write-up. The eval numbers, including the
 misses, are in [STATUS.md](STATUS.md#live-evaluation) and [BENCHMARKS.md](BENCHMARKS.md).
+The first real-data read is in [RESULTS.md](RESULTS.md) — published even though the
+bar was not met.
 
 ### Sharing policy across a team
 
