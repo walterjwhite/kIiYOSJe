@@ -18,6 +18,8 @@ export interface GoalFacts {
   readonly escalateBy: string | null;
   /** Receipt time of the newest signal linked to the Goal, or null. */
   readonly lastSignalAt: string | null;
+  /** `at` of the Goal's newest `agent.goal_activity` event, any phase, or null. */
+  readonly lastAgentAt?: string | null;
 }
 
 export type ResurfaceReason = "new_signal" | "deadline_passed" | "deadline_near" | "review_due";
@@ -50,11 +52,12 @@ export function resurfaceReasons(
   return reasons;
 }
 
-/** The later of the last touch and the newest linked signal. */
+/** The later of the last touch, the newest linked signal, and the newest agent report. */
 export function lastActivityAt(goal: GoalFacts): string {
   const touched = time(goal.updatedAt) ?? 0;
   const signal = time(goal.lastSignalAt) ?? 0;
-  return new Date(Math.max(touched, signal)).toISOString();
+  const agent = time(goal.lastAgentAt ?? null) ?? 0;
+  return new Date(Math.max(touched, signal, agent)).toISOString();
 }
 
 export function isStale(goal: GoalFacts, now: Date, staleDays: number): boolean {

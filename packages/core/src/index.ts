@@ -1,4 +1,5 @@
 export * from "./adapter-packs.js";
+export * from "./agent-activity.js";
 export * from "./audio-settings.js";
 export * from "./autolink-settings.js";
 export * from "./clarify-settings.js";

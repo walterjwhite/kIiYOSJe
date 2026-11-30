@@ -137,6 +137,22 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
    cleared (`digest.dismissed` on the trash action's id); the email itself stays in the
    mailbox's Trash, and a move still waiting for approval SHALL never be cleared this way.
 
+## Requirement 5b — Agent activity on a Goal
+
+1. `POST /events/agent-activity` SHALL accept `{ goalId, agent, phase }` for the phases
+   `started`, `heartbeat`, `finished`, and `failed`, SHALL reject unknown phases and
+   unknown or non-goal `goalId`s, and SHALL append one `agent.goal_activity` event with
+   `actor: "system"`. The route SHALL require the `capture` device scope.
+2. `GET /goals` SHALL report `agentActivity: { agent, since }` per goal only while the
+   goal's newest agent event is `started` or `heartbeat` and younger than the TTL
+   (60 minutes); `finished`, `failed`, and older reports SHALL read as no activity.
+3. Every agent event, of any phase, SHALL count as activity for `lastActivityAt` and
+   `isStale`: a goal with a live agent SHALL NOT be offered back as stale. Agent
+   activity SHALL NOT resurface a Later goal and SHALL NOT imply permission to send,
+   approve, or act.
+4. The Queue goal card SHALL show an "Agent working" chip naming the agent and how long
+   ago it reported, only while `agentActivity` is present.
+
 ## Requirement 7 — Time-sensitive items in the digest
 
 1. The digest SHALL list, above everything else and most pressing first (overdue, then now,

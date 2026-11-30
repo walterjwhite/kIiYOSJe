@@ -16,6 +16,12 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Agents can report work on a goal: `POST /events/agent-activity` with
+  `{ goalId, agent, phase }` (`started`, `heartbeat`, `finished`, `failed`),
+  open to `capture`-scope device tokens. `GET /goals` reports `agentActivity`
+  while the newest report is a fresh `started`/`heartbeat` (60-minute TTL),
+  every report counts as activity so a live agent's goal is not offered back
+  as stale, and the Queue goal card shows an "Agent working" chip.
 - New Direction posture `digest`: decides exactly like `absorb`, but its absorbed
   signals may file to the end-of-day digest when the filing rules pass (passive
   advert/news/newsletter, no commitment or deadline, not held). Authored
