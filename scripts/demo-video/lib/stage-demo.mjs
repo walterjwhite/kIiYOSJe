@@ -18,8 +18,8 @@
 
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { actions, events, openDb, signals, thoughts } from "../../../packages/core/dist/index.js";
 import { eq, like } from "drizzle-orm";
+import { actions, events, openDb, signals, thoughts } from "../../../packages/core/dist/index.js";
 
 const what = process.argv[2];
 const dbFile = process.env.MIND_DB_PATH ?? "";
