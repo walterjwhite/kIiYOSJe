@@ -182,9 +182,8 @@ export async function apiFetchBytes(urlPath: string, timeoutMs = 60_000): Promis
   statusIndicator.begin();
   try {
     const res = await fetch(`${serverUrl()}${urlPath}`, {
-      // Sending the bearer token to the configured server is the auth
+      // The bearer token goes to the configured server — that is the auth
       // mechanism; serverTrustsToken() withholds it from untrusted hosts.
-      // codeql[js/file-access-to-http]
       headers: serverTrustsToken() ? { Authorization: `Bearer ${getToken()}` } : {},
       signal: AbortSignal.timeout(timeoutMs),
     });

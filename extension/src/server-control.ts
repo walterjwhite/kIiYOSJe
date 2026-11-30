@@ -32,7 +32,6 @@ async function isUp(): Promise<boolean> {
     await fetch(`${serverUrl()}/health`, {
       // The token goes only to a trusted server (serverTrustsToken); that is
       // the auth mechanism.
-      // codeql[js/file-access-to-http]
       headers: serverTrustsToken() ? { Authorization: `Bearer ${readToken() ?? ""}` } : {},
       signal: AbortSignal.timeout(1500),
     });
@@ -176,7 +175,6 @@ export class ServerController implements vscode.Disposable {
         method: "POST",
         // The token goes only to a trusted server (serverTrustsToken); that is
         // the auth mechanism.
-        // codeql[js/file-access-to-http]
         headers: serverTrustsToken() ? { Authorization: `Bearer ${readToken() ?? ""}` } : {},
         signal: AbortSignal.timeout(3000),
       });
