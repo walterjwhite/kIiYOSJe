@@ -137,6 +137,16 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
    cleared (`digest.dismissed` on the trash action's id); the email itself stays in the
    mailbox's Trash, and a move still waiting for approval SHALL never be cleared this way.
 
+## Requirement 5a — Sender fatigue suggestions
+
+1. When one sender accounts for at least three `signal.unfiled` events inside 30 days,
+   the digest SHALL show an advisory suggestion naming the sender and the count, with
+   the unsubscribe link when the most recent pulled message carried one.
+2. Pulls whose message matches a muted digest interest SHALL NOT count toward a
+   suggestion, and a suggestion the operator dismissed SHALL NOT return.
+3. The suggestion SHALL be advisory only: it SHALL open the sender's page only when the
+   operator asks, SHALL send nothing, and SHALL NOT change filing, muting, or autonomy.
+
 ## Requirement 7 — Time-sensitive items in the digest
 
 1. The digest SHALL list, above everything else and most pressing first (overdue, then now,

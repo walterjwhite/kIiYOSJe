@@ -5,6 +5,8 @@ import {
   type GoalSignal,
   movedToTrashSection,
   newSignalsSection,
+  type SenderSuggestion,
+  senderSuggestionsSection,
 } from "../src/digest-view.js";
 import type { Resolution } from "../src/resolutions.js";
 
@@ -93,6 +95,40 @@ describe("newSignalsSection", () => {
     expect(html).toContain('data-action="goal" data-id="t1"');
     expect(html).toContain(">Book the venue</button>");
     expect(html).toContain("sortable");
+  });
+});
+
+describe("senderSuggestionsSection", () => {
+  const suggestion = (over: Partial<SenderSuggestion> = {}): SenderSuggestion => ({
+    id: "unsubscribe:deals@shop.example",
+    sender: "deals@shop.example",
+    count: 4,
+    lastAt: new Date().toISOString(),
+    unsubscribeUrl: "https://shop.example/unsubscribe/abc",
+    ...over,
+  });
+
+  it("renders nothing when there are no suggestions", () => {
+    expect(senderSuggestionsSection([])).toBe("");
+  });
+
+  it("offers the unsubscribe page and a dismiss that reuses digest.dismissed", () => {
+    const html = senderSuggestionsSection([suggestion()]);
+    expect(html).toContain("Worth an unsubscribe?");
+    expect(html).toContain("deals@shop.example");
+    expect(html).toContain('data-action="openUrl"');
+    expect(html).toContain("https://shop.example/unsubscribe/abc");
+    expect(html).toContain('data-action="dismiss" data-id="unsubscribe:deals@shop.example"');
+  });
+
+  it("omits the unsubscribe button when no link was found, and escapes the url", () => {
+    const noLink = senderSuggestionsSection([suggestion({ unsubscribeUrl: null })]);
+    expect(noLink).not.toContain("openUrl");
+    const evil = senderSuggestionsSection([
+      suggestion({ unsubscribeUrl: 'https://x.example/" onclick="alert(1)' }),
+    ]);
+    expect(evil).not.toContain('onclick="alert(1)');
+    expect(evil).toContain("&quot;");
   });
 });
 
