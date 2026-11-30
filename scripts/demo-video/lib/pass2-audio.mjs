@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { execFileSync, spawnSync } from "node:child_process";
 /**
  * Pass 2: narration -> audio -> muxed video.
  *
@@ -18,10 +19,24 @@
  *   command  any program: reads the text on stdin, writes a WAV to $OUT, and gets
  *            the voice sample in $SAMPLE. Use it for a cloned voice (say-clone.py).
  * Speech is cached by text and voice, so changing one line re-renders one clip.
+ *
+ * Pauses: piper gets settings.voice.sentenceSilence (seconds after each
+ * sentence). Every rendered clip then goes through normalizePauses, which
+ * measures the silences ffmpeg's silencedetect finds and rewrites
+ * each interior one: shorter than settings.pauseSplitSeconds becomes
+ * settings.shortPauseSeconds, longer becomes settings.longPauseSeconds.
+ * Clause breaks (commas, semicolons, dashes) land near shortPauseSeconds and
+ * sentence ends near longPauseSeconds.
  */
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { loadProject, mediaDuration } from "./lib.mjs";
 
@@ -46,6 +61,12 @@ const music = value("--music", "");
 const trim = flag("--trim");
 const ttsOnly = flag("--tts-only");
 const ffmpeg = process.env.FFMPEG || "ffmpeg";
+const ffprobe = process.env.FFPROBE || "ffprobe";
+
+const shortPause = Number(settings.shortPauseSeconds ?? 0.5);
+const longPause = Number(settings.longPauseSeconds ?? 1.0);
+const pauseSplit = Number(settings.pauseSplitSeconds ?? 0.6);
+const sentenceSilence = Number(settings.voice.sentenceSilence ?? 0.5);
 
 const voice = value("--voice", process.env.PIPER_VOICE || settings.voice.piperVoice);
 const model = path.resolve(
@@ -137,17 +158,136 @@ if (engine === "piper") {
 
 const voiceKey =
   engine === "piper"
-    ? `piper:${voice}`
+    ? `piper:${voice}:${sentenceSilence}`
     : engine === "command"
       ? `command:${command}:${sample}`
       : "espeak";
 
+/** Audio stream facts normalizePauses needs to rebuild the clip. */
+function probeAudio(file) {
+  const out = execFileSync(
+    ffprobe,
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "a:0",
+      "-show_entries",
+      "stream=sample_rate,channels",
+      "-of",
+      "csv=p=0",
+      file,
+    ],
+    { encoding: "utf8" },
+  ).trim();
+  const [rate, channels] = out.split(",").map(Number);
+  return { rate, channels };
+}
+
+/** Silence regions (seconds) ffmpeg silencedetect reports for a clip. */
+function silenceRegions(file) {
+  const res = spawnSync(
+    ffmpeg,
+    ["-hide_banner", "-i", file, "-af", "silencedetect=noise=-35dB:d=0.15", "-f", "null", "-"],
+    { encoding: "utf8" },
+  );
+  const regions = [];
+  let open = null;
+  for (const line of `${res.stderr ?? ""}`.split("\n")) {
+    const start = line.match(/silence_start: ([\d.]+)/);
+    const end = line.match(/silence_end: ([\d.]+) \| silence_duration: ([\d.]+)/);
+    if (start) open = Number(start[1]);
+    else if (end && open !== null) {
+      regions.push({ start: open, end: Number(end[1]), duration: Number(end[2]) });
+      open = null;
+    }
+  }
+  return regions;
+}
+
+/**
+ * Rebuild a narration clip with exact pause lengths. Speech between detected
+ * silences is kept sample-accurate; each interior silence becomes
+ * shortPauseSeconds or longPauseSeconds depending on pauseSplitSeconds. Edge
+ * silences (lead-in/trail-out) keep their natural length.
+ */
+function normalizePauses(file) {
+  const { rate, channels } = probeAudio(file);
+  const duration = mediaDuration(file);
+  const regions = silenceRegions(file);
+  if (regions.length === 0) return;
+
+  const parts = [];
+  let pos = 0;
+  for (const r of regions) {
+    if (r.start > pos + 0.01) parts.push({ speech: [pos, r.start] });
+    const edge = (pos === 0 && r.start <= 0.05) || r.end >= duration - 0.05;
+    parts.push({
+      silence: edge ? r.duration : r.duration < pauseSplit ? shortPause : longPause,
+    });
+    pos = r.end;
+  }
+  if (pos < duration - 0.01) parts.push({ speech: [pos, duration] });
+  if (parts.filter((p) => p.silence).length === 0) return;
+
+  const speech = parts.filter((p) => p.speech);
+  const silences = parts.filter((p) => p.silence);
+  const speechIdx = new Map(speech.map((p, i) => [p, i]));
+  const silIdx = new Map(silences.map((p, i) => [p, i]));
+  const filters = [
+    `[0:a]asplit=${speech.length}${speech.map((_, i) => `[a${i}]`).join("")}`,
+    ...speech.map(
+      (p, i) =>
+        `[a${i}]atrim=start=${p.speech[0].toFixed(3)}:end=${p.speech[1].toFixed(3)},asetpts=PTS-STARTPTS[x${i}]`,
+    ),
+    `[1:a]asplit=${silences.length}${silences.map((_, i) => `[n${i}]`).join("")}`,
+    ...silences.map(
+      (p, i) => `[n${i}]atrim=duration=${p.silence.toFixed(3)},asetpts=PTS-STARTPTS[y${i}]`,
+    ),
+    `${parts
+      .map((p) => (p.speech ? `[x${speechIdx.get(p)}]` : `[y${silIdx.get(p)}]`))
+      .join("")}concat=n=${parts.length}:v=0:a=1[aout]`,
+  ];
+  const tmp = `${file}.norm.wav`;
+  execFileSync(
+    ffmpeg,
+    [
+      "-y",
+      "-loglevel",
+      "error",
+      "-i",
+      file,
+      "-f",
+      "lavfi",
+      "-i",
+      `anullsrc=r=${rate}:cl=${channels === 1 ? "mono" : "stereo"}`,
+      "-filter_complex",
+      filters.join(";"),
+      "-map",
+      "[aout]",
+      "-ar",
+      String(rate),
+      "-ac",
+      String(channels),
+      "-c:a",
+      "pcm_s16le",
+      tmp,
+    ],
+    { stdio: "inherit" },
+  );
+  renameSync(tmp, file);
+}
+
 function speak(text, file) {
   if (engine === "piper") {
-    execFileSync("piper", ["--model", model, "--output_file", file], {
-      input: `${text}\n`,
-      stdio: ["pipe", "ignore", "inherit"],
-    });
+    execFileSync(
+      "piper",
+      ["--model", model, "--sentence-silence", String(sentenceSilence), "--output_file", file],
+      {
+        input: `${text}\n`,
+        stdio: ["pipe", "ignore", "inherit"],
+      },
+    );
   } else if (engine === "espeak") {
     execFileSync("espeak-ng", ["-v", "en-gb", "-s", "165", "-w", file, text], { stdio: "inherit" });
   } else {
@@ -174,6 +314,7 @@ function render(shot) {
   }
   const raw = path.join(ttsDir, `${shot.id}.raw.wav`);
   copyFileSync(cached, raw);
+  normalizePauses(raw);
   return raw;
 }
 

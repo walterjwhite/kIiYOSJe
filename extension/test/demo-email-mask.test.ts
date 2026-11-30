@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   emailBoxes,
   enableFor,
+  isFictitiousAddress,
   looksLikeEmail,
   mergeTimed,
   splitByShot,
@@ -64,6 +65,41 @@ describe("emailBoxes", () => {
   it("finds nothing in a frame without addresses", () => {
     expect(emailBoxes(tsv(word(0, 0, 10, 10, "Queue")))).toEqual([]);
     expect(emailBoxes("")).toEqual([]);
+  });
+
+  it("skips fictitious example.test addresses when asked", () => {
+    const rows = tsv(
+      word(100, 50, 80, 20, "dana@example"),
+      word(182, 50, 40, 20, "test"),
+      word(100, 90, 120, 20, "real@corp.io"),
+    );
+    const skip = isFictitiousAddress;
+    expect(emailBoxes(rows, { pad: 0, skip })).toEqual([{ x: 100, y: 90, w: 120, h: 20 }]);
+    // Without the skip every address-like word is boxed, fictitious or not.
+    expect(emailBoxes(rows, { pad: 0 })).toHaveLength(2);
+  });
+});
+
+describe("isFictitiousAddress", () => {
+  it("matches reserved example.test addresses, whole or split by OCR", () => {
+    expect(isFictitiousAddress("someone@example.test")).toBe(true);
+    expect(isFictitiousAddress("weekly@newsletter.example.test")).toBe(true);
+    // Tesseract splits the TLD into the next word, leaving "@example" behind.
+    expect(isFictitiousAddress("dana@example", "test")).toBe(true);
+    expect(isFictitiousAddress("(marcus@example),", ".test")).toBe(true);
+  });
+
+  it("still flags a split address whose TLD is not test", () => {
+    expect(isFictitiousAddress("dana@example", "com")).toBe(false);
+    expect(isFictitiousAddress("dana@example")).toBe(false);
+  });
+
+  it("does not match real-looking domains", () => {
+    expect(isFictitiousAddress("someone@example.com")).toBe(false);
+    expect(isFictitiousAddress("someone@example.org")).toBe(false);
+    expect(isFictitiousAddress("real@corp.io")).toBe(false);
+    expect(isFictitiousAddress("received")).toBe(false);
+    expect(isFictitiousAddress("")).toBe(false);
   });
 });
 

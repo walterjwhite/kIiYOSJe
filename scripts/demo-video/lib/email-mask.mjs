@@ -22,13 +22,29 @@ export function looksLikeEmail(text) {
 const joins = (left, right) => /[@.]$/.test(left) || /^[@.]/.test(right);
 
 /**
+ * True for OCR text that can only be a fictitious address: the staged demo data
+ * uses the reserved example.test domain. Tesseract often splits the TLD into
+ * the next word, leaving a candidate that ends at "@example" — that form is
+ * only fictitious when the following word on the line is the "test" TLD, so a
+ * real "name@example" + ".com" split is still blurred.
+ *
+ * @param {string} text     the address-like OCR word
+ * @param {string} [next]   the next word on the same line, when known
+ */
+export function isFictitiousAddress(text, next) {
+  const t = (text ?? "").trim();
+  if (/@(?:[a-z0-9-]+\.)*example\.test\b/i.test(t)) return true;
+  return /@example[^\w]*$/i.test(t) && /^\.?test\b/i.test((next ?? "").trim());
+}
+
+/**
  * Boxes (source pixels) around every address-like word in tesseract TSV output.
  * A fragment on the same line that continues the address is joined into its box.
  *
  * @param {string} tsv   output of `tesseract <image> stdout tsv`
- * @param {{ pad?: number, width?: number, height?: number }} [options]
+ * @param {{ pad?: number, width?: number, height?: number, skip?: (text: string, next?: string) => boolean }} [options]
  */
-export function emailBoxes(tsv, { pad = 10, width = Infinity, height = Infinity } = {}) {
+export function emailBoxes(tsv, { pad = 10, width = Infinity, height = Infinity, skip } = {}) {
   const words = [];
   for (const line of (tsv ?? "").split("\n").slice(1)) {
     const cols = line.split("\t");
@@ -49,6 +65,8 @@ export function emailBoxes(tsv, { pad = 10, width = Infinity, height = Infinity 
   const boxes = [];
   for (let i = 0; i < words.length; i++) {
     if (!looksLikeEmail(words[i].text)) continue;
+    const next = words[i + 1] && words[i + 1].key === words[i].key ? words[i + 1].text : undefined;
+    if (skip?.(words[i].text, next)) continue;
     const box = { ...words[i] };
     while (
       i + 1 < words.length &&
