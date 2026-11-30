@@ -24,7 +24,9 @@
     "demo:seed": "npm run build --workspace=packages/demo-data --if-present && node packages/demo-data/dist/cli.js seed",
     "demo:reset": "node packages/demo-data/dist/cli.js reset",
     "demo:summary": "node packages/demo-data/dist/cli.js summary",
-    "demo:serve": "node scripts/demo-serve.mjs",
+    "demo:snapshot": "npm run build --workspace=packages/demo-data --if-present && node packages/demo-data/dist/cli.js snapshot",
+    "demo:restore": "npm run build --workspace=packages/demo-data --if-present && node packages/demo-data/dist/cli.js restore",
+    "demo:serve": "npm run build --workspace=packages/demo-data --if-present && node scripts/demo-serve.mjs",
     "test:ui": "npm run test:ui --workspace extension"
   },
   "engines": {

@@ -12,14 +12,14 @@ mind runs on your machine, ingests your accounts, and drafts or sends replies on
 within the limits you set. See [STATUS.md](STATUS.md) for what is built and verified,
 [PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
 project is betting on. The server is the one source of truth; the VS Code extension
-is the only client right now; an Android client lives in [`android/`](android/)
-and is work in progress — it has not yet been exercised on a device.
+is the only supported client; an experimental Android client lives in [`android/`](android/).
+It is not actively developed, has never been run on a device, and is not part of the demo.
 
 mind is built for people whose attention is the scarce resource — software
 engineers and office workers whose day is email, chat, calendars, and code
 review. The Queue, where signals are approved, edited, or discarded, lives
 in the VS Code extension because that is where the work already happens;
-the Android app covers approvals away from a desk, not real triage. The
+the experimental Android app (see above) only covers approvals away from a desk, not real triage. The
 project is deliberately single-operator today — one person's Directions,
 learnings, and absorb-rate curve. Multi-user (several operators over one
 instance, each with their own policy) is the planned next phase; see
@@ -254,8 +254,8 @@ themselves carry no instructions.
   six-digit code and QR code for a name and permissions (`read`, `capture`,
   `send`, `render`, `settings`) you choose, with a countdown before it
   rotates; enter it on the phone. Each device gets its own credential; revoking
-  one, or changing its permissions, takes effect on its next request. The Android client lives in [`android/`](android/);
-  CI builds its debug APK and uploads it as an `android-debug-apk` artifact.
+  one, or changing its permissions, takes effect on its next request. The experimental Android client in [`android/`](android/) is not actively
+  developed; CI still builds its debug APK as an `android-debug-apk` artifact.
 - **Settings** — in tabs, with a filter box that searches every tab and
   highlights matches. Goals & learning: automatic goal linking, the learning
   loop window, questions and conversations. Channels: adapters, including installed
@@ -304,22 +304,57 @@ summary text changes.
 Piper's license is GPL-3.0. mind does not include, link or copy any Piper code;
 it only runs the program you installed (see [references.md](references.md) §5).
 
+## Install the extension
+
+Build and install it from a clone with `bash scripts/build-extension.sh` (it packages
+`extension/mind-vscode-<version>.vsix` and installs it with the `code` CLI when there is one).
+
+To publish the built `.vsix` on this repository's GitHub Pages site, run the **Publish
+extension to GitHub Pages** workflow by hand (Actions tab, or `gh workflow run pages-vsix.yml`).
+Once: set Settings → Pages → Source to **GitHub Actions**. The workflow runs only from `main`,
+builds the extension, refuses to publish a package that contains credentials, tokens, databases
+or keys, and deploys the file with a checksum and install instructions to
+`https://walterjwhite.github.io/kIiYOSJe/`. Install a download with
+`code --install-extension mind-vscode-latest.vsix --force`. The extension is a client of a local
+server and does nothing on its own; see "Demo data" for a server with no accounts.
+
 ## Demo data
 
-To try it without connecting real accounts:
+To try it without connecting real accounts, with no model and no setup beyond Node:
 
 ```bash
-ollama pull qwen2.5:3b-instruct   # the default model; ~2 GB, once
-npm run demo:seed     # generates synthetic signals and runs them through the real pipeline
-npm run demo:serve    # starts the server against the demo database
-npm run demo:summary  # prints what happened
-npm run demo:reset    # wipes the demo database
+npm install
+npm run demo:serve    # restores the committed snapshot on first run, then starts the server
 ```
 
+`demo:serve` opens on a seeded demo database instead of an empty one: if there is no
+demo database yet and `packages/demo-data/snapshot/` holds a snapshot, it restores it and
+moves every timestamp forward by whole weeks, so the Queue, Digest and Analytics look as
+they did the day it was made. An existing demo database is never replaced
+(`MIND_DEMO_NO_SNAPSHOT=1` skips the restore). The snapshot is the output of a real seed
+against a real model — `packages/demo-data/snapshot/snapshot.json` records which one — not
+a hand-written fixture.
+
+To make (or refresh) the snapshot, seed against a model and save the result:
+
+```bash
+export CEREBRAS_API_KEY=...                  # hosted, about two minutes; or use local Ollama below
+MIND_DEMO_AI=cerebras npm run demo:seed      # synthetic signals through the real pipeline
+npm run demo:summary                         # what happened, and the coverage curve by week
+npm run demo:snapshot                        # save it for demo:serve (commit packages/demo-data/snapshot/)
+npm run demo:restore                         # put the snapshot back (--force replaces an existing demo database)
+npm run demo:reset                           # wipe the demo database
+```
+
+Without a hosted model, use local Ollama (`ollama pull qwen2.5:3b-instruct`, about 2 GB,
+once) and leave out `MIND_DEMO_AI`; expect the seed to take much longer and to classify
+fewer of the hard cases ([BENCHMARKS.md](BENCHMARKS.md)).
+
 `demo:seed` and `demo:serve` run on the demo's own model config — `demo/ai.yml`
-in the repo, copied to `<data dir>/demo/config/ai.yml` on first use — which points at
-local Ollama, so the demo never reads your real `ai.yml` or sends signal text to
-a cloud provider you did not choose. To use a different provider for the demo,
+(local Ollama) or, with `MIND_DEMO_AI=cerebras`, `demo/ai.cerebras.yml`, copied to
+`<data dir>/demo/config/ai.yml` — so the demo never reads your real `ai.yml` or sends
+signal text to a cloud provider you did not choose. Cerebras is opt-in for exactly that
+reason: the signals are synthetic, but it is a cloud provider. To use another provider,
 edit `<data dir>/demo/config/ai.yml` or set `MIND_AI_CONFIG` to any other `ai.yml`.
 The demo also gets its own data dir at `<data dir>/demo/` — database,
 `status.json`, snapshots, and backups — and config dir at
@@ -327,14 +362,17 @@ The demo also gets its own data dir at `<data dir>/demo/` — database,
 so it never reads your real config, shares your production token, or mixes
 state with the real server — set `MIND_DATA_DIR`/`MIND_CONFIG_DIR` to point
 it elsewhere.
-`demo:seed` makes a real model call for every signal (classification, and
-another for each drafted reply) — roughly 25–30 round-trips across the three
-personas — about 6–7 minutes on the reference hardware
-([Hardware for the demo](#hardware-for-the-demo)). On a
-CPU-only laptop expect several minutes, not seconds; a larger
-configured model (check `<data dir>/demo/config/ai.yml`) takes proportionally
-longer. Without a reachable model the seed still completes, but every signal
-falls back to a zero-confidence stub and escalates, which proves nothing.
+
+`demo:seed` makes a real model call for every signal (classification, and another for
+each drafted reply). It first replays each persona's earlier traffic over the three weeks
+before the current one while its Directions are adopted a batch at a time, so Analytics
+can draw a coverage curve with a before and an after; that makes it roughly four times the
+model calls of the current week alone (`--no-adoption` or `MIND_DEMO_ADOPTION=0` skips it).
+On the reference hardware with local Ollama that is well over ten minutes
+([Hardware for the demo](#hardware-for-the-demo)); with a hosted model it is a few. Without a
+reachable model the seed still completes, but every signal falls back to a zero-confidence
+stub and escalates, which proves nothing. Whether more Directions raise the absorb rate is
+decided by the model, not the script: if they do not, the curve shows that.
 
 Directions can also disable themselves during the seed: when the simulated
 operator overrides a direction's drafts often enough, the auto-disable rule

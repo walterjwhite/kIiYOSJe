@@ -6,8 +6,7 @@
 # two cards. tesseract backs the PII check. piper-tts is the good voice and
 # pulls a large closure (~1.8 GiB); espeak-ng is the rough fallback.
 # xdotool/maim/xvfb/openbox drive the screenshot capture; wtype and wf-recorder
-# drive and record your own VS Code under Sway (record-vscode.sh); android-tools gives adb.
-# The Android emulator itself is not included — see README.md.
+# drive and record your own VS Code under Sway (record-vscode.sh).
 { pkgs ? import <nixpkgs> { } }:
 pkgs.mkShell {
   packages = with pkgs; [
@@ -23,7 +22,6 @@ pkgs.mkShell {
     xvfb
     openbox
     dejavu_fonts
-    android-tools
   ];
 
   shellHook = ''

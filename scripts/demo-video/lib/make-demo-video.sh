@@ -7,7 +7,7 @@
 #
 # Steps: verify the toolchain, seed demo.db if it is missing, start the demo
 # server (or refuse if something is already on 8787), build the extension and
-# cards, capture VS Code (and Android when a device is attached), mask, run the
+# cards, capture VS Code, mask, run the
 # PII gate, pass 1 and pass 2.
 #
 # The tools are not on PATH by default. On this workstation the dotfiles install
@@ -29,7 +29,6 @@
 #   --use-running-server      use the server already on 8787; only after you have
 #                             confirmed it serves the demo database
 #   --skip-vscode             reuse frames/ instead of capturing VS Code again
-#   --skip-android            do not look for an adb device
 #   --skip-build              reuse the existing .vsix and dist/ build
 #   --no-audio                stop after the silent pass-1 cut
 #   --espeak                  force the rough espeak voice (no piper download)
@@ -68,7 +67,6 @@ SEED=0
 SKIP_SEED=0
 USE_RUNNING=0
 SKIP_VSCODE=0
-SKIP_ANDROID=0
 SKIP_BUILD=0
 NO_AUDIO=0
 ENGINE=""
@@ -94,7 +92,6 @@ while [[ $# -gt 0 ]]; do
     --skip-seed) SKIP_SEED=1; shift ;;
     --use-running-server) USE_RUNNING=1; shift ;;
     --skip-vscode) SKIP_VSCODE=1; shift ;;
-    --skip-android) SKIP_ANDROID=1; shift ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     --no-audio) NO_AUDIO=1; shift ;;
     --espeak) ENGINE="espeak"; shift ;;
@@ -157,10 +154,9 @@ if [[ "$DRY" == "1" ]]; then
   else
     echo "  4. capture a throwaway VS Code as screenshots (capture-vscode.sh)$( [[ "$SKIP_VSCODE" == 1 ]] && echo ' (skipped)' )"
   fi
-  echo "  5. capture Android if adb shows a device$( [[ "$SKIP_ANDROID" == 1 ]] && echo ' (skipped)' )"
-  echo "  6. mask + PII gate"
-  echo "  7. pass 1 (silent)$( [[ "$STRICT" == 1 ]] && echo ', strict' || echo ', slates allowed' )"
-  echo "  8. pass 2 (audio)$( [[ "$NO_AUDIO" == 1 ]] && echo ' (skipped)' )"
+  echo "  5. mask + PII gate"
+  echo "  6. pass 1 (silent)$( [[ "$STRICT" == 1 ]] && echo ', strict' || echo ', slates allowed' )"
+  echo "  7. pass 2 (audio)$( [[ "$NO_AUDIO" == 1 ]] && echo ' (skipped)' )"
   echo "  output: $OUT/demo.mp4"
   vsix="$(ls -t "$ROOT"/extension/*.vsix 2>/dev/null | head -n1 || true)"
   if [[ "$SKIP_BUILD" == "1" ]]; then
@@ -269,13 +265,7 @@ if [[ "$USE_RUNNING" == "0" && "$REAL" == "1" ]]; then
 elif [[ "$USE_RUNNING" == "0" ]]; then
   mkdir -p "$OUT"
   echo "==> starting npm run demo:serve"
-  if [[ "$SKIP_ANDROID" == "0" ]] && command -v adb >/dev/null &&
-    adb devices 2>/dev/null | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit !found }'; then
-    setsid env MIND_BIND_HOST=0.0.0.0 npm run demo:serve >"$OUT/server.log" 2>&1 &
-    echo "    bound to 0.0.0.0 so the emulator can reach it"
-  else
-    setsid npm run demo:serve >"$OUT/server.log" 2>&1 &
-  fi
+  setsid npm run demo:serve >"$OUT/server.log" 2>&1 &
   SERVER_PID=$!
   STARTED_SERVER=1
 fi
@@ -349,21 +339,6 @@ elif [[ "$SKIP_VSCODE" == "0" ]]; then
     bash "$HERE/capture-vscode.sh" "${capture_args[@]}"
 else
   echo "==> reusing existing frames (--skip-vscode)"
-fi
-
-ANDROID_READY=0
-if [[ "$SKIP_ANDROID" == "0" ]] && command -v adb >/dev/null &&
-  adb devices 2>/dev/null | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit !found }'; then
-  ANDROID_READY=1
-fi
-
-if [[ "$ANDROID_READY" == "1" ]]; then
-  echo "==> capturing Android"
-  android_args=(--api "$SERVER_URL" --server-url "http://10.0.2.2:8787")
-  if [[ "$FORCE" == "1" ]]; then android_args+=(--force); fi
-  bash "$HERE/capture-android.sh" "${android_args[@]}"
-else
-  echo "==> no adb device; Android beats will be slates"
 fi
 
 echo "==> masking"

@@ -11,6 +11,9 @@
 # Seeding makes a real model call per signal — expect several minutes for the
 # full demo on this 3B model (see "Hardware for the demo" in the README).
 #
+# For a fast, higher-quality seed use Cerebras: `MIND_DEMO_AI=cerebras`
+# (needs CEREBRAS_API_KEY; see demo/ai.cerebras.yml).
+#
 # To use a different provider for the demo, either edit the demo copy at
 # <data dir>/demo/config/ai.yml, or point MIND_AI_CONFIG at any other ai.yml —
 # the same override as MIND_DB_PATH or MIND_DIRECTIONS_DIR.

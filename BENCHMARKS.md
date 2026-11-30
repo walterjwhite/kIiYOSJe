@@ -1,7 +1,7 @@
 # Model provider benchmarks — 2026-11-28
 
 Live eval of `packages/pipeline/eval/fixtures.json` (45 fixtures, 43 counted)
-through each provider with the operator's real `sensitive.yml`. Same harness,
+through each provider with a local `sensitive.yml` (never committed). Same harness,
 same fixtures, same call queue — only provider/model/baseURL changed via a
 temporary `MIND_CONFIG_DIR`. Costs are approximate pay-as-you-go; all runs
 completed without gate violations.
@@ -60,7 +60,7 @@ here; the prompt fix benefits every provider.
 - 43 counted fixtures is a small sample; ±1–2 borderline calls swing
   precision several points. Issue #25 tracks fixture expansion for stabler
   numbers.
-- Live runs use the operator's real `sensitive.yml`; fixture expectations are
+- Live runs use a local `sensitive.yml` (never committed); fixture expectations are
   generic, so absolute precision is understated relative to a neutral config.
 - OR results depend on which upstream provider OR routes to on a given day;
   a rerun could pick a different backend.

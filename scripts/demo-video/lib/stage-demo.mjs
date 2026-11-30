@@ -118,6 +118,56 @@ function prepare() {
     thoughtId: "stage-goal-release",
   });
 
+  // Signals waiting in Map: unlinked, so they land in "Signals to map" with a
+  // spread of timing buckets (deadline → now/today/this-week/can-wait).
+  signal("stage-map-1", {
+    sender: "dana@example.test",
+    subject: "Can you review the launch checklist?",
+    disposition: "escalated",
+    escalateBy: iso(2 * 3_600_000),
+  });
+  signal("stage-map-2", {
+    sender: "tom@example.test",
+    subject: "Invoice 4471 is nine days overdue",
+    disposition: "escalated",
+    escalateBy: iso(20 * 3_600_000),
+  });
+  signal("stage-map-3", {
+    sender: "priya@example.test",
+    subject: "Q4 roadmap draft — comments by Friday?",
+    disposition: "escalated",
+    escalateBy: iso(3 * DAY),
+  });
+  signal("stage-map-4", {
+    sender: "sam@example.test",
+    subject: "Are we still on for lunch Thursday?",
+    disposition: "escalated",
+  });
+
+  // A drafted reply waiting for approval: a proposed action on an unlinked
+  // signal, so it shows in Map with its draft preview and Approve/Discard.
+  const replyBody =
+    "Hi Marcus,\n\nThe migration is on track for the 14th. I will send the " +
+    "cutover checklist tomorrow morning, and we can walk the rollback plan on " +
+    "Thursday if you want a second pair of eyes.\n\nDana";
+  signal("stage-reply-1", {
+    sender: "marcus@example.test",
+    subject: "Re: Platform migration timeline",
+    disposition: "escalated",
+    body: "Dana — where did we land on the migration date? Ops wants the change freeze window.",
+  });
+  db.insert(actions)
+    .values({
+      id: "stage-action-reply",
+      signalId: "stage-reply-1",
+      kind: "reply",
+      payload: JSON.stringify({ body: replyBody }),
+      status: "proposed",
+      adapter: "gmail",
+      createdAt: iso(-10 * MIN),
+    })
+    .run();
+
   // The Digest: noise the model was confident about, filed for later.
   signal("stage-digest-1", {
     sender: "weekly@newsletter.example.test",
@@ -171,7 +221,9 @@ function prepare() {
     { at: runAt, trigger: "schedule", proposalCount: 1, insight: true, durationMs: 420 },
     iso(-2 * 3_600_000 + 500),
   );
-  console.log("staged: 3 goals (1 in focus) with 2 signals, 3 filed, 1 suggestion");
+  console.log(
+    "staged: 3 goals (1 in focus), 2 linked signals, 4 to map, 1 drafted reply, 3 filed, 1 suggestion",
+  );
 }
 
 function urgent() {

@@ -6,8 +6,7 @@
 # maintainer). Until then this file is documentation of the job, not a job.
 #
 # What it does: seeds the synthetic demo database with a real local model,
-# captures the real VS Code panels under Xvfb and the real Android client on
-# an emulator, masks and OCR-checks every frame, then runs the same two passes
+# captures the real VS Code panels under Xvfb, masks and OCR-checks every frame, then runs the same two passes
 # you run locally and uploads the result as an artifact.
 #
 # Known gaps, on purpose:
@@ -119,30 +118,6 @@ jobs:
           MIND_CAPTURE_NO_SANDBOX: "1"
           MIND_CAPTURE_CONFIRM: demo
         run: bash scripts/demo-video/lib/capture-vscode.sh --install --xvfb --force
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: "tools platform-tools platforms;android-35 build-tools;35.0.0"
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.11.1"
-      - name: Assemble debug APK
-        working-directory: android
-        run: gradle :app:assembleDebug --no-daemon
-
-      - name: Capture Android
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash scripts/demo-video/lib/capture-android.sh --reset --force
 
       - name: Mask and check for PII
         run: |

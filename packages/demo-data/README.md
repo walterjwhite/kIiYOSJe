@@ -32,7 +32,13 @@ ollama serve                        # if not already running
 ollama pull qwen2.5:3b-instruct      # ~2GB, first time only
 ```
 
-To seed against a different provider, edit `<data dir>/demo/config/ai.yml` or set
+For a faster, higher-quality seed use Cerebras: set `CEREBRAS_API_KEY` and run
+`MIND_DEMO_AI=cerebras npm run demo:seed` (template: `demo/ai.cerebras.yml`; about two
+minutes, and `BENCHMARKS.md` shows it classifying the hard fixtures that a 3B model
+misses). The demo's signals are synthetic, but this does send them to a cloud provider,
+which is why it is opt-in. The choice replaces the demo's `ai.yml`.
+
+To seed against any other provider, edit `<data dir>/demo/config/ai.yml` or set
 `MIND_AI_CONFIG` to any other `ai.yml` before running `demo:seed`.
 
 Seeding calls a real model once per signal for classification and again for
@@ -41,6 +47,21 @@ three personas. On a 3B model running locally on a laptop CPU, that's on
 the order of a few minutes, not seconds. This is the real cost of using a
 real, probabilistic model instead of a script, and it's the thing being
 demonstrated.
+
+## Before and after
+
+The claim the demo has to show is that the share of signals Directions absorb rises as
+more Directions are in force. One week cannot draw a curve, so `demo:seed` first replays
+each persona's earlier traffic over the three weeks before the current one while its
+Directions are adopted a batch at a time (a quarter, a half, three quarters, then all of
+them in the current week). Directions are dated to the week they were adopted, and the
+replayed Thoughts are dated to their signals and closed so they stay out of the Queue.
+Analytics' coverage curve and `mind-demo summary` then show the weeks side by side.
+
+Nothing decides the outcome but the model: if more Directions do not raise the absorb
+rate, the curve shows that. This adds up to five signals per persona per week, so seeding
+takes about four times as many model calls as before; `--no-adoption` (or
+`MIND_DEMO_ADOPTION=0`) skips it.
 
 ## Personas
 

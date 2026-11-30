@@ -24,7 +24,35 @@ import { dataDir } from "@mind/core";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // packages/demo-data/dist -> workspace root -> demo/ai.yml
-const TEMPLATE = join(__dirname, "..", "..", "..", "demo", "ai.yml");
+const DEMO_DIR = join(__dirname, "..", "..", "..", "demo");
+
+/** The demo ai.yml templates, by MIND_DEMO_AI value. ollama is the default. */
+export const DEMO_AI_TEMPLATES = {
+  ollama: "ai.yml",
+  cerebras: "ai.cerebras.yml",
+} as const;
+export type DemoAiChoice = keyof typeof DEMO_AI_TEMPLATES;
+
+/**
+ * Resolves MIND_DEMO_AI to a template. Unset means the default (local Ollama)
+ * and `explicit` is false; an unknown value is an error rather than a silent
+ * fallback to a different provider than the one asked for.
+ */
+export function demoAiChoice(value: string | undefined = process.env["MIND_DEMO_AI"]): {
+  choice: DemoAiChoice;
+  template: string;
+  explicit: boolean;
+} {
+  const wanted = value?.trim().toLowerCase();
+  if (!wanted) return { choice: "ollama", template: join(DEMO_DIR, "ai.yml"), explicit: false };
+  if (!(wanted in DEMO_AI_TEMPLATES)) {
+    throw new Error(
+      `MIND_DEMO_AI=${value} is not a demo provider; choose ${Object.keys(DEMO_AI_TEMPLATES).join(" or ")}`,
+    );
+  }
+  const choice = wanted as DemoAiChoice;
+  return { choice, template: join(DEMO_DIR, DEMO_AI_TEMPLATES[choice]), explicit: true };
+}
 
 let dataDirApplied = false;
 
@@ -90,6 +118,10 @@ export function useDemoConfigDir(): string {
  * one, seeding it from the checked-in template demo/ai.yml (local Ollama) or
  * carrying over a `demo-ai.yml` written by earlier versions. Returns the
  * effective path.
+ *
+ * MIND_DEMO_AI=cerebras selects demo/ai.cerebras.yml instead. Because that is
+ * an explicit request, it replaces an existing demo ai.yml; without it, an
+ * existing demo ai.yml (and any edits made to it) is left alone.
  */
 export function useDemoAiConfig(): string {
   useDemoConfigDir();
@@ -98,9 +130,12 @@ export function useDemoAiConfig(): string {
   if (chosen) return chosen;
 
   const target = demoAiConfigPath();
-  if (!existsSync(target)) {
+  const { template, explicit } = demoAiChoice();
+  if (explicit) {
+    copyFileSync(template, target);
+  } else if (!existsSync(target)) {
     const legacy = join(dirname(dataDir()), "demo-ai.yml");
-    copyFileSync(existsSync(legacy) ? legacy : TEMPLATE, target);
+    copyFileSync(existsSync(legacy) ? legacy : template, target);
   }
   // It may hold an API key (a demo switched to a cloud provider), and
   // assertSecretFilesPrivate refuses group/other-readable secret files.

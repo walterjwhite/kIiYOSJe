@@ -37,7 +37,7 @@ export interface ReplayResult {
  * exercised for real. send() never performs a network call — it only
  * returns a synthetic externalId, exactly like a successful real send would.
  */
-class DemoEmailAdapter implements Adapter {
+export class DemoEmailAdapter implements Adapter {
   readonly id = "demo-email";
   readonly capabilities = { canSend: true, canStream: false };
   async start(): Promise<void> {}
@@ -135,7 +135,7 @@ export async function replayPersona(
  * auto-disable rule and the learning loop have real data to react to,
  * without encoding "what the model will say" anywhere.
  */
-function resolveHistoricalActions(
+export function resolveHistoricalActions(
   db: Db,
   historicalSignals: ScenarioSignal[],
 ): { sent: number; discarded: number } {

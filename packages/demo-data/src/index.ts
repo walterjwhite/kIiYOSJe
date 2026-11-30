@@ -5,3 +5,6 @@ export * from "./personas/engineer.js";
 export * from "./personas/pm.js";
 export * from "./personas/devsecops.js";
 export * from "./seed.js";
+export * from "./snapshot.js";
+export * from "./adoption.js";
+export * from "./adoption-plan.js";
