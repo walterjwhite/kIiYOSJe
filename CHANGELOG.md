@@ -18,6 +18,10 @@ versions while the project is `0.x`).
 
 - README quickstart notes (`MIND_PORT` when 8787 is taken, `npx mind`) and a
   "What to look at, in order" list for first-time readers.
+- A fourth demo persona, **Engineering Manager** (`mind demo manager`): approval
+  traffic a Direction can absorb (expense reports, 1:1s, PR notifications, status
+  deadlines) plus an HR-flavoured live signal and an injection attempt. Its four
+  Directions live under `directions/demo/manager/`.
 
 ## [0.0.1] - 2026-11-30
 
