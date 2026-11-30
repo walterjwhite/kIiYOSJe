@@ -931,6 +931,29 @@ describe("ingest: filing adverts, news, and newsletters to the digest", () => {
     expect(result.disposition).toBe("absorbed");
   });
 
+  it("files a newsletter matched by a digest-posture Direction", async () => {
+    const db = setup("digest", 0.5);
+    ensureFallbackDirection(db);
+    const result = await run(
+      db,
+      { ...signal, externalId: "m-digest", body: "Three articles you may like this week." },
+      newsletter,
+    );
+    expect(result.disposition).toBe("filed");
+    expect(result.reason).toContain("filed to the digest");
+  });
+
+  it("a digest-posture Direction still absorbs what cannot file", async () => {
+    const db = setup("digest", 0.5);
+    ensureFallbackDirection(db);
+    const result = await run(
+      db,
+      { ...signal, externalId: "m-digest-other" },
+      { ...newsletter, category: "other" as const },
+    );
+    expect(result.disposition).toBe("absorbed");
+  });
+
   it("does not file a message held for a sensitive topic", async () => {
     const db = withFallback();
     const result = await run(

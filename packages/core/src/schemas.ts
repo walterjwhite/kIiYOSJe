@@ -13,7 +13,7 @@ export class ValidationError extends Error {
 }
 
 export const ScopeKindSchema = z.enum(["person", "project", "topic", "thread"]);
-export const DirectionPostureSchema = z.enum(["absorb", "draft", "surface", "escalate"]);
+export const DirectionPostureSchema = z.enum(["absorb", "digest", "draft", "surface", "escalate"]);
 export const DirectionAutonomySchema = z.enum(["observe", "draft", "send"]);
 export const ThoughtStateSchema = z.enum([
   "seedling",

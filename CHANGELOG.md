@@ -16,6 +16,11 @@ versions while the project is `0.x`).
 
 ### Added
 
+- New Direction posture `digest`: decides exactly like `absorb`, but its absorbed
+  signals may file to the end-of-day digest when the filing rules pass (passive
+  advert/news/newsletter, no commitment or deadline, not held). Authored
+  `absorb` Directions still never file — silent absorb remains available — and the
+  coverage metric counts a digest-posture filing as absorbed.
 - README quickstart notes (`MIND_PORT` when 8787 is taken, `npx mind`) and a
   "What to look at, in order" list for first-time readers.
 - A fourth demo persona, **Engineering Manager** (`mind demo manager`): approval

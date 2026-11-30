@@ -18,6 +18,8 @@ export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export interface CoverageSignalRow {
   receivedAt: string;
   disposition: string;
+  /** Needed to tell a digest-posture filing (counts as absorbed) from any other. */
+  directionId?: string | null;
   awaitingReplyAt?: string | null;
   replyReceivedAt?: string | null;
 }
@@ -27,6 +29,8 @@ export interface CoverageThoughtRow {
 }
 
 export interface CoverageDirectionRow {
+  id?: string;
+  posture?: string;
   createdAt: string;
   enabled: boolean;
 }
@@ -111,6 +115,15 @@ export function weeklyCoverage(
     return index >= 0 && index < weeks ? index : null;
   };
 
+  // A `filed` signal only counts as handled when a digest-posture Direction
+  // filed it — that is the Direction doing its job. Any other `filed` row is
+  // left out of the numerator, same as before.
+  const postureById = new Map(
+    input.directions
+      .filter((d) => d.id !== undefined && d.posture !== undefined)
+      .map((d) => [d.id as string, d.posture as string]),
+  );
+
   for (const signal of input.signals) {
     const at = Date.parse(signal.receivedAt);
     if (Number.isNaN(at)) continue;
@@ -119,9 +132,12 @@ export function weeklyCoverage(
 
     const bucket = buckets[index]!;
     bucket.signals += 1;
-    if (signal.disposition === "absorbed") {
+    const handled =
+      signal.disposition === "absorbed" ||
+      (signal.disposition === "filed" && postureById.get(signal.directionId ?? "") === "digest");
+    if (handled) {
       bucket.absorbed += 1;
-      if (signal.awaitingReplyAt && !signal.replyReceivedAt) {
+      if (signal.disposition === "absorbed" && signal.awaitingReplyAt && !signal.replyReceivedAt) {
         bucket.absorbedUnanswered += 1;
       }
     }

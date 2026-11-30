@@ -1,6 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { decide } from "./decide.js";
+import { describe, expect, it } from "vitest";
 import type { DecideInput } from "./decide.js";
+import { decide } from "./decide.js";
 
 const baseClassifier = {
   confidence: 0.9,
@@ -53,6 +53,12 @@ describe("decide", () => {
   it("surface posture → promoted", () => {
     const result = decide({ ...base, posture: "surface" });
     expect(result.disposition).toBe("promoted");
+  });
+
+  it("digest posture decides like absorb — filing is decided later", () => {
+    const result = decide({ ...base, posture: "digest" });
+    expect(result.disposition).toBe("absorbed");
+    if ("shouldSend" in result) expect(result.shouldSend).toBe(false);
   });
 
   it("guards triggered → no send even with all gates open", () => {
