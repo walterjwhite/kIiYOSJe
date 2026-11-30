@@ -22,7 +22,11 @@ versions while the project is `0.x`).
 
 ### Added
 
-- Global search across the ledger: migration 0023 builds `search_fts` (FTS5)
+- Time blocks on a goal: plan spans of time ("Tuesday 9–11 is for the billing
+  migration") from the goal page's Details tab. Blocks are pull-based plan data
+  — nothing reminds you and a missed block changes nothing — and they are
+  deleted when the goal closes. See `.kiro/specs/time-blocks`.
+- Global search across the ledger: migration 0024 builds `search_fts` (FTS5)
   over signals, goals, directions, questions, actions, and journal notes,
   kept in sync by SQL triggers and reconciled at startup, `GET /search?q=`
   returns grouped bm25-ranked hits with snippets, and the extension gains a

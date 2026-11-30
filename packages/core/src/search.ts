@@ -1,5 +1,5 @@
 /**
- * Global search over the ledger: an FTS5 index (`search_fts`, migration 0023)
+ * Global search over the ledger: an FTS5 index (`search_fts`, migration 0024)
  * kept in sync by SQL triggers, queried here for operator recall.
  *
  * The index covers signals, goals (thoughts), directions, goal questions,

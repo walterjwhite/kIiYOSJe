@@ -48,7 +48,7 @@ Restraint is the strategy, not a limitation:
   stubs. Teams was removed rather than worked around, and a new source has to
   earn its place by carrying something the others cannot.
 - **No embeddings or memory graph.** FTS5 now exists for operator recall
-  (migration 0023, `search_fts`, `GET /search`, the Search panel), which is
+  (migration 0024, `search_fts`, `GET /search`, the Search panel), which is
   what the retention-plus-FTS5 deferral was waiting on. Agent-side retrieval
   over the same corpus stays a non-goal.
 

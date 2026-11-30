@@ -1,6 +1,6 @@
 # Tasks — global search
 
-- [x] 1. Migration 0023 `search_fts`: FTS5 table, backfill, sync triggers (`packages/core/migrations/0023_search_fts.sql`)
+- [x] 1. Migration 0024 `search_fts`: FTS5 table, backfill, sync triggers (`packages/core/migrations/0024_search_fts.sql`)
 - [x] 2. `packages/core/src/search.ts`: `buildMatchQuery`, `groupSearchHits`, `search`, `reconcileSearchIndex`; export from `index.ts`; reconcile at `openDb` startup
 - [x] 3. `GET /search` route (`packages/server/src/routes/search.ts`), mounted in `app.ts`
 - [x] 4. Extension: `search-view.ts` (pure render + `hitTarget`), `search-panel.ts`, Search nav item, sidebar search input (250 ms debounce), `mind.search` command + package.json entry

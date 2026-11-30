@@ -2,12 +2,12 @@
 
 Issue #69. Recall across the ledger: the Queue's client-side filter only covers
 what a card shows, and every other screen had no way to find anything. FTS5
-(migration 0023) indexes six entity types; `GET /search` answers grouped,
+(migration 0024) indexes six entity types; `GET /search` answers grouped,
 bm25-ranked hits; the extension's Search panel renders them.
 
 ## Requirement 1 — The index
 
-1. Migration `0023_search_fts` SHALL create `search_fts` as an FTS5 table with
+1. Migration `0024_search_fts` SHALL create `search_fts` as an FTS5 table with
    columns `entity_type UNINDEXED`, `entity_id UNINDEXED`, `title`,
    `at UNINDEXED`, `body`, backfill every covered row, and install sync
    triggers on the source tables.
