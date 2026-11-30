@@ -13,6 +13,12 @@ versions while the project is `0.x`).
   exist yet, and `dist/` is built after `npm install`, so the bin points at a committed
   launcher (`packages/cli/bin/mind.mjs`) that builds the CLI on first use. Run it as
   `npx mind …` from the repo root.
+- The demo-video pipeline no longer lets a sample run silently assemble stale
+  `--real` screen recordings: capture scripts record a `.provenance.json`
+  sidecar, `mask.mjs` carries it into `frames/masked/`, and pass 1 refuses any
+  video in a sample run (naming the file and its age) unless
+  `--allow-stale-frames` is passed. `--real` runs warn on clips they did not
+  record, and pass 1 prints each shot's resolved source with its provenance.
 
 ### Added
 

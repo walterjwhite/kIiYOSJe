@@ -55,6 +55,7 @@ import {
   splitByShot,
 } from "./email-mask.mjs";
 import { loadProject, VIDEO_EXTENSIONS } from "./lib.mjs";
+import { auditSources, describeProblem, readProvenance, writeProvenance } from "./provenance.mjs";
 
 const here = import.meta.dirname;
 // frames/ is beside lib/ (git-ignored).
@@ -72,6 +73,13 @@ const outDir = path.resolve(value("--out", path.join(base, "frames", "masked")))
 const radius = Number(value("--radius", "18"));
 const check = flag("--check");
 const warnOnly = flag("--warn");
+// Which capture mode this run is for; provenance problems are reported here and
+// enforced again in pass1-video.mjs. Empty means standalone use: report nothing.
+const expectMode = value("--expect", "");
+if (expectMode !== "" && expectMode !== "sample" && expectMode !== "real") {
+  console.error(`error: --expect must be "sample" or "real", got "${expectMode}"`);
+  process.exit(2);
+}
 const ffmpeg = process.env.FFMPEG || "ffmpeg";
 const ffprobe = process.env.FFPROBE || "ffprobe";
 
@@ -370,6 +378,28 @@ for (const name of frames) {
   maskFrame(source, target, masks);
   masked += 1;
   console.log(`mask   ${name} (${masks.length} region${masks.length === 1 ? "" : "s"})`);
+}
+
+// Carry the provenance sidecar into the masked dir so pass 1 can audit the
+// resolved sources, and say out loud when a file's provenance does not match
+// the run's mode (a --real clip in a sample run is the leak this guards).
+const incoming = readProvenance(frameDir);
+const carried = {};
+for (const name of frames) {
+  if (incoming[name]) carried[name] = incoming[name];
+}
+writeProvenance(outDir, carried);
+if (expectMode !== "") {
+  const problems = auditSources(
+    frames.map((name) => ({
+      id: idOf(name),
+      file: path.join(outDir, name),
+      kind: isVideo(name) ? "video" : "image",
+    })),
+    carried,
+    { expect: expectMode },
+  );
+  for (const problem of problems) console.log(`warn   ${describeProblem(problem)}`);
 }
 
 console.log(`\n${frames.length} frames in ${outDir}; ${masked} masked`);
