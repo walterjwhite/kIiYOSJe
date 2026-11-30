@@ -304,6 +304,20 @@ summary text changes.
 Piper's license is GPL-3.0. mind does not include, link or copy any Piper code;
 it only runs the program you installed (see [references.md](references.md) §5).
 
+## Install the extension
+
+Build and install it from a clone with `bash scripts/build-extension.sh` (it packages
+`extension/mind-vscode-<version>.vsix` and installs it with the `code` CLI when there is one).
+
+To publish the built `.vsix` on this repository's GitHub Pages site, run the **Publish
+extension to GitHub Pages** workflow by hand (Actions tab, or `gh workflow run pages-vsix.yml`).
+Once: set Settings → Pages → Source to **GitHub Actions**. The workflow runs only from `main`,
+builds the extension, refuses to publish a package that contains credentials, tokens, databases
+or keys, and deploys the file with a checksum and install instructions to
+`https://walterjwhite.github.io/kIiYOSJe/`. Install a download with
+`code --install-extension mind-vscode-latest.vsix --force`. The extension is a client of a local
+server and does nothing on its own; see "Demo data" for a server with no accounts.
+
 ## Demo data
 
 To try it without connecting real accounts, with no model and no setup beyond Node:
