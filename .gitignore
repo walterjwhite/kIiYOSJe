@@ -17,6 +17,7 @@ ai.json
 *.p12
 *.key
 *.db
+!packages/demo-data/snapshot/demo.db
 *.db-journal
 *.db-wal
 *.db-shm

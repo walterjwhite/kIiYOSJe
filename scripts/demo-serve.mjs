@@ -15,7 +15,7 @@ import { spawn } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE_DATA_DIR = process.env.MIND_DATA_DIR ?? join(homedir(), ".data", "kIiYOSJe", "mind");
@@ -64,6 +64,27 @@ if (!existsSync(AI_CONFIG)) copyFileSync(join(ROOT, "demo", "ai.yml"), AI_CONFIG
 // It may hold an API key; the server refuses group/other-readable secret files.
 chmodSync(AI_CONFIG, 0o600);
 process.env.MIND_AI_CONFIG = AI_CONFIG;
+
+// First run: open on the committed snapshot instead of an empty database, so
+// the demo is ready in seconds without a model. An existing demo.db is never
+// replaced; MIND_DEMO_NO_SNAPSHOT=1 skips this (then `npm run demo:seed`).
+const SNAPSHOT_MODULE = join(ROOT, "packages", "demo-data", "dist", "snapshot.js");
+if (
+  process.env.MIND_DEMO_NO_SNAPSHOT !== "1" &&
+  basename(process.env.MIND_DB_PATH) === "demo.db" &&
+  existsSync(SNAPSHOT_MODULE)
+) {
+  const { restoreSnapshot } = await import(pathToFileURL(SNAPSHOT_MODULE).href);
+  const restored = restoreSnapshot(process.env.MIND_DB_PATH);
+  if (restored.restored) {
+    console.log(
+      `demo: restored the snapshot taken ${restored.meta.createdAt} ` +
+        `(${restored.meta.signals} signals${restored.meta.model ? `, ${restored.meta.model}` : ""})`,
+    );
+  } else if (restored.reason === "no-snapshot" && !existsSync(process.env.MIND_DB_PATH)) {
+    console.log("demo: no snapshot found, starting empty; run `npm run demo:seed` to populate it");
+  }
+}
 
 const child = spawn("npm", ["run", "dev", "--workspace=packages/server"], {
   stdio: "inherit",

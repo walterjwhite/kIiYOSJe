@@ -7,6 +7,10 @@
  *   mind-demo seed [persona...]   Reset and seed the demo DB (default: all personas)
  *   mind-demo reset               Delete the demo DB
  *   mind-demo summary             Print a per-persona metrics summary from the demo DB
+ *   mind-demo snapshot            Save the seeded demo DB as the committed snapshot
+ *   mind-demo restore [--force] [--exact]
+ *                                 Restore the snapshot as the demo DB (only if it is missing,
+ *                                 unless --force), with timestamps moved to now
  *
  * The demo DB never touches ~/.data/kIiYOSJe/mind/mind.db — see seed.ts.
  */
@@ -18,6 +22,7 @@ import { sql } from "drizzle-orm";
 import { useDemoIsolation } from "./demo-config.js";
 import { ALL_PERSONAS, assertDemoDbPath, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
 import { seedOutcomeNote } from "./outcome-note.js";
+import { createSnapshot, describeAiConfig, restoreSnapshot } from "./snapshot.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // packages/demo-data/dist/cli.js -> walk up to workspace root -> directions/
@@ -82,6 +87,41 @@ switch (command) {
     break;
   }
 
+  case "snapshot": {
+    const demoPath = demoDbPath();
+    assertDemoDbPath(demoPath);
+    const ai = describeAiConfig(process.env["MIND_AI_CONFIG"]);
+    const meta = createSnapshot(demoPath, ai);
+    console.log(
+      `Saved snapshot of ${demoPath}: ${meta.signals} signals, ${meta.thoughts} Thoughts` +
+        `${meta.model ? ` (${meta.provider ?? "model"}: ${meta.model})` : ""}.\n` +
+        "Commit packages/demo-data/snapshot/ to share it.",
+    );
+    break;
+  }
+
+  case "restore": {
+    const demoPath = demoDbPath();
+    assertDemoDbPath(demoPath);
+    const result = restoreSnapshot(demoPath, {
+      force: args.includes("--force"),
+      mode: args.includes("--exact") ? "exact" : "weeks",
+    });
+    if (result.restored) {
+      const days = (result.shiftedSeconds / 86400).toFixed(0);
+      console.log(
+        `Restored the demo snapshot (taken ${result.meta.createdAt}) to ${demoPath}; ` +
+          `timestamps moved forward ${days} days.`,
+      );
+    } else if (result.reason === "exists") {
+      console.log(`${demoPath} already exists; leaving it alone. Pass --force to replace it.`);
+    } else {
+      console.log("No snapshot found. Run `npm run demo:seed`, then `npm run demo:snapshot`.");
+      process.exitCode = 1;
+    }
+    break;
+  }
+
   case "summary": {
     const { openDb } = await import("@mind/core");
     const demoPath = demoDbPath();
@@ -142,6 +182,8 @@ switch (command) {
         `                                Choices: ${ALL_PERSONAS.map((p) => p.id).join(", ")}`,
         "  mind-demo reset               Delete the demo database",
         "  mind-demo summary             Print a metrics summary",
+        "  mind-demo snapshot            Save the seeded demo DB as the committed snapshot",
+        "  mind-demo restore [--force] [--exact]   Restore the snapshot (only if the demo DB is missing)",
       ].join("\n"),
     );
     if (command && command !== "help") {
