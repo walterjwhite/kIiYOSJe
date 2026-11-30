@@ -47,7 +47,10 @@ switch (command) {
           "  (`ollama pull qwen2.5:3b-instruct`). ollama is the default provider,",
           "  so no further config is needed once it's running.",
           "",
-          "  Cloud: use the 'mind: Configure AI Provider' command in VS Code, or",
+          "  Cerebras (fast, ~2 minutes): set CEREBRAS_API_KEY and run with",
+          "  MIND_DEMO_AI=cerebras (see demo/ai.cerebras.yml).",
+          "",
+          "  Other cloud: use the 'mind: Configure AI Provider' command in VS Code, or",
           `  write ${aiConfigPath()} directly.`,
         ].join("\n"),
       );

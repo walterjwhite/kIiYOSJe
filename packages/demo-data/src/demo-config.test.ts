@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const KEYS = ["MIND_CONFIG_DIR", "MIND_AI_CONFIG", "MIND_DATA_DIR"] as const;
+const KEYS = ["MIND_CONFIG_DIR", "MIND_AI_CONFIG", "MIND_DATA_DIR", "MIND_DEMO_AI"] as const;
 const saved = new Map<string, string | undefined>();
 
 function isolate() {
@@ -125,5 +125,40 @@ describe("useDemoAiConfig", () => {
     const { useDemoAiConfig, demoAiConfigPath } = await load();
     useDemoAiConfig();
     expect(existsSync(demoAiConfigPath())).toBe(true);
+  });
+
+  it("seeds the Cerebras template when MIND_DEMO_AI=cerebras", async () => {
+    isolate();
+    process.env["MIND_DEMO_AI"] = "cerebras";
+    const { useDemoAiConfig, demoAiConfigPath } = await load();
+    useDemoAiConfig();
+    expect(readFileSync(demoAiConfigPath(), "utf8")).toContain('provider: "cerebras"');
+    // The key is read from the environment; the template never holds one.
+    expect(readFileSync(demoAiConfigPath(), "utf8")).not.toMatch(/apiKey/);
+  });
+
+  it("replaces an existing demo ai.yml only when a provider is asked for explicitly", async () => {
+    isolate();
+    const first = await load();
+    first.useDemoAiConfig();
+    writeFileSync(first.demoAiConfigPath(), 'provider: "custom"\n');
+    delete process.env["MIND_AI_CONFIG"];
+
+    const second = await load();
+    second.useDemoAiConfig();
+    expect(readFileSync(second.demoAiConfigPath(), "utf8")).toContain("custom");
+
+    delete process.env["MIND_AI_CONFIG"];
+    process.env["MIND_DEMO_AI"] = "cerebras";
+    const third = await load();
+    third.useDemoAiConfig();
+    expect(readFileSync(third.demoAiConfigPath(), "utf8")).toContain("cerebras");
+  });
+
+  it("rejects an unknown MIND_DEMO_AI instead of falling back", async () => {
+    isolate();
+    process.env["MIND_DEMO_AI"] = "openai";
+    const { useDemoAiConfig } = await load();
+    expect(() => useDemoAiConfig()).toThrow(/ollama or cerebras/);
   });
 });

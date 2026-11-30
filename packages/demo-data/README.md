@@ -32,7 +32,13 @@ ollama serve                        # if not already running
 ollama pull qwen2.5:3b-instruct      # ~2GB, first time only
 ```
 
-To seed against a different provider, edit `<data dir>/demo/config/ai.yml` or set
+For a faster, higher-quality seed use Cerebras: set `CEREBRAS_API_KEY` and run
+`MIND_DEMO_AI=cerebras npm run demo:seed` (template: `demo/ai.cerebras.yml`; about two
+minutes, and `BENCHMARKS.md` shows it classifying the hard fixtures that a 3B model
+misses). The demo's signals are synthetic, but this does send them to a cloud provider,
+which is why it is opt-in. The choice replaces the demo's `ai.yml`.
+
+To seed against any other provider, edit `<data dir>/demo/config/ai.yml` or set
 `MIND_AI_CONFIG` to any other `ai.yml` before running `demo:seed`.
 
 Seeding calls a real model once per signal for classification and again for

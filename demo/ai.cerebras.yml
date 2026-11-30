@@ -1,0 +1,22 @@
+# Model provider for recording the demo with a hosted model.
+#
+# Select it with `MIND_DEMO_AI=cerebras` (and `CEREBRAS_API_KEY` in your
+# environment); `demo/ai.yml` (local Ollama) stays the default.
+#
+#   export CEREBRAS_API_KEY=...        # never put the key in this file
+#   MIND_DEMO_AI=cerebras npm run demo:seed
+#   npm run demo:snapshot              # keep the result; demos then need no model
+#
+# Why: BENCHMARKS.md measured this model at 100% recall, 0% false-absorb and
+# 74.2% precision on the eval fixtures in about two minutes, against a 3B local
+# model that misses most of the hard cases and takes 6-7 minutes to seed.
+# The 27B model is the default draft model for this provider too, because the
+# larger gpt-oss models are limited to 5 requests a minute on the free trial.
+#
+# Data leaves the machine: the demo's signals are synthetic, so nothing
+# personal is sent, but this is a cloud provider. The seed prints which
+# provider it is using before it starts. A demo that must stay offline uses
+# the committed snapshot (`npm run demo:serve`) or demo/ai.yml.
+provider: "cerebras"
+classifyModel: "qwen-3.8-27b"
+draftModel: "qwen-3.8-27b"
