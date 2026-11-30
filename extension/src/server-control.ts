@@ -30,8 +30,9 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 async function isUp(): Promise<boolean> {
   try {
     await fetch(`${serverUrl()}/health`, {
-      // codeql[js/file-access-to-http] -- the token goes only to a trusted
-      // server (serverTrustsToken); that is the auth mechanism.
+      // The token goes only to a trusted server (serverTrustsToken); that is
+      // the auth mechanism.
+      // codeql[js/file-access-to-http]
       headers: serverTrustsToken() ? { Authorization: `Bearer ${readToken() ?? ""}` } : {},
       signal: AbortSignal.timeout(1500),
     });
@@ -173,8 +174,9 @@ export class ServerController implements vscode.Disposable {
     } else {
       const res = await fetch(`${serverUrl()}/admin/shutdown`, {
         method: "POST",
-        // codeql[js/file-access-to-http] -- the token goes only to a trusted
-        // server (serverTrustsToken); that is the auth mechanism.
+        // The token goes only to a trusted server (serverTrustsToken); that is
+        // the auth mechanism.
+        // codeql[js/file-access-to-http]
         headers: serverTrustsToken() ? { Authorization: `Bearer ${readToken() ?? ""}` } : {},
         signal: AbortSignal.timeout(3000),
       });
