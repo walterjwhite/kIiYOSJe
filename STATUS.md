@@ -6,8 +6,7 @@ under `.kiro/specs/`. Test counts are not recorded here; run `npm run test:cover
 **The short version.** Everything below compiles, and the server, pipeline, and pure
 extension logic are covered by tests that run in CI (typecheck, tests with coverage
 floors, license and secret checks, the built server answering `/health`, and the
-Android build). The live observe week is running on the operator's accounts in
-observe-only mode (below). The extension has been clicked through only partly by
+Android build). Live-account runs are observe-only (below). The extension has been clicked through only partly by
 hand, and the model-dependent features have one live evaluation run against a
 local Ollama model.
 
@@ -40,16 +39,16 @@ targets. `qwen3:8b` does much better on the hard cases. Details in
 
 ## Observe week
 
-Started 2026-11-23 on the operator's accounts (6 Gmail, 6 calendar sources, GitHub), with
+Started 2026-11-23 on live Gmail, Calendar, and GitHub sources, with
 local Ollama `qwen3:4b-instruct`. Every active Direction is `autonomy: observe`:
 `calendar/events`, `work/github-prs`, `work/google-signin`, and the catch-all. The demo and
 sample Directions are disabled, and `MIND_SEND_ENABLED=false`. Before the start, 184
 signals had made 138 Thoughts (1.33 signals per Thought), with demo Directions matching
-real mail; that is not a clean baseline. Compare the week against its own first day.
+live mail; that is not a clean baseline. Compare the week against its own first day.
 
 ## Not verified
 
-- **Live accounts.** Gmail, Google Calendar, and GitHub run against the operator's real
+- **Live accounts.** Gmail, Google Calendar, and GitHub run against live
   accounts in observe-only mode (see "Observe week" below); what they have absorbed,
   drafted, or escalated there is being judged, not verified. Outlook (Graph), Jira
   (read-only), and Google Messages through the Matrix bridge are implemented and
