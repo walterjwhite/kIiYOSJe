@@ -64,17 +64,42 @@ fun MindApp(store: TokenStore) {
         session = null
     }
 
-    BackHandler(onBack = { openAreaId = null })
+    val back: () -> Unit = { openAreaId = null }
+
+    BackHandler(onBack = back)
 
     when (area) {
-        Area.Queue ->
-            QueueScreen(
-                client = client,
-                store = store,
-                session = current,
-                onRejected = rejected,
-                onBack = { openAreaId = null },
-            )
-        else -> LaterAreaScreen(area = area, session = current, onBack = { openAreaId = null })
+        Area.Queue -> QueueScreen(
+            client = client,
+            store = store,
+            session = current,
+            onRejected = rejected,
+            onBack = back,
+        )
+        Area.Map -> MapScreen(client, current, rejected, back)
+        Area.DigestOverview,
+        Area.DigestTimeSensitive,
+        Area.DigestNewSignals,
+        Area.DigestFiled,
+        Area.DigestMoved,
+        -> DigestScreen(area, client, current, rejected, back)
+        Area.Signals -> SignalsScreen(client, current, rejected, back)
+        Area.Directions -> DirectionsScreen(client, current, rejected, back)
+        Area.Learnings -> LearningsScreen(client, current, rejected, back)
+        Area.Activity -> ActivityScreen(client, current, rejected, back)
+        Area.Analytics -> AnalyticsScreen(client, current, rejected, back)
+        Area.Journal -> JournalScreen(client, current, rejected, back)
+        Area.SystemEvents -> SystemEventsScreen(client, current, rejected, back)
+        Area.ModelTrace -> ModelTraceScreen(client, current, rejected, back)
+        Area.Settings -> SettingsScreen(client, current, rejected, back)
+        Area.Devices -> DevicesScreen(
+            session = current,
+            onUnpaired = {
+                store.clear()
+                openAreaId = null
+                session = null
+            },
+            onBack = back,
+        )
     }
 }

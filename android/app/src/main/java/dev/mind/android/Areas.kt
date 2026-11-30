@@ -46,12 +46,14 @@ enum class Area(
         label = "Map",
         summary = "Signals that auto-linking could not attach to a Goal, so they can be mapped.",
         editor = "mind → Map",
+        status = AreaStatus.Available,
     ),
     DigestOverview(
         id = "digestOverview",
         label = "Overview",
         summary = "The Digest's summary: what arrived, what was filed, and what needs a decision.",
         editor = "mind → Digest → Overview",
+        status = AreaStatus.Available,
         group = AreaGroup.Digest,
     ),
     DigestTimeSensitive(
@@ -59,6 +61,7 @@ enum class Area(
         label = "Time-sensitive",
         summary = "Digest rows whose deadline is close.",
         editor = "mind → Digest → Time-sensitive",
+        status = AreaStatus.Available,
         group = AreaGroup.Digest,
     ),
     DigestNewSignals(
@@ -66,6 +69,7 @@ enum class Area(
         label = "New signals",
         summary = "Signals that arrived since the last Digest.",
         editor = "mind → Digest → New signals",
+        status = AreaStatus.Available,
         group = AreaGroup.Digest,
     ),
     DigestFiled(
@@ -73,6 +77,7 @@ enum class Area(
         label = "Filed",
         summary = "Rows a Direction filed, with the reason it filed them.",
         editor = "mind → Digest → Filed",
+        status = AreaStatus.Available,
         group = AreaGroup.Digest,
     ),
     DigestMoved(
@@ -80,6 +85,7 @@ enum class Area(
         label = "Removed",
         summary = "Rows moved out of the Digest, and restoring them.",
         editor = "mind → Digest → Removed",
+        status = AreaStatus.Available,
         group = AreaGroup.Digest,
     ),
     Signals(
@@ -87,42 +93,49 @@ enum class Area(
         label = "Signals",
         summary = "Every signal with its sender, subject and the Goal it is linked to.",
         editor = "mind → Signals",
+        status = AreaStatus.Available,
     ),
     Directions(
         id = "directions",
         label = "Directions",
         summary = "The authored Directions, whether each is enabled, and the file it came from.",
         editor = "mind → Directions",
+        status = AreaStatus.Available,
     ),
     Learnings(
         id = "learnings",
         label = "Learnings",
         summary = "Learnings, reclassification history, and proposal insights.",
         editor = "mind → Learnings",
+        status = AreaStatus.Available,
     ),
     Activity(
         id = "activity",
         label = "Activity",
         summary = "What the machine did, newest first.",
         editor = "mind → Activity",
+        status = AreaStatus.Available,
     ),
     Analytics(
         id = "analytics",
         label = "Analytics",
         summary = "Metric values with the explanation that belongs to each one.",
         editor = "mind → Analytics",
+        status = AreaStatus.Available,
     ),
     Journal(
         id = "journal",
         label = "Journal",
         summary = "The notes timeline; adding a note needs the capture permission.",
         editor = "mind → Journal",
+        status = AreaStatus.Available,
     ),
     SystemEvents(
         id = "systemEvents",
         label = "System Events",
         summary = "The raw event log, without message or prompt text.",
         editor = "mind → Developer → System Events",
+        status = AreaStatus.Available,
         group = AreaGroup.Developer,
     ),
     ModelTrace(
@@ -130,6 +143,7 @@ enum class Area(
         label = "Model Trace",
         summary = "Per-step processing detail for one signal.",
         editor = "mind → Developer → Model Trace",
+        status = AreaStatus.Available,
         group = AreaGroup.Developer,
     ),
     Devices(
@@ -137,12 +151,14 @@ enum class Area(
         label = "Devices",
         summary = "This phone's name and permissions.",
         editor = "mind → Devices",
+        status = AreaStatus.Available,
     ),
     Settings(
         id = "settings",
         label = "Settings",
         summary = "Server status, sending state, AI provider and quiet period, read-only.",
         editor = "mind → Settings",
+        status = AreaStatus.Available,
     ),
 }
 

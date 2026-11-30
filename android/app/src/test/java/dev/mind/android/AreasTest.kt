@@ -64,8 +64,8 @@ class AreasTest {
     }
 
     @Test
-    fun `the queue is the built screen`() {
-        assertEquals(AreaStatus.Available, Area.Queue.status)
+    fun `every area is built, not a placeholder`() {
+        Area.entries.forEach { assertEquals(AreaStatus.Available, it.status) }
     }
 
     @Test

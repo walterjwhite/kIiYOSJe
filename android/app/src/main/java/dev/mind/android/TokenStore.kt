@@ -66,6 +66,11 @@ class TokenStore(context: Context) {
 
     fun clear() {
         prefs.edit { clear() }
+        // The token is gone either way, but removing the key too means no
+        // ciphertext or key material outlives the pairing on this phone.
+        runCatching {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
+        }
     }
 
     fun cacheQueue(json: String) {

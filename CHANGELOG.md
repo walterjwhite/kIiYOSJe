@@ -16,13 +16,25 @@ versions while the project is `0.x`).
 
 ### Added
 
-- The Android client opens on a list of every area the VS Code sidebar has, in the
-  same order, with the Digest sections and Developer pair grouped. Back returns to
-  the list from any area, the open area survives rotation and process death, a
-  permission the paired token lacks hides its controls with a one-line
-  explanation, a refused request shows the server's own wording, and a revoked
-  token returns the app to pairing. The Queue is the only screen built so far;
-  every other area says what it holds and where to read it in the editor today.
+- The Android client reaches parity with the VS Code extension instead of being a
+  Queue-only shell: the Map, all five Digest sections (including filed reasons,
+  restore/dismiss and "restore all"/"dismiss all"), Signals with the same fields and
+  filters, Directions editing and preview, Learnings, Analytics with the coverage
+  curve, Activity, Journal, System Events, Model Trace and Settings are all built.
+  The Queue shows the same Focus/Later/Needs-a-look/Prune groups and counts, takes
+  live updates from `/stream/events` while in front, falls back to a 30 s refresh, and
+  keeps the last queue for an honest offline view; writes are refused offline. A
+  permission the token lacks hides its controls with a one-line explanation, a
+  refused request shows the server's own wording, and a revoked token clears the
+  session, its cached queue and its Keystore key and returns the app to pairing.
+  Unpairing does the same. Anything editor-only (proposal Accept/Reject, moving
+  mail to Trash, pausing sends, revoking devices) stays read-only or absent.
+- The server's device access table now lets a paired device do the Queue's goal
+  lifecycle (`focus`, `prune`, `done`, `delete`), the Digest's triage (`dismiss`,
+  `read`, `unfile`, and `summarize` under `render`), signal acknowledge/undo,
+  Direction create/reload/preview under `settings`, and resolution restore under
+  `settings`. Resolution keep is `capture`. `POST /signals`, resolution trash and
+  `PUT /admin/sending` remain denied to devices.
 - README quickstart notes (`MIND_PORT` when 8787 is taken, `npx mind`) and a
   "What to look at, in order" list for first-time readers.
 - A fourth demo persona, **Engineering Manager** (`mind demo manager`): approval
