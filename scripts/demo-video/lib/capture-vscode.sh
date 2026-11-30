@@ -305,6 +305,9 @@ shot() {
   fi
   sleep "${SETTLE:-1.2}"
   capture_window "$output"
+  # Stills are always safe to reuse, but recording the mode keeps the
+  # provenance sidecar complete for anything that checks it later.
+  node "$HERE/provenance.mjs" record "$FRAMES" sample "$id.png"
   echo "shot   $id"
 }
 
@@ -327,6 +330,7 @@ shot 02-queue
 for id in 03-link 04-focus 05-reply 09-close; do
   if [[ ! -f "$FRAMES/$id.png" || "$FORCE" == "1" ]]; then
     cp "$FRAMES/02-queue.png" "$FRAMES/$id.png"
+    node "$HERE/provenance.mjs" record "$FRAMES" sample "$id.png"
     echo "shot   $id (still of the Queue)"
   fi
 done

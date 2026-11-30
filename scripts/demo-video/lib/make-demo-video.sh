@@ -29,6 +29,8 @@
 #   --use-running-server      use the server already on 8787; only after you have
 #                             confirmed it serves the demo database
 #   --skip-vscode             reuse frames/ instead of capturing VS Code again
+#   --allow-stale-frames      let pass 1 use videos/stills from earlier or
+#                             --real runs anyway (sample runs refuse them)
 #   --skip-build              reuse the existing .vsix and dist/ build
 #   --no-audio                stop after the silent pass-1 cut
 #   --espeak                  force the rough espeak voice (no piper download)
@@ -67,6 +69,7 @@ SEED=0
 SKIP_SEED=0
 USE_RUNNING=0
 SKIP_VSCODE=0
+ALLOW_STALE_FRAMES=0
 SKIP_BUILD=0
 NO_AUDIO=0
 ENGINE=""
@@ -92,6 +95,7 @@ while [[ $# -gt 0 ]]; do
     --skip-seed) SKIP_SEED=1; shift ;;
     --use-running-server) USE_RUNNING=1; shift ;;
     --skip-vscode) SKIP_VSCODE=1; shift ;;
+    --allow-stale-frames) ALLOW_STALE_FRAMES=1; shift ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     --no-audio) NO_AUDIO=1; shift ;;
     --espeak) ENGINE="espeak"; shift ;;
@@ -112,6 +116,11 @@ DEMO_PORT="${MIND_DEMO_PORT:-8788}"
 if [[ "$REAL" == "1" ]]; then
   SERVER_URL="http://127.0.0.1:$DEMO_PORT"
 fi
+# mask.mjs and pass1-video.mjs audit each resolved source against the
+# provenance sidecar: a sample run refuses any video (--real footage or
+# unprovenanced) unless --allow-stale-frames says the reuse is deliberate.
+EXPECT_MODE=sample
+[[ "$REAL" == "1" ]] && EXPECT_MODE=real
 
 cd "$ROOT"
 
@@ -342,7 +351,7 @@ else
 fi
 
 echo "==> masking"
-node "$HERE/mask.mjs"
+node "$HERE/mask.mjs" --expect "$EXPECT_MODE"
 
 echo "==> PII gate"
 node "$HERE/mask.mjs" --check
@@ -365,8 +374,9 @@ if [[ -n "$missing" ]]; then
 fi
 
 echo "==> pass 1 (silent)"
-pass1_args=()
+pass1_args=(--expect "$EXPECT_MODE")
 if [[ -n "$missing" ]]; then pass1_args+=(--allow-missing); fi
+if [[ "$ALLOW_STALE_FRAMES" == "1" ]]; then pass1_args+=(--allow-stale-frames); fi
 node "$HERE/pass1-video.mjs" "${pass1_args[@]}"
 
 if [[ "$NO_AUDIO" == "0" ]]; then

@@ -274,6 +274,23 @@ re-record: the rule hides the address, not the subject or folder names beside it
 Only files named after a shot in `shots.json` are masked and checked. Older
 captures in `frames/` are listed as stale and skipped; delete them when you like.
 
+### Frame provenance
+
+`frames/` survives between runs, and only `--real` recording writes video — so a
+`.mp4` named after a shot is real-desktop footage unless proven otherwise. The
+capture scripts therefore keep a `.provenance.json` sidecar beside the media
+(`sample` for `capture-vscode.sh` screenshots, `real` for `record-vscode.sh`
+clips); `mask.mjs` carries it into `frames/masked/` and both it and pass 1 audit
+every resolved source against it. A sample run **refuses** any video — real-mode
+or unprovenanced — before assembly, naming the file and its age; `--real` runs
+warn on clips they did not record. Stills are never gated: hand-picked
+screenshots and `--skip-vscode` reruns keep working. To reuse old or
+wrong-mode frames on purpose, pass `--allow-stale-frames` to
+`make-sample-video.sh`/`make-my-vscode-video.sh` (or `--allow-stale-frames` to
+`pass1-video.mjs` directly); mask.mjs and pass1-video.mjs also take `--expect
+sample|real` when run standalone, and pass 1 prints each shot's resolved source
+with its provenance so a wrong-source cut is visible before rendering.
+
 `mask.mjs --check` OCRs every masked frame and exits non-zero on anything that
 still looks like an email, phone number, card number, API key or private key.
 It is a safety net, not a proof: OCR can miss low-contrast text, so review the
