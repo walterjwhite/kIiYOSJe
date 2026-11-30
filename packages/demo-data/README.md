@@ -48,6 +48,21 @@ the order of a few minutes, not seconds. This is the real cost of using a
 real, probabilistic model instead of a script, and it's the thing being
 demonstrated.
 
+## Before and after
+
+The claim the demo has to show is that the share of signals Directions absorb rises as
+more Directions are in force. One week cannot draw a curve, so `demo:seed` first replays
+each persona's earlier traffic over the three weeks before the current one while its
+Directions are adopted a batch at a time (a quarter, a half, three quarters, then all of
+them in the current week). Directions are dated to the week they were adopted, and the
+replayed Thoughts are dated to their signals and closed so they stay out of the Queue.
+Analytics' coverage curve and `mind-demo summary` then show the weeks side by side.
+
+Nothing decides the outcome but the model: if more Directions do not raise the absorb
+rate, the curve shows that. This adds up to five signals per persona per week, so seeding
+takes about four times as many model calls as before; `--no-adoption` (or
+`MIND_DEMO_ADOPTION=0`) skips it.
+
 ## Personas
 
 | Persona                              | Directions it exercises                                                                                                                                                 |

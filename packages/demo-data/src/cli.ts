@@ -4,7 +4,10 @@
  * mind-demo CLI — seed, reset, or summarize the demo database.
  *
  * Usage:
- *   mind-demo seed [persona...]   Reset and seed the demo DB (default: all personas)
+ *   mind-demo seed [persona...] [--no-adoption]
+ *                                 Reset and seed the demo DB (default: all personas). Also replays
+ *                                 earlier weeks while Directions are adopted, for the coverage curve
+ *                                 (--no-adoption skips them and roughly a third of the model calls)
  *   mind-demo reset               Delete the demo DB
  *   mind-demo summary             Print a per-persona metrics summary from the demo DB
  *   mind-demo snapshot            Save the seeded demo DB as the committed snapshot
@@ -18,6 +21,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { actions, aiConfigPath, directions, signals, thoughts } from "@mind/core";
+import { FALLBACK_DIRECTION_ID, weeklyCoverage } from "@mind/pipeline";
 import { sql } from "drizzle-orm";
 import { useDemoIsolation } from "./demo-config.js";
 import { ALL_PERSONAS, assertDemoDbPath, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
@@ -61,15 +65,18 @@ switch (command) {
     );
 
     resetDemoDb();
+    const adoption = !args.includes("--no-adoption");
     const requested =
-      args.length > 0 ? ALL_PERSONAS.filter((p) => args.includes(p.id)) : ALL_PERSONAS;
+      args.filter((a) => !a.startsWith("--")).length > 0
+        ? ALL_PERSONAS.filter((p) => args.includes(p.id))
+        : ALL_PERSONAS;
 
     if (requested.length === 0) {
       console.error(`No matching persona. Choices: ${ALL_PERSONAS.map((p) => p.id).join(", ")}`);
       process.exit(1);
     }
 
-    const { results } = await seedDemo(DIRECTIONS_ROOT, requested);
+    const { results, adoption: adopted } = await seedDemo(DIRECTIONS_ROOT, requested, { adoption });
 
     console.log(`Seeded demo database at ${demoDbPath()}\n`);
     for (const r of results) {
@@ -79,6 +86,15 @@ switch (command) {
       console.log(
         `  signals: ${r.signalsIngested}  historical sent: ${r.historicalResolved.sent}  historical discarded: ${r.historicalResolved.discarded}  live proposed: ${r.liveLeftProposed}  learning proposals: ${r.learningProposals}\n`,
       );
+    }
+    if (adopted) {
+      console.log("Earlier weeks (Directions adopted a batch at a time):");
+      for (const st of adopted.stages) {
+        console.log(
+          `  ${st.weeksAgo} week(s) ago: ${st.directions} Directions in force, ${st.signals} signals`,
+        );
+      }
+      console.log("  Run `mind-demo summary` for the coverage curve this produced.\n");
     }
     console.log(seedOutcomeNote(results));
     break;
@@ -172,6 +188,37 @@ switch (command) {
     console.log(
       `Auto-disabled directions: ${disabledDirs.map((d) => d.name).join(", ") || "none"}`,
     );
+
+    // The curve Analytics draws: absorb rate by week against Directions in
+    // force, counting explicit Directions only (the catch-all is excluded, as
+    // in GET /metrics/coverage).
+    const coverage = weeklyCoverage(
+      {
+        signals: db
+          .select({
+            receivedAt: signals.receivedAt,
+            disposition: signals.disposition,
+            directionId: signals.directionId,
+          })
+          .from(signals)
+          .all()
+          .filter((r) => r.directionId !== FALLBACK_DIRECTION_ID),
+        thoughts: db.select({ createdAt: thoughts.createdAt }).from(thoughts).all(),
+        directions: db
+          .select({ createdAt: directions.createdAt, enabled: directions.enabled })
+          .from(directions)
+          .all(),
+      },
+      { weeks: 6 },
+    );
+    console.log("\nCoverage by week (explicit Directions only):");
+    console.log("  week starting  Directions  signals  absorbed  absorb rate");
+    for (const b of coverage.buckets.filter((x) => x.signals > 0 || x.directions > 0)) {
+      const rate = b.absorbRate === null ? "n/a" : `${Math.round(b.absorbRate * 100)}%`;
+      console.log(
+        `  ${b.weekStart}  ${String(b.directions).padStart(11)}  ${String(b.signals).padStart(7)}  ${String(b.absorbed).padStart(8)}  ${rate.padStart(11)}`,
+      );
+    }
     break;
   }
 
@@ -181,7 +228,7 @@ switch (command) {
         "mind-demo — seed, reset, or summarize the demo database",
         "",
         "Commands:",
-        "  mind-demo seed [persona...]   Reset and seed (default: all personas)",
+        "  mind-demo seed [persona...] [--no-adoption]   Reset and seed (default: all personas)",
         `                                Choices: ${ALL_PERSONAS.map((p) => p.id).join(", ")}`,
         "  mind-demo reset               Delete the demo database",
         "  mind-demo summary             Print a metrics summary",

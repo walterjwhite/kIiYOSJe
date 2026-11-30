@@ -14,6 +14,8 @@ import { join } from "node:path";
 import type { Db } from "@mind/core";
 import { dataDir, openDb } from "@mind/core";
 import { ensureFallbackDirection, holdModelCallEventLoop } from "@mind/pipeline";
+import type { AdoptionResult } from "./adoption.js";
+import { replayAdoption } from "./adoption.js";
 import { useDemoIsolation } from "./demo-config.js";
 import { devsecopsScenario } from "./personas/devsecops.js";
 import { engineerScenario } from "./personas/engineer.js";
@@ -78,7 +80,8 @@ export function resetDemoDb(): void {
 export async function seedDemo(
   directionsRoot: string,
   personas: PersonaScenario[] = ALL_PERSONAS,
-): Promise<{ db: Db; results: ReplayResult[] }> {
+  options: { adoption?: boolean } = {},
+): Promise<{ db: Db; results: ReplayResult[]; adoption: AdoptionResult | null }> {
   // Isolate before resolving demoDbPath(): the demo's data dir must be in
   // place so the database, backups, and status.json stay out of the real
   // data dir.
@@ -100,7 +103,16 @@ export async function seedDemo(
   // the run (same fix as the eval CLI, via the shared queue).
   const releaseEventLoop = holdModelCallEventLoop();
   const results: ReplayResult[] = [];
+  let adoption: AdoptionResult | null = null;
   try {
+    // Earlier weeks first, while the Directions are adopted a batch at a time,
+    // so Analytics has a before and an after. `adoption: false` skips them
+    // (they roughly triple the number of model calls); so does
+    // MIND_DEMO_ADOPTION=0, for callers that cannot pass the option.
+    const wantAdoption = options.adoption ?? process.env["MIND_DEMO_ADOPTION"] !== "0";
+    if (wantAdoption) {
+      adoption = await replayAdoption(db, personas, directionsRoot);
+    }
     for (const persona of personas) {
       const result = await replayPersona(db, persona, directionsRoot);
       results.push(result);
@@ -109,5 +121,5 @@ export async function seedDemo(
     releaseEventLoop();
   }
 
-  return { db, results };
+  return { db, results, adoption };
 }
