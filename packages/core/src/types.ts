@@ -9,6 +9,8 @@ import type { ResolveRule } from "./schemas.js";
 
 export const DirectionPosture = {
   absorb: "absorb",
+  /** Absorb, but eligible for the end-of-day digest when the filing rules pass. */
+  digest: "digest",
   draft: "draft",
   surface: "surface",
   escalate: "escalate",

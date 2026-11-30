@@ -70,9 +70,9 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
    - its deadline (`escalateBy`) has passed (`deadline_passed`) or is within the deadline
      window (`deadline_near`, setting `deadlineDays`, default 3);
    - its review date (`reviewAt`) has passed (`review_due`).
-   Goals brought back by `new_signal` SHALL be listed under "New signal arrived"; the rest
-   under "Needs a look". The Digest SHALL list the signals behind `new_signal`, each with
-   its goal.
+     Goals brought back by `new_signal` SHALL be listed under "New signal arrived"; the rest
+     under "Needs a look". The Digest SHALL list the signals behind `new_signal`, each with
+     its goal.
 2. A Goal listed for a reason other than `new_signal` SHALL say why, in words; a new signal
    is said by the section heading, and the signal itself is in the Digest.
 3. A Goal SHALL leave the resurfacing lists when the operator touches it: focuses it, keeps
@@ -102,7 +102,9 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
    - its kind is `information` or `other`, never a question, task, acknowledgement, or event;
    - it has no commitment and no deadline;
    - it matched no authored Direction (the catch-all matched), because the operator's own
-     rules take precedence;
+     rules take precedence — except a Direction whose posture is `digest`, which opts in
+     to filing: `digest` decides exactly like `absorb`, and its absorbed signals pass this
+     check;
    - it was not held for a sensitive topic or for possible injection.
 3. A filed signal SHALL be drafted for and sent to nobody.
 4. A signal that does not meet all of these SHALL be handled as before. A wrong filing
@@ -142,7 +144,7 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
    a conversation that ended because nobody replied, a Thought whose deadline has passed
    or is within four hours, and a reply that failed to send (or was interrupted) in the last
    14 days. The same meeting from two calendars is one item.
-1a. A meeting the calendar's last poll no longer returns (cancelled, or moved: its key includes its
+   1a. A meeting the calendar's last poll no longer returns (cancelled, or moved: its key includes its
    start) SHALL be left out, but only when that poll covered the meeting's start and its calendar
    answered in full. With no poll yet, or a failed calendar, it SHALL be kept.
 2. A meeting SHALL appear when its preparation is due and stay until it ends. The event's
@@ -156,7 +158,7 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
    marked Now. Each item SHALL say its level and kind in words, never by colour alone.
 5. An item SHALL be removable with Dismiss, which records `digest.dismissed` with the item id
    and changes nothing else. A dismissed item does not return.
-5a. Clicking an item SHALL open its signal, or its goal when it has no signal. When the goal's
+   5a. Clicking an item SHALL open its signal, or its goal when it has no signal. When the goal's
    name is not already the item's title, it SHALL sit on the right of the card and open the
    goal.
 6. The section SHALL be pulled, never pushed: nothing is sent, notified, or counted.

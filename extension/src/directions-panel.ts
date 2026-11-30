@@ -40,7 +40,7 @@ interface SignalRow {
   receivedAt: string;
 }
 
-const POSTURE_OPTIONS = ["absorb", "draft", "surface", "escalate"] as const;
+const POSTURE_OPTIONS = ["absorb", "digest", "draft", "surface", "escalate"] as const;
 const AUTONOMY_OPTIONS = ["observe", "draft", "send"] as const;
 const SCOPE_KIND_OPTIONS = ["person", "project", "topic", "thread"] as const;
 
