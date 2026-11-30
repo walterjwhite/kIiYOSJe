@@ -241,44 +241,58 @@ private fun TraceVerdict(summary: TraceSummary) {
     )
 }
 
-/** The extension's row of stat cards: a number over its label, accent-edged. */
+/**
+ * The extension's stat cards: a number over its label, accent-edged. The
+ * extension lays them out in a wrapping row; on a phone two share each line so
+ * no card is hidden off the side and the row still fills the width.
+ */
 @Composable
 private fun TraceStats(summary: TraceSummary) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        StatCard("${summary.signals}", "signals processed")
-        StatCard(
+    val error = MaterialTheme.colorScheme.error
+    val cards = listOf(
+        Triple("${summary.signals}", "signals processed", null as Color?),
+        Triple(
             "${summary.withModel}",
             "used a model",
-            if (summary.withModel > 0) GREEN else MaterialTheme.colorScheme.error,
-        )
-        StatCard("${summary.withoutModel}", "no model call")
-        StatCard("${summary.calls.size}", "model calls")
-        StatCard(
-            "${summary.failedCalls}",
-            "failed calls",
-            if (summary.failedCalls > 0) MaterialTheme.colorScheme.error else null,
-        )
-        StatCard(if (summary.calls.isEmpty()) "—" else traceMs(summary.averageMs), "avg latency")
+            if (summary.withModel > 0) GREEN else error,
+        ),
+        Triple("${summary.withoutModel}", "no model call", null),
+        Triple("${summary.calls.size}", "model calls", null),
+        Triple("${summary.failedCalls}", "failed calls", if (summary.failedCalls > 0) error else null),
+        Triple(if (summary.calls.isEmpty()) "—" else traceMs(summary.averageMs), "avg latency", null),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (line in cards.chunked(2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((value, label, edge) in line) {
+                    StatCard(value, label, Modifier.weight(1f), edge)
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun StatCard(value: String, label: String, edge: Color? = null) {
+private fun StatCard(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    edge: Color? = null,
+) {
     val accent = edge ?: MaterialTheme.colorScheme.primary
     Row(
-        modifier = Modifier
+        modifier = modifier
             .height(60.dp)
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)),
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(accent))
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp).width(104.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth(),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(

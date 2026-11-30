@@ -9,6 +9,9 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Android: Model Trace's stat cards scrolled sideways, so half of them sat off the
+  screen edge with nothing showing there were more. They now pair across the width,
+  the way the extension's row wraps, so all six are visible at once.
 - Android: the Digest Overview's title wrapped mid-word ("Overv / iew") because the
   screen's actions shared the top bar with it. A screen's actions now sit in their own
   horizontally scrollable row under the bar, so the title stays on one line, and a
