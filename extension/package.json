@@ -241,7 +241,7 @@
     "test:ui": "npm run build && node test/ui/run.js"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.11",
     "@types/vscode": "1.146.0",
     "@vscode/test-electron": "^3.1.0",
     "esbuild": "0.28.2",

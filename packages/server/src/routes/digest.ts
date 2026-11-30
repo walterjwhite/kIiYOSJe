@@ -4,7 +4,9 @@
  * GET  /digest              unread filed signals, grouped (For you, news, adverts),
  *                           `timeSensitive`: meetings to prepare for, conversations nobody
  *                           answered, and Thoughts past or near a deadline, most pressing first,
- *                           and `newSignals`: signals that arrived for a Later goal
+ *                           and `newSignals`: signals that arrived for a Later goal,
+ *                           `suggestions`: senders you keep pulling out, with an
+ *                           unsubscribe link when the message carried one
  * POST /digest/dismiss      hide time-sensitive items you have dealt with (by item id)
  * POST /digest/read         mark items (or all unread) as read
  * POST /digest/:id/unfile   move a filed signal into the Queue as a Thought
@@ -27,7 +29,7 @@ import {
   signals,
   thoughts,
 } from "@mind/core";
-import { buildDigest, summarizeForDigest } from "@mind/pipeline";
+import { buildDigest, senderFatigue, summarizeForDigest } from "@mind/pipeline";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -169,10 +171,13 @@ export function digestRouter(db: Db, deps: DigestDeps = { summarize: summarizeFo
   const clock = deps.now ?? (() => new Date());
 
   app.get("/", (c) => {
+    const prefs = digestPreferences();
     return c.json({
-      ...buildDigest(unread(db).map(toDigestSignal), digestPreferences()),
+      ...buildDigest(unread(db).map(toDigestSignal), prefs),
       timeSensitive: timeSensitiveItems(db, clock(), deps.calendar?.() ?? null),
       newSignals: newGoalSignals(db, clock()),
+      // Advisory only: senders the operator keeps pulling out of the digest.
+      suggestions: senderFatigue(db, prefs, clock()),
     });
   });
 

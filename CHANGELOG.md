@@ -38,6 +38,11 @@ versions while the project is `0.x`).
   signals to `new` with a `signal.deferred` event so the deferred-retry pass
   re-decides them under the new Direction. `--all` re-decides unchanged matches
   too (for edited standards/postures); `--since` and `--direction` narrow the set.
+- The Digest now suggests senders you keep pulling out ("Worth an unsubscribe?"):
+  three or more unfiles from one sender inside 30 days, muted pulls excluded.
+  When the pulled message carried an unsubscribe link it is offered as a button;
+  nothing is sent and mind never unsubscribes for you. Dismiss hides a sender
+  for good.
 - README quickstart notes (`MIND_PORT` when 8787 is taken, `npx mind`) and a
   "What to look at, in order" list for first-time readers.
 - A fourth demo persona, **Engineering Manager** (`mind demo manager`): approval
