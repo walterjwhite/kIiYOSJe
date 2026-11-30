@@ -5,7 +5,7 @@
   "license": "BSD-3-Clause",
   "type": "module",
   "bin": {
-    "mind": "./dist/index.js"
+    "mind": "./bin/mind.mjs"
   },
   "scripts": {
     "build": "tsc --build",
