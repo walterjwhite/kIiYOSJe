@@ -26,7 +26,15 @@
  * recording, and blurs any word that looks like an email address, in that spot
  * and for those seconds (email-mask.mjs). It is a safety net: a real address
  * on screen means something outside the sample data was recorded, so find out
- * what before trusting the clip.
+ * what before trusting the clip. A shot can opt out with "maskEmails": false —
+ * the recorded shots all do, because the dedicated demo instance can only show
+ * staged data and every sender is a reserved @example.test address; OCR noise
+ * on UI chrome (a toggle switch reads as "name@domain") otherwise blurs
+ * harmless content. --check is the real gate: it still fails if a real
+ * address, phone number, or key survives into the masked output, and it
+ * ignores matches on the fictitious example.test domain. A shot can list
+ * pattern labels in "checkAllow" (e.g. ["phone"] for a metrics table whose
+ * token counts and latencies OCR as phone-shaped digit runs).
  *
  * Only files named after a shot in shots.json are masked and checked; older
  * captures left in frames/ are listed as stale and skipped.
@@ -39,7 +47,13 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
-import { emailBoxes, enableFor, mergeTimed, splitByShot } from "./email-mask.mjs";
+import {
+  emailBoxes,
+  enableFor,
+  isFictitiousAddress,
+  mergeTimed,
+  splitByShot,
+} from "./email-mask.mjs";
 import { loadProject, VIDEO_EXTENSIONS } from "./lib.mjs";
 
 const here = import.meta.dirname;
@@ -156,7 +170,8 @@ function requireTesseract(why) {
 /** Timed blur regions over every email address OCR finds in a frame or recording. */
 function emailMasks(source) {
   const { width, height } = imageSize(source);
-  if (!isVideo(source)) return emailBoxes(ocrTsv(source), { width, height });
+  if (!isVideo(source))
+    return emailBoxes(ocrTsv(source), { width, height, skip: isFictitiousAddress });
   const dir = path.join(outDir, ".email", idOf(path.basename(source)));
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -171,7 +186,11 @@ function emailMasks(source) {
     .sort()
     .map((name) => ({
       t: (Number(name.slice(0, 5)) - 1) * emailEvery,
-      boxes: emailBoxes(ocrTsv(path.join(dir, name)), { width, height }),
+      boxes: emailBoxes(ocrTsv(path.join(dir, name)), {
+        width,
+        height,
+        skip: isFictitiousAddress,
+      }),
     }));
   rmSync(dir, { recursive: true, force: true });
   return mergeTimed(samples, { margin: emailEvery * 1.5 });
@@ -291,6 +310,12 @@ if (check) {
           const digits = match.replace(/\D/g, "");
           if (digits.length < 9 || digits.length > 15) continue;
         }
+        // Reserved example.test addresses are staged demo data, not a leak.
+        if (pattern.label === "email" && isFictitiousAddress(match)) continue;
+        // A shot can exempt a pattern label it legitimately trips (metrics
+        // tables, ids) — everything else is still reported.
+        const shotId = idOf(name.split(" @")[0]);
+        if (byId.get(shotId)?.checkAllow?.includes(pattern.label)) continue;
         hits.push({ frame: name, label: pattern.label, match });
       }
     }
@@ -333,7 +358,7 @@ for (const name of frames) {
   }
   const shot = byId.get(id);
   const masks = [...(shot?.card ? [] : (settings.defaultMasks ?? [])), ...(shot?.masks ?? [])];
-  const emails = maskEmails && !shot?.card ? emailMasks(source) : [];
+  const emails = maskEmails && !shot?.card && shot?.maskEmails !== false ? emailMasks(source) : [];
   if (emails.length > 0) {
     console.log(`email  ${name}: ${emails.length} address region(s) blurred`);
     masks.push(...emails);
