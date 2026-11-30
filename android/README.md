@@ -6,7 +6,8 @@
 
 A paired phone client for the local `mind` server: see the Queue, capture a
 thought, acknowledge a signal, and — only if the device was granted the `send`
-permission — approve or discard a drafted reply. Pairing is the only setup.
+permission — approve or discard a drafted reply. Pairing is the only setup, and
+every area of mind is one tap from the list the app opens on.
 
 This is deliberately not a second inbox. It shares the server's Queue, Journal,
 settings and Directions; the server remains the single source of truth. The last
@@ -49,6 +50,31 @@ The code is single-use, expires in ten minutes, and accepts five wrong tries.
 Revoke the phone from the same Devices screen; it is locked out on its next
 request while every other client keeps working. Unpairing in the app only
 forgets the token locally — revoke on the server too.
+
+## Screens
+
+The app opens on a list of every area the VS Code sidebar has, in the same
+order, with the Digest sections and the Developer pair grouped as they are
+there. Tapping a row opens it; back returns to the list, and the open area
+survives rotation and process death. A row marked **not yet** still opens: it says
+what the area holds and which editor screen shows the same thing today, so the
+list never claims more than this build does.
+
+| Area | State | Permission it uses |
+| --- | --- | --- |
+| Queue | open, refresh, capture a thought, acknowledge a signal, approve or discard a draft | `read`; `capture` for the two writes; `send` for approve and discard |
+| Map, Digest (Overview, Time-sensitive, New signals, Filed, Removed), Signals, Directions, Learnings, Activity, Analytics, Journal, System Events, Model Trace, Settings | not yet — read them in VS Code | reads need `read`; the extension's writes need `capture`, `send` or `settings` per screen |
+| Devices | shows this phone's name and permissions; listing, re-scoping and revoking stay in the editor | the server allows them to the operator's own token only |
+
+A control the token cannot use is hidden, with one line saying which permission
+is missing and where to grant it, rather than left in place to fail on tap. A
+403 is shown in the server's own words ("device 'Pixel' does not have the
+'send' permission"). A 401 means the phone was revoked or its token is no
+longer known: the app clears the session and its cached queue and returns to
+pairing with that explanation, never with the token.
+
+Nothing logs the token, a message body, a draft, or a sender. The only thing kept
+on disk beyond the session is the last queue payload, for the offline view.
 
 ## Building
 
@@ -128,6 +154,9 @@ backup.
 
 ## What is not here yet
 
+- The screens listed as **not yet** above: Map, Digest, Signals, Directions,
+  Learnings, Activity, Analytics, Journal, System Events, Model Trace, and the
+  read-only Settings view.
 - Audio brief playback, dictation and offline write queues (PLAN.md Appendix A §2).
 - Revoking another device from the phone: device management is master-token
   only, so a lost phone cannot revoke the editor.

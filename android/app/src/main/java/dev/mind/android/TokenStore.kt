@@ -16,7 +16,10 @@ data class Session(
     val token: String,
     val scopes: Set<String>,
     val deviceName: String,
-)
+) {
+    /** What the phone offers is decided from these; the server still enforces them. */
+    val grants: Grants get() = Grants.of(scopes)
+}
 
 /**
  * Local session storage.

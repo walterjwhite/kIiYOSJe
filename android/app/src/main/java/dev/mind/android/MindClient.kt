@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 /** The pieces of a queue item this client shows. The server owns the rest. */
 data class QueueItem(
@@ -21,20 +22,64 @@ data class QueueItem(
     val bucket: String,
 )
 
+/** One queue read: the payload for the offline cache, and the items for the screen. */
+data class QueueSnapshot(val raw: String, val items: List<QueueItem>)
+
 data class PairResult(val token: String, val name: String, val scopes: Set<String>)
 
-class MindException(val status: Int, message: String) : Exception(message)
+/** A refusal from the server, carrying the status so the caller can tell 401 from 403. */
+class MindException(val status: Int, override val message: String) : Exception(message) {
+    /**
+     * A revoked or unknown token. Retrying cannot help, so the app forgets the
+     * session and pairs again instead of showing the same refusal on every tap.
+     */
+    val unauthorized: Boolean get() = status == 401
+}
 
 /**
- * The paired client's HTTP surface: what a phone actually does.
+ * What to tell the operator about a failed request.
+ *
+ * The server's error body is `{ error, code }` and its `error` text is written
+ * for a person, so it is used as-is: that is how the phone says the same thing
+ * the editor would ("device 'Pixel' does not have the 'send' permission"). A
+ * body that is not that shape is never echoed — it could be a proxy's HTML page —
+ * and neither is the token, which is not in it to begin with.
+ */
+object ServerErrors {
+    /** Shown for a 401; the server sends no detail there, by design. */
+    const val PAIR_AGAIN =
+        "This phone is no longer paired with the server. Pair it again in VS Code → mind → Devices."
+
+    fun forStatus(status: Int, body: String): MindException =
+        when (status) {
+            401 -> MindException(status, PAIR_AGAIN)
+            403 -> MindException(status, serverMessage(body) ?: "The server refused this request (403).")
+            else -> MindException(status, serverMessage(body) ?: "The server answered $status.")
+        }
+
+    private fun serverMessage(body: String): String? =
+        try {
+            JSONObject(body).optString("error", "").trim().ifEmpty { null }
+        } catch (_: Exception) {
+            null
+        }
+}
+
+/**
+ * The paired client's HTTP surface.
  *
  * `read` covers the queue, `capture` covers a thought and acknowledging a
  * signal, and `send` is needed to approve or discard a draft. The server
- * enforces those scopes; this class just uses the token it was given.
+ * enforces those scopes; this class just uses the token it was given. Every
+ * endpoint returns a typed value, so a payload change is caught by a unit test
+ * rather than by a phone showing blank rows.
  */
 class MindClient(private val baseUrl: String, private val token: String) {
 
-    suspend fun queueJson(): String = request("GET", "/queue")
+    suspend fun queue(): QueueSnapshot {
+        val raw = request("GET", "/queue")
+        return QueueSnapshot(raw = raw, items = parseQueue(raw))
+    }
 
     suspend fun capture(title: String, body: String) {
         val payload = JSONObject()
@@ -81,9 +126,7 @@ class MindClient(private val baseUrl: String, private val token: String) {
                 val status = connection.responseCode
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                 val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                if (status !in 200..299) {
-                    throw MindException(status, "mind API $status: ${text.take(300)}")
-                }
+                if (status !in 200..299) throw ServerErrors.forStatus(status, text)
                 text
             } finally {
                 connection.disconnect()
@@ -127,8 +170,7 @@ class MindClient(private val baseUrl: String, private val token: String) {
             return value.ifEmpty { null }
         }
 
-        private fun encode(segment: String): String =
-            java.net.URLEncoder.encode(segment, "UTF-8")
+        private fun encode(segment: String): String = URLEncoder.encode(segment, "UTF-8")
     }
 }
 
@@ -153,7 +195,7 @@ object Minds {
                 val status = connection.responseCode
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
                 val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                if (status !in 200..299) throw MindException(status, errorMessage(text))
+                if (status !in 200..299) throw ServerErrors.forStatus(status, text)
 
                 parsePair(text)
             } finally {
@@ -176,11 +218,4 @@ object Minds {
             scopes = scopes,
         )
     }
-
-    private fun errorMessage(text: String): String =
-        try {
-            JSONObject(text).optString("error", text.take(300))
-        } catch (_: Exception) {
-            text.take(300)
-        }
 }

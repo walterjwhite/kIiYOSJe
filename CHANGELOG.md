@@ -16,6 +16,13 @@ versions while the project is `0.x`).
 
 ### Added
 
+- The Android client opens on a list of every area the VS Code sidebar has, in the
+  same order, with the Digest sections and Developer pair grouped. Back returns to
+  the list from any area, the open area survives rotation and process death, a
+  permission the paired token lacks hides its controls with a one-line
+  explanation, a refused request shows the server's own wording, and a revoked
+  token returns the app to pairing. The Queue is the only screen built so far;
+  every other area says what it holds and where to read it in the editor today.
 - README quickstart notes (`MIND_PORT` when 8787 is taken, `npx mind`) and a
   "What to look at, in order" list for first-time readers.
 - A fourth demo persona, **Engineering Manager** (`mind demo manager`): approval
