@@ -20,6 +20,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { loadProject, mediaDuration, readNarration, resolveDurations, sourceFor } from "./lib.mjs";
+import { auditSources, describeProblem, formatAge, readProvenance } from "./provenance.mjs";
 
 const here = import.meta.dirname;
 // frames/ is beside lib/ (git-ignored); out/ is at the repo root.
@@ -37,6 +38,15 @@ const outDir = path.resolve(value("--out", path.join(base, "..", "..", "out")));
 const workDir = path.join(outDir, "work");
 const ffmpeg = process.env.FFMPEG || "ffmpeg";
 const allowMissing = flag("--allow-missing");
+// Which capture mode this run is for ("sample" | "real"); provenance problems
+// are fatal unless --allow-stale-frames deliberately reuses old or wrong-mode
+// frames. Empty means standalone use: report sources, gate nothing.
+const expectMode = value("--expect", "");
+if (expectMode !== "" && expectMode !== "sample" && expectMode !== "real") {
+  console.error(`error: --expect must be "sample" or "real", got "${expectMode}"`);
+  process.exit(2);
+}
+const allowStaleFrames = flag("--allow-stale-frames");
 // Burned-in subtitles only when shots.json settings.captions is "burn" (default "off").
 let burn = false;
 
@@ -60,6 +70,32 @@ if (missing.length > 0 && !allowMissing) {
 }
 for (const shot of missing)
   console.warn(`warn   ${shot.id}: nothing recorded, inserting a slate (do not submit this cut)`);
+
+// Provenance gate: a sample run must never assemble --real footage or an
+// unprovenanced clip. mask.mjs carries frames/.provenance.json into the masked
+// dir; without --expect (standalone use) sources are only described, not gated.
+const provenance = readProvenance(frameDir);
+const resolved = shots
+  .map((shot) => ({ shot, source: sourceFor(frameDir, shot.id) }))
+  .filter(({ source }) => source !== null);
+const problems = auditSources(
+  resolved.map(({ shot, source }) => ({ id: shot.id, file: source.file, kind: source.kind })),
+  provenance,
+  { expect: expectMode || null },
+);
+for (const problem of problems) {
+  const demoted = problem.severity === "error" && allowStaleFrames;
+  console.log(
+    `${demoted ? "warn  " : problem.severity === "error" ? "error " : "warn  "} ${describeProblem(problem)}`,
+  );
+}
+const errors = problems.filter((p) => p.severity === "error");
+if (errors.length > 0 && !allowStaleFrames) {
+  console.error(`\nerror: ${errors.length} shot source(s) failed the provenance check.`);
+  console.error("       Delete the stale files from frames/ (and frames/masked/), re-record,");
+  console.error("       or pass --allow-stale-frames to use them deliberately.");
+  process.exit(1);
+}
 
 const fit = [
   `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos`,
@@ -123,9 +159,17 @@ for (const shot of shots) {
   }
   args.push(...encode, clip);
   execFileSync(ffmpeg, args, { stdio: "inherit" });
-  console.log(
-    `clip   ${shot.id}: ${seconds.toFixed(1)}s from ${source ? path.basename(source.file) : "slate"}`,
-  );
+  let sourceDesc = "slate";
+  if (source) {
+    sourceDesc = path.relative(process.cwd(), source.file);
+    if (source.kind === "video") {
+      const entry = provenance[path.basename(source.file)];
+      sourceDesc += entry
+        ? ` [${entry.mode} recording, ${formatAge(entry.at)}]`
+        : " [no provenance record]";
+    }
+  }
+  console.log(`clip   ${shot.id}: ${seconds.toFixed(1)}s from ${sourceDesc}`);
 }
 
 writeFileSync(
