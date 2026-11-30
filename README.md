@@ -12,14 +12,14 @@ mind runs on your machine, ingests your accounts, and drafts or sends replies on
 within the limits you set. See [STATUS.md](STATUS.md) for what is built and verified,
 [PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
 project is betting on. The server is the one source of truth; the VS Code extension
-is the only client right now; an Android client lives in [`android/`](android/)
-and is work in progress — it has not yet been exercised on a device.
+is the only supported client; an experimental Android client lives in [`android/`](android/).
+It is not actively developed, has never been run on a device, and is not part of the demo.
 
 mind is built for people whose attention is the scarce resource — software
 engineers and office workers whose day is email, chat, calendars, and code
 review. The Queue, where signals are approved, edited, or discarded, lives
 in the VS Code extension because that is where the work already happens;
-the Android app covers approvals away from a desk, not real triage. The
+the experimental Android app (see above) only covers approvals away from a desk, not real triage. The
 project is deliberately single-operator today — one person's Directions,
 learnings, and absorb-rate curve. Multi-user (several operators over one
 instance, each with their own policy) is the planned next phase; see
@@ -254,8 +254,8 @@ themselves carry no instructions.
   six-digit code and QR code for a name and permissions (`read`, `capture`,
   `send`, `render`, `settings`) you choose, with a countdown before it
   rotates; enter it on the phone. Each device gets its own credential; revoking
-  one, or changing its permissions, takes effect on its next request. The Android client lives in [`android/`](android/);
-  CI builds its debug APK and uploads it as an `android-debug-apk` artifact.
+  one, or changing its permissions, takes effect on its next request. The experimental Android client in [`android/`](android/) is not actively
+  developed; CI still builds its debug APK as an `android-debug-apk` artifact.
 - **Settings** — in tabs, with a filter box that searches every tab and
   highlights matches. Goals & learning: automatic goal linking, the learning
   loop window, questions and conversations. Channels: adapters, including installed

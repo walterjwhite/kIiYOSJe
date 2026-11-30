@@ -94,7 +94,6 @@ ffmpeg. No npm package is added.
 | `espeak-ng` | fallback voice (rough; for timing only) |
 | `piper-tts` | the submission voice (large closure, ~1.8 GiB) |
 | `xdotool`, `maim`, `Xvfb`, `openbox` | real VS Code captures; `--xvfb` for headless |
-| `android-tools` (`adb`) | real Android captures |
 | `dejavu_fonts` | subtitle/card fonts |
 
 On NixOS:
@@ -108,17 +107,8 @@ or, without the shell file:
 ```bash
 nix shell nixpkgs#ffmpeg nixpkgs#chromium nixpkgs#tesseract nixpkgs#espeak-ng \
   nixpkgs#xdotool nixpkgs#maim nixpkgs#xvfb nixpkgs#openbox \
-  nixpkgs#dejavu_fonts nixpkgs#android-tools
+  nixpkgs#dejavu_fonts
 nix shell nixpkgs#piper-tts        # optional, large
-```
-
-The Android emulator is not packaged in `shell.nix`. Install Android Studio or
-the SDK command-line tools (`sdkmanager`, `emulator`, `avdmanager`), create an
-`android-35` x86_64 AVD, and make sure `/dev/kvm` is readable. On NixOS add
-your user to the `kvm` group and log back in:
-
-```nix
-users.users.<you>.extraGroups = [ "kvm" ];
 ```
 
 ## Recording your own VS Code
@@ -198,8 +188,6 @@ node scripts/demo-video/lib/build-cards.mjs          # 01-title, 02-overview
 MIND_CAPTURE_CONFIRM=demo bash scripts/demo-video/lib/capture-vscode.sh --install
 # or: MIND_CAPTURE_CONFIRM=demo bash scripts/demo-video/lib/capture-vscode.sh --install --xvfb
 
-bash scripts/demo-video/lib/capture-android.sh --reset             # emulator/phone
-
 node scripts/demo-video/lib/mask.mjs                 # frames/ -> frames/masked/
 node scripts/demo-video/lib/mask.mjs --check         # OCR gate
 
@@ -211,7 +199,7 @@ node scripts/demo-video/lib/pass2-audio.mjs --download-voice
 
 On this workstation the dotfiles install `demo-video-env` (see
 `~/.data/configuration/modules/demo-video.nix`), which carries the ffmpeg,
-Chromium, Piper, Xvfb and Android tools. Elsewhere use `nix-shell
+Chromium, Piper and Xvfb. Elsewhere use `nix-shell
 scripts/demo-video/lib/shell.nix`. Then:
 
 ```bash
@@ -220,12 +208,12 @@ scripts/demo-video/lib/shell.nix`. Then:
 
 It seeds `demo.db` if missing, starts the demo server itself, rebuilds the
 extension only when its `.vsix` is older than the sources behind it, renders the
-cards, captures VS Code (and Android when a device is attached),
+cards, captures VS Code,
 mask + PII gate, then both passes. It **refuses** if something already listens
 on 8787, because that may be the real database; stop it, or pass
 `--use-running-server` after checking the Queue. Missing manual beats become
 slates unless `--strict`, and the run ends with a `DRAFT` line. `--help` lists
-the rest (`--skip-android`, `--no-audio`, `--espeak`, `--music`, `--dry-run`).
+the rest (`--no-audio`, `--espeak`, `--music`, `--dry-run`).
 
 Output: `<repo-root>/out/demo.mp4` (H.264/AAC, captions burned in and attached
 as a soft subtitle track), `<repo-root>/out/captions.srt`,
@@ -309,7 +297,6 @@ What the nightly job can and cannot do:
 - It slates `05-details` and `06-approve` (no stable selector for a click in a
   webview). The artifact is a review draft; add those two frames by hand for a
   submission.
-- The Android emulator needs `/dev/kvm`; GitHub's Ubuntu runners provide it.
 - It uploads the video as an artifact, never commits it.
 
 ## Checks run when this was built
@@ -327,6 +314,6 @@ What the nightly job can and cannot do:
   profile per run. Capturing against the live server instead of the demo one
   is what added the confirmation gate above.
 
-Not verified here: Android capture against an emulator (none installed on this
-machine), and a full submission cut with real demo data. The Android script is
-syntax-checked only; treat the first run as a shakedown and report what breaks.
+Not verified here: a full submission cut with real demo data. Treat the first run as a
+shakedown and report what breaks. The video covers the VS Code extension only; the Android
+client is not part of the demo (see the top-level README).

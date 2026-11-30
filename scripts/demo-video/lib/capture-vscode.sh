@@ -11,8 +11,8 @@
 #
 # This covers the command-level screens (sidebar, Queue, Signals, Directions,
 # Learnings, Analytics, Devices, close). Detail-level beats that need a specific
-# row clicked — 05-details, 06-approve — and every Android shot are left to a
-# manual capture or capture-android.sh. Existing PNGs are never overwritten
+# row clicked — 05-details, 06-approve — are left to a
+# manual capture. Existing PNGs are never overwritten
 # unless --force is passed, so a hand-picked frame survives a rerun.
 #
 # Requirements: X11 (or --xvfb), xdotool, a window manager, maim or ffmpeg.
