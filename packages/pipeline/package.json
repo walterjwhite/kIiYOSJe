@@ -18,7 +18,7 @@
     "test": "vitest run --dir src"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.107",
+    "@ai-sdk/anthropic": "4.0.110",
     "@ai-sdk/google": "4.0.128",
     "@ai-sdk/openai": "4.0.125",
     "@mind/core": "*",
