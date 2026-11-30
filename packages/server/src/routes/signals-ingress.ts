@@ -30,8 +30,8 @@ import {
   thoughts,
 } from "@mind/core";
 import type { AdapterRegistry } from "@mind/pipeline";
-import { acknowledgeSignal, ingest, moveSignalToTrash } from "@mind/pipeline";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { acknowledgeSignal, ingest, matchSignal, moveSignalToTrash } from "@mind/pipeline";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -51,6 +51,17 @@ const NewSignalSchema = z.object({
   htmlBody: z.string().optional(),
   receivedAt: z.string().datetime(),
   urgencyHint: z.number().nullable(),
+});
+
+const ReprocessSignalsRequestSchema = z.object({
+  /** ISO timestamp; only signals received at or after it are candidates. */
+  since: z.string().datetime().optional(),
+  /** Only signals currently matched to this Direction id. */
+  directionId: z.string().optional(),
+  /** Re-decide every candidate, not only ones whose match changed. */
+  all: z.boolean().optional(),
+  /** Write the plan. Default false: the response is a dry run. */
+  apply: z.boolean().optional(),
 });
 
 const RANGE_DAYS: Record<string, number | null> = {
@@ -182,6 +193,100 @@ export function signalsRouter(db: Db, adapters: AdapterRegistry) {
       .run();
 
     return c.json({ ok: true, fromDirectionId, toDirectionId: directionId });
+  });
+
+  /**
+   * POST /signals/reprocess — re-match stored signals after Directions change.
+   *
+   * Matching runs once at ingest and its result is stored on the signal, so a
+   * newly added or edited Direction never sees mail that already arrived.
+   * This re-runs the matcher over stored rows and reports — or applies — the
+   * moves. Applied moves reset the signal to `new` with a `signal.deferred`
+   * event, which is exactly what `retryDeferred` picks up: classify, decide,
+   * and thoughts are recomputed honestly under the new Direction instead of
+   * inheriting a disposition decided under the old one.
+   *
+   * `all: true` re-decides signals whose match did not change too — the path
+   * for "I edited this Direction's standard/posture, re-judge its mail".
+   * `apply` defaults to false: the response is a plan, nothing is written.
+   */
+  app.post("/reprocess", zValidator("json", ReprocessSignalsRequestSchema), (c) => {
+    const body = c.req.valid("json");
+    const now = new Date().toISOString();
+
+    const conditions: ReturnType<typeof sql>[] = [
+      // "new" signals are already waiting on a deferred retry; the matcher
+      // runs again when that retry lands, so they are not candidates.
+      ne(signals.disposition, "new"),
+    ];
+    if (body.since) conditions.push(sql`${signals.receivedAt} >= ${body.since}`);
+    if (body.directionId) {
+      conditions.push(sql`${signals.directionId} = ${body.directionId}`);
+    }
+
+    const rows = db
+      .select()
+      .from(signals)
+      .where(and(...conditions))
+      .orderBy(desc(signals.receivedAt))
+      .all();
+
+    const evaluated = rows.map((row) => {
+      const match = matchSignal(db, toNewSignal(row));
+      const to = match?.direction.id ?? null;
+      const from = row.directionId ?? null;
+      return { row, from, to, changed: to !== from };
+    });
+
+    const changed = evaluated.filter((e) => e.changed);
+    const planned = body.all ? evaluated : changed;
+    const moves = planned.map((e) => ({ signalId: e.row.id, from: e.from, to: e.to }));
+
+    if (body.apply) {
+      db.transaction((tx) => {
+        for (const e of planned) {
+          tx.update(signals)
+            .set({ directionId: e.to, disposition: "new" })
+            .where(eq(signals.id, e.row.id))
+            .run();
+          tx.insert(events)
+            .values({
+              id: newId(),
+              actor: "user",
+              kind: "signal.deferred",
+              payload: JSON.stringify({
+                signalId: e.row.id,
+                adapter: e.row.adapter,
+                attempt: 1,
+                reason: e.changed ? "direction changed" : "reprocess",
+                nextAttemptAt: now,
+              }),
+            })
+            .run();
+        }
+        tx.insert(events)
+          .values({
+            id: newId(),
+            actor: "user",
+            kind: "signals.reprocessed",
+            payload: JSON.stringify({
+              candidates: evaluated.length,
+              changed: changed.length,
+              redecided: planned.length,
+            }),
+          })
+          .run();
+      });
+    }
+
+    return c.json({
+      applied: body.apply === true,
+      candidates: evaluated.length,
+      changed: changed.length,
+      unchanged: evaluated.length - changed.length,
+      redecided: planned.length,
+      moves,
+    });
   });
 
   /**
@@ -471,6 +576,26 @@ export function signalsRouter(db: Db, adapters: AdapterRegistry) {
   });
 
   return app;
+}
+
+/** Stored signal → the shape the matcher expects. Same fields deferred-retry rebuilds. */
+function toNewSignal(row: typeof signals.$inferSelect): NewSignal {
+  return {
+    adapter: row.adapter,
+    ...(row.account ? { account: row.account } : {}),
+    externalId: row.externalId,
+    threadId: row.threadId,
+    sender: row.sender,
+    recipients: JSON.parse(row.recipients) as string[],
+    ...(row.cc ? { cc: JSON.parse(row.cc) as string[] } : {}),
+    ...(row.bcc ? { bcc: JSON.parse(row.bcc) as string[] } : {}),
+    kind: row.kind,
+    ...(row.subject ? { subject: row.subject } : {}),
+    body: row.body,
+    ...(row.htmlBody ? { htmlBody: row.htmlBody } : {}),
+    receivedAt: new Date(row.receivedAt),
+    urgencyHint: row.urgencyHint,
+  };
 }
 
 /** Re-validates the stored JSON so a bad row can never reach the extension as an action. */

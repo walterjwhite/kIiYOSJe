@@ -339,6 +339,12 @@ stop_recording() {
   REC_PID=""
 }
 
+# Every clip this script keeps is real-desktop footage; mark it so a later
+# sample run can never pick it up silently (provenance.mjs, issue #47).
+mark_clip() {
+  node "$HERE/provenance.mjs" record "$FRAMES" real "$1.mp4"
+}
+
 # ── open a new window of your VS Code ─────────────────────────────────────────
 before="$(list_windows | sort)"
 code_env=()
@@ -479,6 +485,7 @@ while IFS=$'\t' read -r id seconds how what; do
     stage_later "$what"
     hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
     stop_recording
+    mark_clip "$id"
     echo "rec    $id ${seconds}s (director)"
     continue
   fi
@@ -492,6 +499,7 @@ while IFS=$'\t' read -r id seconds how what; do
     start_recording "$out" "$GEOM"
     hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
     stop_recording
+    mark_clip "$id"
     echo "rec    $id ${seconds}s"
     continue
   fi
@@ -507,6 +515,7 @@ while IFS=$'\t' read -r id seconds how what; do
   keys_enter
   hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
   stop_recording
+  mark_clip "$id"
   echo "rec    $id ${seconds}s"
 done <<<"$PLAN"
 
