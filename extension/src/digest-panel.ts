@@ -7,6 +7,13 @@ import {
   restoreMovedEmail,
   unfileDigestSignal,
 } from "./digest-actions.js";
+import {
+  digestQuery,
+  getDigestRange,
+  isDigestRange,
+  rangeButtonsHtml,
+  setDigestRange,
+} from "./digest-range.js";
 import { type Digest, digestSections } from "./digest-view.js";
 import { QueuePanel } from "./queue-panel.js";
 import { type Resolution, recentMoves } from "./resolutions.js";
@@ -70,9 +77,12 @@ export class DigestPanel extends SectionPanel {
   }
 
   protected onMessage(msg: unknown): void {
-    const m = msg as { command?: string; id?: string; url?: unknown };
+    const m = msg as { command?: string; id?: string; url?: unknown; range?: string };
     if (m.command === "refresh") void this.load();
-    else if (m.command === "summarize") void this.summarize();
+    else if (m.command === "setRange" && isDigestRange(m.range)) {
+      setDigestRange(m.range);
+      void this.load();
+    } else if (m.command === "summarize") void this.summarize();
     else if (m.command === "markRead") void this.markRead();
     else if (m.command === "open" && m.id) {
       void vscode.commands.executeCommand("mind.signal.open", m.id);
@@ -117,7 +127,7 @@ export class DigestPanel extends SectionPanel {
 
   private async load(): Promise<void> {
     try {
-      this.digest = await apiFetch<Digest>("/digest");
+      this.digest = await apiFetch<Digest>(digestQuery());
       this.loadError = undefined;
     } catch (err) {
       this.loadError = String(err);
@@ -186,13 +196,14 @@ export class DigestPanel extends SectionPanel {
     const body = `
       <p class="sub">Adverts, news, and newsletters that needed nothing from you were put here instead of the Queue. Nothing is pushed. Read it when you like, then mark it read.</p>
       <div class="toolbar">
+        ${rangeButtonsHtml()}
         <button data-action="refresh">↺ Refresh</button>
         <button data-action="summarize"${this.busy || d.forYou.length === 0 ? " disabled" : ""}>${this.busy ? "Summarizing…" : "Summarize For you"}</button>
         <button data-action="markRead"${d.total === 0 ? " disabled" : ""}>Mark all read</button>
       </div>
       ${empty ? '<p class="empty">Nothing waiting. Anything filed will appear here.</p>' : digestSections(d, this.moved)}`;
     this.renderPage(
-      JSON.stringify({ d: this.digest, m: this.moved, busy: this.busy }),
+      JSON.stringify({ r: getDigestRange(), d: this.digest, m: this.moved, busy: this.busy }),
       "Digest",
       body,
     );

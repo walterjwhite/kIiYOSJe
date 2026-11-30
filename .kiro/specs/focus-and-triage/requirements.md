@@ -163,6 +163,23 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
 4. The Queue goal card SHALL show an "Agent working" chip naming the agent and how long
    ago it reported, only while `agentActivity` is present.
 
+## Requirement 5c — Digest date/age filtering
+
+1. `GET /digest` SHALL accept `range=1h|4h|12h|today|7d|30d|all` and explicit
+   `since`/`until` ISO bounds with the same semantics as `GET /signals`
+   (`signal-window.ts`). With no parameters the response SHALL be unchanged:
+   every unread filed signal, however old.
+2. The window SHALL apply to every signal-derived section — Filed (`forYou`,
+   `news`, `adverts`) and New signals — filtering on `receivedAt`. Time-sensitive
+   items, sender suggestions, and the Removed list are not windowed.
+3. The response SHALL report `filedTotal`: unread filed signals in the window
+   before the list cap, so the UI can say "showing newest N of M" instead of
+   silently dropping the oldest backlog. `since`/`until` windows SHALL be able
+   to reach items older than the newest-300 cap.
+4. The Digest Overview and every per-section page SHALL offer the same
+   segmented range control as Signals, sharing one selection
+   (`digest-range.ts`), defaulting to All.
+
 ## Requirement 7 — Time-sensitive items in the digest
 
 1. The digest SHALL list, above everything else and most pressing first (overdue, then now,

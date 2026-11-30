@@ -34,6 +34,7 @@ import { acknowledgeSignal, ingest, matchSignal, moveSignalToTrash } from "@mind
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { signalWindow } from "../signal-window.js";
 
 const NewSignalSchema = z.object({
   adapter: z.string(),
@@ -63,20 +64,6 @@ const ReprocessSignalsRequestSchema = z.object({
   /** Write the plan. Default false: the response is a dry run. */
   apply: z.boolean().optional(),
 });
-
-const RANGE_DAYS: Record<string, number | null> = {
-  today: 0,
-  "7d": 7,
-  "30d": 30,
-  all: null,
-};
-
-/** Hour-granularity ranges, checked before RANGE_DAYS so "today" stays the default. */
-const RANGE_HOURS: Record<string, number> = {
-  "1h": 1,
-  "4h": 4,
-  "12h": 12,
-};
 
 export function signalsRouter(db: Db, adapters: AdapterRegistry) {
   const app = new Hono();
@@ -120,31 +107,15 @@ export function signalsRouter(db: Db, adapters: AdapterRegistry) {
     const adapter = c.req.query("adapter");
     const account = c.req.query("account");
     const thoughtId = c.req.query("thoughtId");
-    const sinceParam = c.req.query("since");
-    const untilParam = c.req.query("until");
 
-    let since: string | null;
-    if (sinceParam) {
-      since = sinceParam;
-    } else if (range in RANGE_HOURS) {
-      since = new Date(Date.now() - RANGE_HOURS[range]! * 3_600_000).toISOString();
-    } else {
-      const days = range in RANGE_DAYS ? (RANGE_DAYS[range] ?? null) : 0;
-      since =
-        days === null
-          ? null
-          : days === 0
-            ? (() => {
-                const d = new Date();
-                d.setHours(0, 0, 0, 0);
-                return d.toISOString();
-              })()
-            : new Date(Date.now() - days * 86_400_000).toISOString();
-    }
+    const window = signalWindow(
+      { range, since: c.req.query("since"), until: c.req.query("until") },
+      "today",
+    );
 
     const conditions: ReturnType<typeof sql>[] = [];
-    if (since) conditions.push(sql`${signals.receivedAt} >= ${since}`);
-    if (untilParam) conditions.push(sql`${signals.receivedAt} <= ${untilParam}`);
+    if (window?.since) conditions.push(sql`${signals.receivedAt} >= ${window.since}`);
+    if (window?.until) conditions.push(sql`${signals.receivedAt} <= ${window.until}`);
     if (directionId) conditions.push(sql`${signals.directionId} = ${directionId}`);
     if (adapter) conditions.push(sql`${signals.adapter} = ${adapter}`);
     if (account) conditions.push(sql`${signals.account} = ${account}`);
