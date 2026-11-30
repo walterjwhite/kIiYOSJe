@@ -23,7 +23,7 @@ else; this file does not repeat them, so it cannot drift from what gets recorded
 | Audio | One voice, close-mic or clean TTS, −16 LUFS, music bed optional and low |
 | Captions | Burned-in short captions plus an `.srt` sidecar |
 | Footage | Real screen recording of the running app; no stock footage, no mocked screens |
-| Structure | Overview (0:00–0:42) → VS Code extension (0:42–2:14) → close (2:14–2:24) |
+| Structure | Overview (0:00–0:42) → VS Code extension (0:42–2:38) → close (2:38–2:48) |
 | Extras | 1280×720 thumbnail; check the submission form for its own length limit first |
 
 ## 1. Prompt
@@ -53,18 +53,21 @@ else; this file does not repeat them, so it cannot drift from what gets recorded
 >    (sources → Directions → Queue → you). State that everything runs on one
 >    machine, the server is the single source of truth, the VS Code extension
 >    is the client, and nothing is sent without approval.
-> 3. 0:42–1:02 — open the mind Activity Bar icon, show the deliberately thin
->    sidebar, open Queue.
-> 4. 1:02–1:36 — Queue: goals on the left, items waiting on the right, one
+> 3. 0:42–1:08 — Analytics first: the coverage curve, absorb rate by week
+>    against Directions in force. This is the claim the rest of the video is
+>    about, so it opens the extension, not closes it.
+> 4. 1:08–1:32 — Directions: the rule table, one Direction open, and **Preview
+>    matches** over stored signals — a dry run that writes nothing and never
+>    calls the model unless asked.
+> 5. 1:32–2:14 — the Queue: goals on the left, items waiting on the right, one
 >    item's "when and why", Details (conversation, thought, history),
->    and Transcript. Approve one drafted reply (hover only: nothing is sent).
->    Say plainly that approval is the only place a send is authorised.
-> 5. 1:36–1:54 — Signals (today, with a range control) and Directions (the
->    rule table, one row open, Preview).
-> 6. 1:54–2:14 — Learnings (proposals from override history) and Analytics
->    (the coverage curve first: weekly absorb rate against number of
->    Directions in force).
-> 7. 2:14–2:24 — close on the Queue with the product facts: local SQLite,
+>    Transcript, the Map drag-link, Focus mode, and a drafted reply whose
+>    Approve is the only send (hover only). Say plainly that approval is the
+>    only place a send is authorised.
+> 6. 2:14–2:38 — the rest: Digest (noise waits, move one back), Learnings
+>    (proposals from override history), and Model Trace (every model call on
+>    the record).
+> 7. 2:38–2:48 — close on the Queue with the product facts: local SQLite,
 >    Node, local Ollama by default, BSD-3-Clause, one operator per instance.
 >
 > **Accuracy rules (non-negotiable):** show only what is on screen. Do not
@@ -117,15 +120,16 @@ One row per shot in `shots.json`, in order. Edit the shots there, not here.
 | Shot | Screen | What it shows |
 | --- | --- | --- |
 | 01-title | Title card | The problem, in a sentence or two |
-| 02-queue | Queue | Goals on the left, waiting items on the right, when each needs you |
-| 03-link | Queue | Drag a signal onto its goal |
-| 04-focus | Queue | Focus mode; an urgent signal waits for a break |
-| 05-reply | Queue → Details | A drafted reply; Approve is the only send (hover only) |
-| 06-digest | Digest | Noise waiting; move one back, clear the rest |
-| 07-learnings | Learnings | A proposal from override history, with its evidence |
-| 07b-analytics | Analytics | The coverage curve: absorb rate by week against Directions in force |
-| 08-trace | Model Trace | Where every model call went |
-| 09-close | Queue | The product facts, then the end card |
+| 02-analytics | Analytics | The coverage curve first: absorb rate by week against Directions in force — the claim |
+| 03-directions | Directions | One rule open; Preview matches over stored signals, no model call |
+| 04-queue | Queue | Goals on the left, waiting items on the right, when each needs you |
+| 05-link | Queue → Map | Drag a signal onto its goal |
+| 06-focus | Queue | Focus mode; an urgent signal waits for a break |
+| 07-reply | Queue → Details | A drafted reply; Approve is the only send (hover only) |
+| 08-digest | Digest | Noise waiting; move one back, clear the rest |
+| 09-learnings | Learnings | A proposal from override history, with its evidence |
+| 10-trace | Model Trace | Where every model call went |
+| 11-close | Queue | The product facts, then the end card |
 
 ## 4. Voiceover
 
@@ -165,5 +169,5 @@ Keep captions to one line, lower third, matching the narration:
 - [ ] The narration matches the visuals; no claim outruns the demo.
 - [ ] Audio is normalised, no clipping, music below the voice.
 - [ ] Captions are burned in and an `.srt` is exported.
-- [ ] Duration fits the submission form; if it is shorter, cut the Analytics
-      drill-down before cutting the overview or the Queue.
+- [ ] Duration fits the submission form; if it is shorter, cut Model Trace,
+      then the Directions preview — the curve and the Queue stay.
