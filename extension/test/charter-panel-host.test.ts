@@ -26,12 +26,14 @@ import {
 } from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../packages/server/src/app.js";
 import { installAdapterFromFolder } from "../src/adapters-install.js";
 import { apiFetch } from "../src/api-client.js";
+import { CalendarPanel } from "../src/calendar-panel.js";
 import { directorFile, startDirector, stopDirector } from "../src/demo-director.js";
 import { DigestPanel } from "../src/digest-panel.js";
 import { formatTimestamp } from "../src/format.js";
@@ -1875,6 +1877,49 @@ describe("goal details: description and dates", () => {
           .all()
           .find((t) => t.id === "date-goal")?.reviewAt === null,
       "the cleared date",
+    );
+  });
+});
+
+describe("calendar", () => {
+  it("renders the day-grouped agenda and opens an event's signal", async () => {
+    const start = new Date(Date.now() + 3_600_000).toISOString();
+    const end = new Date(Date.now() + 7_200_000).toISOString();
+    db.insert(signals)
+      .values({
+        id: "cal-ev-1",
+        adapter: "calendar",
+        externalId: "calendar:default:primary:evt1",
+        threadId: "default:primary",
+        sender: "boss@example.com",
+        recipients: "[]",
+        kind: "event",
+        subject: "Vendor sync",
+        body: `Event: Vendor sync\nStarts: ${start}\nEnds: ${end}\nLocation: Room 4`,
+        receivedAt: new Date().toISOString(),
+        dedupeKey: "cal-ev-1",
+      })
+      .run();
+
+    CalendarPanel.show();
+    // Multi-week always contains "an hour from now", whatever day this runs on.
+    send({ command: "setRange", range: "multweek" });
+    await waitFor(() => host.state.html.includes("Vendor sync"), "the event row");
+    expect(host.state.html).toContain("Room 4");
+    expect(host.state.html).toContain("no calendar poll yet");
+
+    send({ command: "open", id: "cal-ev-1" });
+    await waitFor(() => host.state.commands.includes("mind.signal.open"), "the open command");
+  });
+
+  it("says plainly when no calendar adapter has reported", async () => {
+    // The shared db still holds the event from the test above; clear events.
+    db.delete(signals).where(eq(signals.kind, "event")).run();
+    CalendarPanel.show();
+    send({ command: "setRange", range: "today" });
+    await waitFor(
+      () => host.state.html.includes("No calendar adapter has reported yet"),
+      "the empty state",
     );
   });
 });

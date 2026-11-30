@@ -28,6 +28,11 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Calendar screen: the upcoming schedule as a day-grouped agenda (Today, Work
+  week, Week, Multi-week) read from the ledger's event signals via
+  `GET /calendar?from=&to=` — deduped across calendars, moved/cancelled events
+  dropped, prep context matched by exact sender, snapshot age shown. Read-only;
+  clicking an event opens its signal. See `.kiro/specs/calendar-view`.
 - Time blocks on a goal: plan spans of time ("Tuesday 9–11 is for the billing
   migration") from the goal page's Details tab. Blocks are pull-based plan data
   — nothing reminds you and a missed block changes nothing — and they are

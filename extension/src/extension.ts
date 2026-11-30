@@ -4,6 +4,7 @@ import { installAdapterFromFolder } from "./adapters-install.js";
 import { configureAiProvider, createAiStatusBarItem, refreshAiStatusBarItem } from "./ai-config.js";
 import { AnalyticsPanel } from "./analytics-panel.js";
 import { apiFetch } from "./api-client.js";
+import { CalendarPanel } from "./calendar-panel.js";
 import { startDirector, stopDirector } from "./demo-director.js";
 import { DevicesPanel } from "./devices-panel.js";
 import { DigestPanel } from "./digest-panel.js";
@@ -78,6 +79,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.signals", () => SignalsPanel.show()),
+    vscode.commands.registerCommand("mind.calendar", () => CalendarPanel.show()),
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.signal.open", (signalId: string) =>

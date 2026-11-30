@@ -66,6 +66,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     command: "mind.map",
   },
   {
+    id: "calendar",
+    label: "Calendar",
+    icon: "calendar",
+    command: "mind.calendar",
+  },
+  {
     id: "digestOverview",
     label: "Overview",
     icon: "layers",
@@ -168,6 +174,7 @@ const ORDER: readonly string[] = [
   "queue",
   "search",
   "map",
+  "calendar",
   "digest",
   "signals",
   "directions",

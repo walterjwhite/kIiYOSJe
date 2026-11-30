@@ -8,6 +8,7 @@ describe("nav structure", () => {
       "queue",
       "search",
       "map",
+      "calendar",
       "digest",
       "signals",
       "directions",

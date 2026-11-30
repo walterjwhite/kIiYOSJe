@@ -18,6 +18,7 @@ import { activityRouter } from "./routes/activity.js";
 import { adaptersRouter } from "./routes/adapters.js";
 import { adminRouter } from "./routes/admin.js";
 import { briefRouter } from "./routes/brief.js";
+import { calendarRouter } from "./routes/calendar.js";
 import { chartersRouter } from "./routes/charters.js";
 import { devicesRouter } from "./routes/devices.js";
 import { digestRouter } from "./routes/digest.js";
@@ -72,6 +73,9 @@ export function buildApp(
   const calendar = () => adapters.get("calendar")?.calendarSnapshot?.() ?? null;
   app.route("/digest", digestRouter(db, { summarize: summarizeForDigest, calendar }));
   app.route("/brief", briefRouter(db));
+  // The upcoming schedule from the ledger's event signals; the snapshot dep
+  // reports how fresh the calendar poll behind it is.
+  app.route("/calendar", calendarRouter(db, calendar));
   app.route("/thoughts", thoughtsRouter(db));
   // Same base path as thoughts: /thoughts/:id/charters. A charter is a child
   // of one Thought, so its routes live under it rather than at /charters.
