@@ -19,7 +19,7 @@ export interface FilingInput {
   readonly hasCommitment: boolean;
   /** A deadline from the message or the model. */
   readonly hasDeadline: boolean;
-  /** An operator-authored Direction matched, not just the catch-all. */
+  /** An operator-authored Direction that did not opt into digest filing matched, not just the catch-all. */
   readonly matchedAuthoredDirection: boolean;
   readonly isCalendarEvent: boolean;
   /** Held for a sensitive topic or possible injection. */

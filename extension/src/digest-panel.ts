@@ -33,6 +33,7 @@ export class DigestPanel extends SectionPanel {
     total: 0,
     timeSensitive: [],
     newSignals: [],
+    suggestions: [],
   };
   private moved: Resolution[] = [];
   private loadError: string | undefined;
@@ -69,7 +70,7 @@ export class DigestPanel extends SectionPanel {
   }
 
   protected onMessage(msg: unknown): void {
-    const m = msg as { command?: string; id?: string };
+    const m = msg as { command?: string; id?: string; url?: unknown };
     if (m.command === "refresh") void this.load();
     else if (m.command === "summarize") void this.summarize();
     else if (m.command === "markRead") void this.markRead();
@@ -79,7 +80,18 @@ export class DigestPanel extends SectionPanel {
     else if (m.command === "restore" && m.id) void this.restore(m.id);
     else if (m.command === "ack" && m.id) void this.ack(m.id);
     else if (m.command === "dismiss" && m.id) void this.dismiss(m.id);
-    else if (m.command === "goal" && m.id) {
+    else if (m.command === "openUrl" && typeof m.url === "string") {
+      // Advisory links only ever come from findUnsubscribeUrl (https?://), but
+      // check again here — the webview is not a trusted source.
+      try {
+        const uri = vscode.Uri.parse(m.url, true);
+        if (uri.scheme === "https" || uri.scheme === "http") {
+          void vscode.env.openExternal(uri);
+        }
+      } catch {
+        // not a URL; ignore
+      }
+    } else if (m.command === "goal" && m.id) {
       void vscode.commands.executeCommand("mind.goal.open", m.id);
     }
   }
@@ -168,7 +180,8 @@ export class DigestPanel extends SectionPanel {
       d.total === 0 &&
       this.moved.length === 0 &&
       d.timeSensitive.length === 0 &&
-      d.newSignals.length === 0;
+      d.newSignals.length === 0 &&
+      d.suggestions.length === 0;
 
     const body = `
       <p class="sub">Adverts, news, and newsletters that needed nothing from you were put here instead of the Queue. Nothing is pushed. Read it when you like, then mark it read.</p>

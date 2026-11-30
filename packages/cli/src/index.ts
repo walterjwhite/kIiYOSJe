@@ -8,6 +8,7 @@
  *   mind coverage [12] [--markdown|--svg]  absorb rate per week against coverage
  *   mind directions list|add   copy a sample Direction set into your Directions folder
  *   mind preview <id> [--classify]  dry-run a Direction, writes nothing
+ *   mind reprocess [--apply]       re-match stored signals after Direction changes
  *   mind explain <signalId>    why one decision happened
  *   mind doctor                what is configured and what is missing
  *   mind observe               current metrics
@@ -32,6 +33,7 @@ import {
   observe,
   preview,
   proposals,
+  reprocess,
 } from "./commands/api.js";
 import { demo } from "./commands/demo.js";
 import { directionsCommand } from "./commands/directions.js";
@@ -84,6 +86,19 @@ try {
     case "preview":
       await preview(args[0] ?? "", args.includes("--classify"));
       break;
+    case "reprocess": {
+      const flag = (name: string) => {
+        const i = args.indexOf(name);
+        return i >= 0 ? args[i + 1] : undefined;
+      };
+      await reprocess({
+        ...(flag("--since") ? { since: flag("--since") } : {}),
+        ...(flag("--direction") ? { directionId: flag("--direction") } : {}),
+        ...(args.includes("--all") ? { all: true } : {}),
+        ...(args.includes("--apply") ? { apply: true } : {}),
+      });
+      break;
+    }
     case "explain":
       await explain(args[0] ?? "");
       break;
@@ -131,6 +146,7 @@ try {
           "  mind coverage [12]       absorb rate per week against coverage (--markdown, --svg)",
           "  mind directions list|add copy a sample Direction set (autonomy lowered to observe)",
           "  mind preview <id>        dry-run a Direction over stored signals",
+          "  mind reprocess           re-match stored signals (--apply to write, --all, --since, --direction)",
           "  mind explain <signalId>  why one decision happened",
           "  mind doctor              what is configured and what is missing",
           "  mind observe             current metrics",

@@ -128,7 +128,12 @@ export function metricsRouter(db: Db) {
       .all();
 
     const directionRows = db
-      .select({ createdAt: directions.createdAt, enabled: directions.enabled })
+      .select({
+        id: directions.id,
+        posture: directions.posture,
+        createdAt: directions.createdAt,
+        enabled: directions.enabled,
+      })
       .from(directions)
       .all();
 
