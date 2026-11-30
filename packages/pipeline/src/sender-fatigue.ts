@@ -51,7 +51,12 @@ function normalizeSender(raw: string): string {
 /** First http(s) URL on text mentioning unsubscribe, or null. */
 export function findUnsubscribeUrl(body: string): string | null {
   for (const m of body.matchAll(/https?:\/\/[^\s"'<>()[\]]+/gi)) {
-    const url = m[0].replace(/[.,;:!?)\]]+$/, "");
+    // Trailing sentence punctuation is not part of the URL. Trimmed by hand:
+    // a regex like /[.,;:!?)\]]+$/ is polynomial-backtracking on "!!!!...".
+    let url = m[0];
+    while (url.length > 0 && ".,;:!?)]".includes(url.charAt(url.length - 1))) {
+      url = url.slice(0, -1);
+    }
     const lineStart = body.lastIndexOf("\n", m.index) + 1;
     const context = body.slice(lineStart, m.index + url.length);
     if (/unsub/i.test(context) && url.length <= URL_CHARS) return url;
