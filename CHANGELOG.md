@@ -26,6 +26,12 @@ versions while the project is `0.x`).
   migration") from the goal page's Details tab. Blocks are pull-based plan data
   — nothing reminds you and a missed block changes nothing — and they are
   deleted when the goal closes. See `.kiro/specs/time-blocks`.
+- Global search across the ledger: migration 0024 builds `search_fts` (FTS5)
+  over signals, goals, directions, questions, actions, and journal notes,
+  kept in sync by SQL triggers and reconciled at startup, `GET /search?q=`
+  returns grouped bm25-ranked hits with snippets, and the extension gains a
+  Search panel plus a search box at the top of the sidebar. Snippets are
+  local-only; the query never leaves the machine.
 - Agents can report work on a goal: `POST /events/agent-activity` with
   `{ goalId, agent, phase }` (`started`, `heartbeat`, `finished`, `failed`),
   open to `capture`-scope device tokens. `GET /goals` reports `agentActivity`
