@@ -51,11 +51,11 @@ capture by hand.
 
 **Pace.** At the top of `shots.json`, under `settings`:
 
-| Setting | Default | Meaning |
-| --- | --- | --- |
-| `leadInSeconds` | 0.3 | silence on a new screen before the narration starts |
-| `gapSeconds` | 0.6 | silence after the narration before the next screen |
-| `minShotSeconds` | 3 | shortest a shot may be |
+| Setting          | Default | Meaning                                             |
+| ---------------- | ------- | --------------------------------------------------- |
+| `leadInSeconds`  | 0.3     | silence on a new screen before the narration starts |
+| `gapSeconds`     | 0.6     | silence after the narration before the next screen  |
+| `minShotSeconds` | 3       | shortest a shot may be                              |
 
 Every shot has `"duration": "auto"`: it lasts lead-in + its spoken narration +
 gap, measured from the rendered voice, so there is no dead air to trim. Put a
@@ -86,15 +86,15 @@ ffmpeg. No npm package is added.
 
 ## What it needs
 
-| Tool | Used for |
-| --- | --- |
-| `ffmpeg` / `ffprobe` | masking, assembly, probing, audio mix, mux |
-| `chromium` | rendering the two cards to PNG |
-| `tesseract` | the OCR gate that fails on leaked PII |
-| `espeak-ng` | fallback voice (rough; for timing only) |
-| `piper-tts` | the submission voice (large closure, ~1.8 GiB) |
-| `xdotool`, `maim`, `Xvfb`, `openbox` | real VS Code captures; `--xvfb` for headless |
-| `dejavu_fonts` | subtitle/card fonts |
+| Tool                                 | Used for                                       |
+| ------------------------------------ | ---------------------------------------------- |
+| `ffmpeg` / `ffprobe`                 | masking, assembly, probing, audio mix, mux     |
+| `chromium`                           | rendering the two cards to PNG                 |
+| `tesseract`                          | the OCR gate that fails on leaked PII          |
+| `espeak-ng`                          | fallback voice (rough; for timing only)        |
+| `piper-tts`                          | the submission voice (large closure, ~1.8 GiB) |
+| `xdotool`, `maim`, `Xvfb`, `openbox` | real VS Code captures; `--xvfb` for headless   |
+| `dejavu_fonts`                       | subtitle/card fonts                            |
 
 On NixOS:
 
@@ -155,12 +155,12 @@ or all of it: `./scripts/demo-video/make-my-vscode-video.sh`.
 
 ## Voice
 
-| Option | Setting | Notes |
-| --- | --- | --- |
-| A different Piper voice | `"engine": "piper", "piperVoice": "<name>"` | Local, fast, free. Default is now `en_US-joe-medium` (male, CC0). Other male voices with permissive licenses: `en_US-john-medium` and `en_US-bryce-medium` and `en_US-norman-medium` (public domain), `en_US-mike-medium` (CC0), `en_US-sam-medium` (Apache-2.0). `en_US-ryan-high` sounds good but its data is CC BY-NC-SA (non-commercial). Check each model card. `--download-voice` fetches the one you name. |
-| Your own voice, cloned | `"engine": "command"`, `"command": "<venv>/bin/python scripts/demo-video/lib/say-clone.py"`, `"sample": "models/my-voice.wav"` | Chatterbox (Resemble AI, MIT), local: a 10 to 30 second clean recording of you is enough, and every line is then spoken in your voice. Needs Python and PyTorch, a few GB of weights on first run, and a GPU to be quick. Keep the sample in `models/`, which git ignores; pass 2 refuses a sample git would commit. |
-| Any other engine | `"engine": "command"`, `"command": "..."` | Any program that reads text on stdin and writes a WAV to `$OUT`. `$SAMPLE` is passed too. |
-| espeak-ng | `"engine": "espeak"` or `--espeak` | Robotic; for timing drafts only. |
+| Option                  | Setting                                                                                                                        | Notes                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A different Piper voice | `"engine": "piper", "piperVoice": "<name>"`                                                                                    | Local, fast, free. Default is now `en_US-joe-medium` (male, CC0). Other male voices with permissive licenses: `en_US-john-medium` and `en_US-bryce-medium` and `en_US-norman-medium` (public domain), `en_US-mike-medium` (CC0), `en_US-sam-medium` (Apache-2.0). `en_US-ryan-high` sounds good but its data is CC BY-NC-SA (non-commercial). Check each model card. `--download-voice` fetches the one you name. |
+| Your own voice, cloned  | `"engine": "command"`, `"command": "<venv>/bin/python scripts/demo-video/lib/say-clone.py"`, `"sample": "models/my-voice.wav"` | Chatterbox (Resemble AI, MIT), local: a 10 to 30 second clean recording of you is enough, and every line is then spoken in your voice. Needs Python and PyTorch, a few GB of weights on first run, and a GPU to be quick. Keep the sample in `models/`, which git ignores; pass 2 refuses a sample git would commit.                                                                                              |
+| Any other engine        | `"engine": "command"`, `"command": "..."`                                                                                      | Any program that reads text on stdin and writes a WAV to `$OUT`. `$SAMPLE` is passed too.                                                                                                                                                                                                                                                                                                                         |
+| espeak-ng               | `"engine": "espeak"` or `--espeak`                                                                                             | Robotic; for timing drafts only.                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Speech is cached by text and voice, so editing one line re-renders one clip.
 
