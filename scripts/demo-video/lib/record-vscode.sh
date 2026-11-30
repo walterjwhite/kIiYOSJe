@@ -352,6 +352,9 @@ if [[ -n "$SERVER" ]]; then
   EXTENSIONS="$WORK/vscode-extensions"
   VSIX="$(ls -t "$ROOT"/extension/*.vsix 2>/dev/null | head -n1 || true)"
   [[ -n "$VSIX" ]] || { echo "error: no .vsix found; run bash scripts/build-extension.sh first" >&2; exit 1; }
+  # Fresh profile every take: the sidebar's open/closed state persists in
+  # user-data, and the single toggle below must always start from open.
+  rm -rf "$USER_DATA"
   mkdir -p "$USER_DATA/User"
   cat > "$USER_DATA/User/settings.json" <<'JSON'
 {
@@ -365,8 +368,12 @@ if [[ -n "$SERVER" ]]; then
 JSON
   code --user-data-dir "$USER_DATA" --extensions-dir "$EXTENSIONS" \
     --install-extension "$VSIX" --force >/dev/null
+  # No folder argument: with a workspace VS Code opens the Explorer sidebar,
+  # and every keystroke/palette attempt to hide it proved unreliable under
+  # Xvfb. An empty window has no sidebar at all — the mind panels are
+  # workspace-independent webview tabs, so nothing the shots need is lost.
   code_args=(--user-data-dir "$USER_DATA" --extensions-dir "$EXTENSIONS" \
-    --disable-workspace-trust --skip-welcome --skip-release-notes "$ROOT")
+    --disable-workspace-trust --skip-welcome --skip-release-notes)
   # Under Xvfb (or any headless X) Electron must not probe Wayland or GL.
   [[ "$BACKEND" == "x11" ]] && code_args+=(--ozone-platform=x11 --disable-gpu)
   code_env=(MIND_CONFIG_DIR="$DEMO_DATA_DIR/config")
@@ -415,13 +422,6 @@ fi
 sleep 3
 focus
 keys_escape
-# The dedicated demo instance opens on the Explorer; the panels are editor
-# tabs, so hiding the sidebar keeps the footage on the product.
-if [[ -n "$SERVER" ]]; then
-  if [[ "$BACKEND" == "wayland" ]]; then wtype -M ctrl -k b -m ctrl
-  else xdotool key --clearmodifiers ctrl+b; fi
-  sleep 0.5
-fi
 pause_notifications
 
 if [[ -n "$SERVER" ]]; then
