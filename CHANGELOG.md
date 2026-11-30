@@ -22,6 +22,11 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Calendar screen: the upcoming schedule as a day-grouped agenda (Today, Work
+  week, Week, Multi-week) read from the ledger's event signals via
+  `GET /calendar?from=&to=` — deduped across calendars, moved/cancelled events
+  dropped, prep context matched by exact sender, snapshot age shown. Read-only;
+  clicking an event opens its signal. See `.kiro/specs/calendar-view`.
 - Agents can report work on a goal: `POST /events/agent-activity` with
   `{ goalId, agent, phase }` (`started`, `heartbeat`, `finished`, `failed`),
   open to `capture`-scope device tokens. `GET /goals` reports `agentActivity`

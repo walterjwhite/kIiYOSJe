@@ -7,6 +7,7 @@ describe("nav structure", () => {
     expect(ids).toEqual([
       "queue",
       "map",
+      "calendar",
       "digest",
       "signals",
       "directions",

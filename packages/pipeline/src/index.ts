@@ -3,6 +3,7 @@ export * from "./activity.js";
 export * from "./adapter-registry.js";
 export * from "./backup.js";
 export * from "./call-queue.js";
+export * from "./calendar-events.js";
 export * from "./charter.js";
 export * from "./charter-context.js";
 export * from "./clarify.js";

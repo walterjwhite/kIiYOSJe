@@ -31,6 +31,10 @@
         "title": "mind: Open Signals"
       },
       {
+        "command": "mind.calendar",
+        "title": "mind: Open Calendar"
+      },
+      {
         "command": "mind.directions",
         "title": "mind: Open Directions"
       },
