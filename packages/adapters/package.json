@@ -21,7 +21,7 @@
     "@mind/core": "*",
     "@mind/pipeline": "*",
     "email-addresses": "5.0.0",
-    "node-ical": "0.27.6"
+    "node-ical": "0.27.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
