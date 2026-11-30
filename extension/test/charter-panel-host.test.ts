@@ -22,6 +22,7 @@ import {
   goalQuestions,
   signals,
   thoughts,
+  timeBlocks,
 } from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
 import Database from "better-sqlite3";
@@ -1920,6 +1921,54 @@ describe("calendar", () => {
       () => host.state.html.includes("No calendar adapter has reported yet"),
       "the empty state",
     );
+  });
+});
+
+describe("goal details: time blocks", () => {
+  it("lists, adds, and deletes a planned block on the Details tab", async () => {
+    db.insert(thoughts).values({ id: "tb-goal", title: "Billing migration", state: "goal" }).run();
+    GoalDetailPanel.show("tb-goal");
+    await waitFor(() => host.state.html.includes("Time blocks"), "the section");
+    expect(host.state.html).toContain("No time blocked yet.");
+
+    // The form posts datetime-local values; the panel stores UTC ISO.
+    send({
+      command: "addBlock",
+      startsAt: "2026-12-01T09:00",
+      endsAt: "2026-12-01T11:00",
+      note: "billing migration",
+    });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(timeBlocks)
+          .all()
+          .some((b) => b.thoughtId === "tb-goal" && b.note === "billing migration"),
+      "the stored block",
+    );
+    await waitFor(() => host.state.html.includes("billing migration"), "the listed block");
+
+    const block = db
+      .select()
+      .from(timeBlocks)
+      .all()
+      .find((b) => b.thoughtId === "tb-goal");
+    send({ command: "deleteBlock", id: block?.id });
+    await waitFor(() => db.select().from(timeBlocks).all().length === 0, "the deleted block");
+    await waitFor(() => host.state.html.includes("No time blocked yet."), "the empty list");
+  });
+
+  it("refuses a block whose end is not after its start", async () => {
+    db.insert(thoughts).values({ id: "tb-bad", title: "Bad range", state: "goal" }).run();
+    GoalDetailPanel.show("tb-bad");
+    await waitFor(() => host.state.html.includes("Time blocks"), "the section");
+    const before = host.state.errors.length;
+
+    send({ command: "addBlock", startsAt: "2026-12-01T11:00", endsAt: "2026-12-01T09:00" });
+    await waitFor(() => host.state.errors.length > before, "the range error");
+    expect(host.state.errors.at(-1)).toContain("end must be after");
+    expect(db.select().from(timeBlocks).all()).toHaveLength(0);
   });
 });
 

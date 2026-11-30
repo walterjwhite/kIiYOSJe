@@ -9,6 +9,12 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- The extension no longer sends its bearer token to a `mind.serverUrl` that
+  came from workspace settings: a committed `.vscode/settings.json` could
+  previously redirect every authenticated request — including the `/health`
+  poll — to an arbitrary host. Workspace-configured non-localhost servers
+  now get requests without the token (they answer 401) plus a one-time
+  warning; loopback, user-settings, and demo-override URLs are unchanged.
 - `mind` now works on a fresh clone: npm skips workspace bins whose target does not
   exist yet, and `dist/` is built after `npm install`, so the bin points at a committed
   launcher (`packages/cli/bin/mind.mjs`) that builds the CLI on first use. Run it as
@@ -27,6 +33,16 @@ versions while the project is `0.x`).
   `GET /calendar?from=&to=` — deduped across calendars, moved/cancelled events
   dropped, prep context matched by exact sender, snapshot age shown. Read-only;
   clicking an event opens its signal. See `.kiro/specs/calendar-view`.
+- Time blocks on a goal: plan spans of time ("Tuesday 9–11 is for the billing
+  migration") from the goal page's Details tab. Blocks are pull-based plan data
+  — nothing reminds you and a missed block changes nothing — and they are
+  deleted when the goal closes. See `.kiro/specs/time-blocks`.
+- Global search across the ledger: migration 0024 builds `search_fts` (FTS5)
+  over signals, goals, directions, questions, actions, and journal notes,
+  kept in sync by SQL triggers and reconciled at startup, `GET /search?q=`
+  returns grouped bm25-ranked hits with snippets, and the extension gains a
+  Search panel plus a search box at the top of the sidebar. Snippets are
+  local-only; the query never leaves the machine.
 - Agents can report work on a goal: `POST /events/agent-activity` with
   `{ goalId, agent, phase }` (`started`, `heartbeat`, `finished`, `failed`),
   open to `capture`-scope device tokens. `GET /goals` reports `agentActivity`

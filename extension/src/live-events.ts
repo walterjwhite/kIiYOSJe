@@ -10,7 +10,7 @@
  * - Carries kinds, ids, and times only: no event payload crosses this connection.
  */
 
-import { readToken, serverUrl } from "./api-client.js";
+import { readToken, serverTrustsToken, serverUrl } from "./api-client.js";
 import { SseParser } from "./live-events-core.js";
 
 type Listener = (kind: string) => void;
@@ -70,7 +70,7 @@ class LiveEvents {
     try {
       const res = await fetch(`${serverUrl()}/stream/events?kindsOnly=1${query}`, {
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...(serverTrustsToken() ? { Authorization: `Bearer ${token}` } : {}),
           Accept: "text/event-stream",
           ...(this.lastId ? { "Last-Event-ID": this.lastId } : {}),
         },

@@ -11,6 +11,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { backupDir, dbPath, ensureDirs } from "../config.js";
 import { logger } from "../logger.js";
+import { reconcileSearchIndex } from "../search.js";
 import { checkBeforeMigrating } from "./migration-safety.js";
 import * as schema from "./schema.js";
 
@@ -88,6 +89,10 @@ export function openDb(path?: string): Db {
     chmodSync(p, 0o600);
   }
   runMigrations(_db);
+  // The FTS triggers cannot see foreign-key cascades, so sweep the search
+  // index once at startup (search.ts). Cheap: six existence-checked deletes.
+  const orphans = reconcileSearchIndex(_db);
+  if (orphans > 0) logger.info({ orphans }, "removed orphaned search index rows");
   return _db;
 }
 
