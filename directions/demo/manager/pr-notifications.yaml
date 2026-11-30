@@ -1,0 +1,11 @@
+name: pr-notifications
+scope:
+  kind: topic
+  value: "pull request"
+posture: absorb
+autonomy: send
+confidenceMin: 0.65
+standard: |
+  These are notifications, not requests for a review commitment. Acknowledge
+  receipt briefly. Never promise a review time and never approve, merge, or
+  comment on a pull request on the manager's behalf.

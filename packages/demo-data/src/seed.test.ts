@@ -7,8 +7,13 @@ import { ALL_PERSONAS, assertDemoDbPath, demoDbPath, demoPersonas, resetDemoDb }
 process.env["HOME"] = mkdtempSync(join(tmpdir(), "mind-demo-"));
 
 describe("ALL_PERSONAS", () => {
-  it("covers engineer, pm and devsecops with scenario metadata", () => {
-    expect(ALL_PERSONAS.map((scenario) => scenario.id)).toEqual(["engineer", "pm", "devsecops"]);
+  it("covers engineer, pm, devsecops and manager with scenario metadata", () => {
+    expect(ALL_PERSONAS.map((scenario) => scenario.id)).toEqual([
+      "engineer",
+      "pm",
+      "devsecops",
+      "manager",
+    ]);
     for (const scenario of ALL_PERSONAS) {
       expect(scenario.displayName.length).toBeGreaterThan(0);
       expect(scenario.pitch.length).toBeGreaterThan(0);
@@ -20,7 +25,7 @@ describe("ALL_PERSONAS", () => {
 
 describe("demoPersonas", () => {
   it("flattens every scenario into the shared persona shape", () => {
-    expect(Object.keys(demoPersonas).sort()).toEqual(["devsecops", "engineer", "pm"]);
+    expect(Object.keys(demoPersonas).sort()).toEqual(["devsecops", "engineer", "manager", "pm"]);
     for (const scenario of ALL_PERSONAS) {
       const flat = demoPersonas[scenario.id] ?? [];
       expect(flat).toHaveLength(scenario.signals.length);

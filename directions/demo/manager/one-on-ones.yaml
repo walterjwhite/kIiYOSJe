@@ -1,0 +1,11 @@
+name: one-on-ones
+scope:
+  kind: topic
+  value: "1:1"
+posture: absorb
+autonomy: send
+confidenceMin: 0.7
+standard: |
+  Confirm or propose 1:1 times from stated availability only. Never invent
+  availability. If no time is given, ask for 2-3 windows. A skip-level or a
+  different meeting is not a 1:1 — say so and ask.

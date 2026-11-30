@@ -1,6 +1,6 @@
 # @mind/demo-data
 
-Fake signals, real decisions. Three personas worth of synthetic email
+Fake signals, real decisions. Four personas worth of synthetic email
 traffic, replayed through the real pipeline — dedupe, match, **classify
 (a real model call)**, **draft (a real model call)**, decide, record, the
 escalation checker, auto-disable, and the learning loop all run exactly as
@@ -42,8 +42,8 @@ To seed against any other provider, edit `<data dir>/demo/config/ai.yml` or set
 `MIND_AI_CONFIG` to any other `ai.yml` before running `demo:seed`.
 
 Seeding calls a real model once per signal for classification and again for
-any drafted reply — expect roughly 25–30 real model round-trips across all
-three personas. On a 3B model running locally on a laptop CPU, that's on
+any drafted reply — expect roughly 40–55 real model round-trips across all
+four personas. On a 3B model running locally on a laptop CPU, that's on
 the order of a few minutes, not seconds. This is the real cost of using a
 real, probabilistic model instead of a script, and it's the thing being
 demonstrated.
@@ -70,6 +70,7 @@ takes about four times as many model calls as before; `--no-adoption` (or
 | **Software Engineer** (`engineer`)   | Answerable technical questions, CI noise filed as evidence rather than replied to, a paging alert against an `escalateOn` guard.                                        |
 | **Project Manager** (`pm`)           | Scheduling and status requests drafted for approval; a deliberately loosely-authored `vendor-noise` direction expected to accumulate overrides.                         |
 | **DevSecOps Engineer** (`devsecops`) | A `posture: escalate` direction for genuine security incidents; `posture: absorb, autonomy: send` directions with `escalateOn` guards on dependency and scanner alerts. |
+| **Engineering Manager** (`manager`)  | Approval traffic a Direction can absorb — expense reports, 1:1 scheduling, PR notifications, status deadlines — next to a skip-level request, an HR-flavoured question that must stay a Thought, and a live injection attempt the tripwire holds. |
 
 Each persona file (`src/personas/*.ts`) splits its signals into two eras:
 
@@ -99,7 +100,7 @@ with a different provider or model will usually produce a different mix.
 
 ```bash
 # from the workspace root
-npm run demo:seed              # reset + seed all three personas (real model calls)
+npm run demo:seed              # reset + seed all four personas (real model calls)
 npm run demo:seed engineer     # seed only one persona
 npm run demo:summary           # print the aggregate numbers
 npm run demo:reset             # delete the demo database
@@ -156,7 +157,7 @@ model good judgement.
 Live-era signals are never touched by this step. They are read, once, by
 `npm run demo:summary` or the extension, exactly as `ingest()` left them.
 
-## Adding a fourth persona
+## Adding a persona
 
 1. Add `directions/demo/<id>/*.yaml`.
 2. Add `src/personas/<id>.ts` exporting a `PersonaScenario` — plain signal

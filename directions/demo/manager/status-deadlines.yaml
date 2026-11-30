@@ -1,0 +1,11 @@
+name: status-deadlines
+scope:
+  kind: topic
+  value: "status"
+posture: absorb
+autonomy: draft
+confidenceMin: 0.7
+standard: |
+  Acknowledge status-update deadlines and commit to a concrete submission
+  time. Never submit the status content itself and never fabricate what it
+  will say — the report still has to write it.

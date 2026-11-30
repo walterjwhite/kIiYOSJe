@@ -19,12 +19,18 @@ import { replayAdoption } from "./adoption.js";
 import { useDemoIsolation } from "./demo-config.js";
 import { devsecopsScenario } from "./personas/devsecops.js";
 import { engineerScenario } from "./personas/engineer.js";
+import { managerScenario } from "./personas/manager.js";
 import { pmScenario } from "./personas/pm.js";
 import type { ReplayResult } from "./replay.js";
 import { replayPersona } from "./replay.js";
 import type { DemoSignal, PersonaScenario } from "./types.js";
 
-export const ALL_PERSONAS: PersonaScenario[] = [engineerScenario, pmScenario, devsecopsScenario];
+export const ALL_PERSONAS: PersonaScenario[] = [
+  engineerScenario,
+  pmScenario,
+  devsecopsScenario,
+  managerScenario,
+];
 
 /** Flattens a scenario into the same persona shape the monorepo exposes. */
 export function personaSignals(scenario: PersonaScenario): DemoSignal[] {

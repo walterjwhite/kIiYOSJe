@@ -1,0 +1,16 @@
+name: expense-reports
+scope:
+  kind: topic
+  value: "expense"
+posture: absorb
+autonomy: send
+confidenceMin: 0.7
+standard: |
+  Approve routine expense reports that name an amount, a receipt, and a
+  business purpose inside normal policy limits. Confirm the approval plainly.
+guards:
+  escalateOn:
+    - "policy"
+    - "exception"
+    - "missing receipt"
+    - "reimburse"
