@@ -21,6 +21,11 @@ versions while the project is `0.x`).
   advert/news/newsletter, no commitment or deadline, not held). Authored
   `absorb` Directions still never file — silent absorb remains available — and the
   coverage metric counts a digest-posture filing as absorbed.
+- `POST /signals/reprocess` and `mind reprocess` re-match stored signals after
+  Directions change. Dry run by default; `--apply` (or `apply: true`) resets moved
+  signals to `new` with a `signal.deferred` event so the deferred-retry pass
+  re-decides them under the new Direction. `--all` re-decides unchanged matches
+  too (for edited standards/postures); `--since` and `--direction` narrow the set.
 - README quickstart notes (`MIND_PORT` when 8787 is taken, `npx mind`) and a
   "What to look at, in order" list for first-time readers.
 - A fourth demo persona, **Engineering Manager** (`mind demo manager`): approval
