@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -90,7 +89,7 @@ fun MapScreen(
             if (pending.isNotEmpty()) {
                 item(key = "moves-title") { SectionTitle("Ready to move to Trash") }
                 items(pending, key = { "move:${it.id}" }) { move ->
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(move.sender, style = MaterialTheme.typography.titleSmall)
                             Text(move.subject ?: "(no subject)", style = MaterialTheme.typography.bodyMedium)
@@ -157,7 +156,7 @@ fun MapScreen(
                 }
             } else {
                 items(unlinked, key = { "map:${it.id}" }) { item ->
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(item.sender, style = MaterialTheme.typography.titleSmall)
                             if (display.value?.showSubject ?: true) {

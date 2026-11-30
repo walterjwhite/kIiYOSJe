@@ -1,5 +1,6 @@
 package dev.mind.android
 
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -244,13 +245,51 @@ class PayloadsTest {
     fun `a model trace reads each call and each skipped step`() {
         val trace = Payloads.trace(
             Payloads.events(
-                """[{"id":"e1","at":"2026-11-30T08:00:00.000Z","actor":"system","kind":"signal.processed","payload":"{\"signalId\":\"s1\",\"adapter\":\"gmail\",\"disposition\":\"promoted\",\"directionId\":\"work/ada\",\"ai\":{\"calls\":[{\"operation\":\"classify\",\"provider\":\"ollama\",\"model\":\"llama\",\"durationMs\":120,\"ok\":true,\"promptChars\":900,\"responseChars\":40}],\"skipped\":{\"draft\":\"autonomy observe\"}}}"}]""",
+                """[{"id":"e1","at":"2026-11-30T08:00:00.000Z","actor":"system","kind":"signal.processed","payload":"{\"signalId\":\"s1\",\"adapter\":\"gmail\",\"disposition\":\"promoted\",\"directionId\":\"work/ada\",\"matchedBy\":\"interest\",\"ai\":{\"modelMs\":1200,\"calls\":[{\"operation\":\"classify\",\"provider\":\"ollama\",\"model\":\"llama\",\"endpoint\":\"http://localhost:11434/v1\",\"durationMs\":120,\"ok\":true,\"promptChars\":900,\"responseChars\":40}],\"skipped\":{\"draft\":\"autonomy observe\"}}}"}]""",
             ),
         ).single()
         assertEquals("s1", trace.signalId)
+        assertEquals("interest", trace.matchedBy)
+        assertEquals(1200.0, trace.modelMs, 0.0)
         assertEquals("classify", trace.calls.single().operation)
+        assertEquals("http://localhost:11434/v1", trace.calls.single().endpoint)
         assertEquals(900, trace.calls.single().promptChars)
         assertEquals(listOf("draft: autonomy observe"), trace.skipped)
+    }
+
+    @Test
+    fun `running calls are the started calls without a finish`() {
+        val started = Payloads.events(
+            """
+            [{"id":"e1","at":"2026-11-30T10:00:00.000Z","actor":"system","kind":"ai.call.started",
+              "payload":"{\"callId\":\"c1\",\"operation\":\"draft\",\"provider\":\"ollama\",\"model\":\"qwen3:8b\",\"priority\":\"interactive\",\"signalId\":\"s1\"}"},
+             {"id":"e2","at":"2026-11-30T10:00:05.000Z","actor":"system","kind":"ai.call.started",
+              "payload":"{\"callId\":\"c2\",\"operation\":\"classify\",\"provider\":\"ollama\",\"model\":\"qwen3:8b\"}"},
+             {"id":"e3","at":"2026-11-30T09:40:00.000Z","actor":"system","kind":"ai.call.started",
+              "payload":"{\"callId\":\"c3\",\"operation\":\"draft\",\"provider\":\"ollama\",\"model\":\"qwen3:8b\"}"},
+             {"id":"e4","at":"2026-11-30T10:00:06.000Z","actor":"system","kind":"ai.call.started","payload":"not json"},
+             {"id":"e5","at":"2026-11-30T10:00:06.000Z","actor":"system","kind":"ai.call.started","payload":"{\"operation\":\"draft\"}"},
+             {"id":"e6","at":"2026-11-30T10:00:00.000Z","actor":"system","kind":"ai.call.started","payload":"{\"callId\":\"c4\"}"}]
+            """.trimIndent(),
+        )
+        val finished = Payloads.events(
+            """[{"id":"f1","at":"2026-11-30T10:00:09.000Z","actor":"system","kind":"ai.call.finished",
+                 "payload":"{\"callId\":\"c1\",\"ok\":true}"}]""",
+        )
+        val now = Instant.parse("2026-11-30T10:00:10.000Z").toEpochMilli()
+        val running = Payloads.runningCalls(started, finished, now)
+
+        // c1 finished, c3 is 20 minutes old (lost in a restart), e4/e5 cannot be read.
+        assertEquals(listOf("c2", "c4"), running.map { it.callId })
+        val newest = running.first()
+        assertEquals("classify", newest.operation)
+        assertEquals("background", newest.priority)
+        assertNull(newest.signalId)
+        assertEquals(5_000, newest.runningMs(now))
+        assertEquals("2026-11-30T10:00:05.000Z", newest.startedAt)
+        // The thin call keeps its defaults rather than being dropped.
+        assertEquals("", running[1].model)
+        assertEquals("other", running[1].operation)
     }
 
     @Test

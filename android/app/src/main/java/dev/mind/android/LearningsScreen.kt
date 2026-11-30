@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -107,7 +106,7 @@ fun LearningsScreen(
                 }
             } else {
                 items(notes, key = { "note:${it.id}" }) { note ->
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(note.title, style = MaterialTheme.typography.titleSmall)
                             Text(
@@ -177,7 +176,7 @@ fun LearningsScreen(
                 item(key = "proposals-empty") { EmptyText("No suggestions in the last 30 days.") }
             } else {
                 items(suggestions, key = { "proposal:${it.eventId}" }) { proposal ->
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
                                 "${proposal.kind} ${proposal.field} · ${proposal.directionId ?: "new Direction"}",

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,7 +67,7 @@ fun ActivityScreen(
                 }
             }
             items(entries, key = { it.path }) { entry ->
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(entry.week, style = MaterialTheme.typography.titleSmall)
                         Text(entry.path, style = MaterialTheme.typography.labelSmall)
@@ -125,7 +124,7 @@ fun JournalScreen(
                 }
             }
             items(rows, key = { it.id }) { note ->
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(stamp(note.at), style = MaterialTheme.typography.labelSmall)
                         Text(note.noteText, style = MaterialTheme.typography.bodyMedium)
@@ -207,7 +206,7 @@ fun SystemEventsScreen(
                 item(key = "empty") { EmptyText(if (busy) "Loading…" else "Nothing in this range.") }
             }
             items(rows, key = { it.id }) { event ->
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
+                MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("${stamp(event.at)} · ${event.kind}", style = MaterialTheme.typography.labelMedium)
                         Text(event.actor, style = MaterialTheme.typography.labelSmall)
@@ -224,119 +223,6 @@ fun SystemEventsScreen(
         PickerDialog(
             title = "Range",
             options = EVENT_RANGES,
-            onPick = { range = it; showRanges = false },
-            onDismiss = { showRanges = false },
-        )
-    }
-}
-
-/**
- * Model Trace — the per-step processing detail for recent signals, from the
- * `signal.processed` events: each model call's operation, provider, model,
- * duration, result and character/token counts, plus the steps that were
- * skipped and why.
- *
- * It never shows a prompt or a message: the event records sizes, not text.
- * A signal is expanded to its own steps; the newest are first.
- */
-@Composable
-fun ModelTraceScreen(
-    client: MindClient,
-    session: Session,
-    onRejected: (MindException) -> Unit,
-    onBack: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    var range by rememberSaveable { mutableStateOf("today") }
-    var traces by remember { mutableStateOf<List<TraceSignal>>(emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var showRanges by remember { mutableStateOf(false) }
-
-    fun load() {
-        scope.launch {
-            busy = true
-            try {
-                traces = Payloads.trace(client.events(kind = "signal.processed", range = range, limit = 500))
-                error = null
-            } catch (failure: Exception) {
-                val refusal = failure as? MindException
-                if (refusal != null && refusal.unauthorized) {
-                    onRejected(refusal)
-                    return@launch
-                }
-                error = failure.message ?: "Could not read the trace."
-            } finally {
-                busy = false
-            }
-        }
-    }
-
-    LaunchedEffect(range) { load() }
-
-    AreaScaffold(
-        title = Area.ModelTrace.label,
-        onBack = onBack,
-        refreshing = busy,
-        onRefresh = { load() },
-        actions = { TextButton(onClick = { showRanges = true }) { Text(eventRangeLabel(range)) } },
-    ) {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-            item(key = "notices") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ErrorNotice(error)
-                    Notice("Only sizes and outcomes are recorded here; no prompt or message text is shown.")
-                }
-            }
-            item(key = "count") { SectionTitle("${traces.size} processed signals") }
-            if (traces.isEmpty()) {
-                item(key = "empty") { EmptyText(if (busy) "Loading…" else "Nothing in this range.") }
-            }
-            items(traces, key = { "${it.at}:${it.signalId}" }) { trace ->
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            "${trace.adapter} · ${trace.disposition}",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            listOfNotNull(
-                                trace.signalId?.take(12),
-                                trace.directionId,
-                                stamp(trace.at),
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                        if (trace.calls.isEmpty()) {
-                            Text("No model call.", style = MaterialTheme.typography.bodySmall)
-                        }
-                        for (call in trace.calls) {
-                            Text(
-                                "${call.operation} · ${call.provider}/${call.model} · " +
-                                    "${durationLabel(call.durationMs)} · ${if (call.ok) "ok" else "failed"}",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                "${call.promptChars} → ${call.responseChars} chars" +
-                                    (call.inputTokens?.let { " · ${it} in" } ?: "") +
-                                    (call.outputTokens?.let { " · ${it} out" } ?: "") +
-                                    (call.error?.let { " · $it" } ?: ""),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                        for (skipped in trace.skipped) {
-                            Text("Skipped: $skipped", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showRanges) {
-        PickerDialog(
-            title = "Range",
-            options = EVENT_RANGES.filter { it.first != "all" },
             onPick = { range = it; showRanges = false },
             onDismiss = { showRanges = false },
         )

@@ -336,6 +336,7 @@ data class TraceCall(
     val responseChars: Int,
     val inputTokens: Int?,
     val outputTokens: Int?,
+    val endpoint: String?,
 )
 
 data class TraceSignal(
@@ -344,6 +345,8 @@ data class TraceSignal(
     val adapter: String,
     val disposition: String,
     val directionId: String?,
+    val matchedBy: String?,
+    val modelMs: Double,
     val calls: List<TraceCall>,
     val skipped: List<String>,
 )
@@ -682,6 +685,41 @@ object Payloads {
     fun noteText(payload: String): String =
         runCatching { JSONObject(payload).str("text") }.getOrElse { payload }
 
+    /**
+     * Calls with an `ai.call.started` event and no `ai.call.finished` one,
+     * newest first. One running for longer than `maxAgeMs` can only have been
+     * lost in a restart, so it is left out. Rows that do not parse are skipped.
+     */
+    fun runningCalls(
+        started: List<EventRow>,
+        finished: List<EventRow>,
+        now: Long,
+        maxAgeMs: Long = 15 * 60_000,
+    ): List<TraceRunning> {
+        val done = finished.mapNotNull { payloadOf(it)?.strOrNull("callId") }.toSet()
+        return started.mapNotNull { event ->
+            val payload = payloadOf(event) ?: return@mapNotNull null
+            val callId = payload.strOrNull("callId") ?: return@mapNotNull null
+            if (callId in done) return@mapNotNull null
+            val at = runCatching { java.time.Instant.parse(event.at).toEpochMilli() }.getOrNull()
+                ?: return@mapNotNull null
+            if (now - at > maxAgeMs) return@mapNotNull null
+            TraceRunning(
+                callId = callId,
+                operation = payload.str("operation", "other"),
+                provider = payload.str("provider"),
+                model = payload.str("model"),
+                priority = payload.str("priority", "background"),
+                startedAt = event.at,
+                startedAtMillis = at,
+                signalId = payload.strOrNull("signalId"),
+            )
+        }.sortedBy { now - it.startedAtMillis }
+    }
+
+    private fun payloadOf(event: EventRow): JSONObject? =
+        runCatching { JSONObject(event.payload) }.getOrNull()
+
     fun trace(events: List<EventRow>): List<TraceSignal> =
         events.filter { it.kind == "signal.processed" }.mapNotNull { event ->
             val payload = runCatching { JSONObject(event.payload) }.getOrNull() ?: return@mapNotNull null
@@ -698,6 +736,7 @@ object Payloads {
                     responseChars = call.int("responseChars"),
                     inputTokens = call.intOrNull("inputTokens"),
                     outputTokens = call.intOrNull("outputTokens"),
+                    endpoint = call.strOrNull("endpoint"),
                 )
             }
             val skippedObject = ai?.optJSONObject("skipped") ?: payload.optJSONObject("ai.skipped")
@@ -714,6 +753,8 @@ object Payloads {
                 adapter = payload.str("adapter"),
                 disposition = payload.str("disposition"),
                 directionId = payload.strOrNull("directionId"),
+                matchedBy = payload.strOrNull("matchedBy"),
+                modelMs = ai?.optDouble("modelMs", 0.0) ?: 0.0,
                 calls = calls,
                 skipped = skipped,
             )

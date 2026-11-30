@@ -9,6 +9,10 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Android: the Digest Overview's title wrapped mid-word ("Overv / iew") because the
+  screen's actions shared the top bar with it. A screen's actions now sit in their own
+  horizontally scrollable row under the bar, so the title stays on one line, and a
+  title too long for the width is ellipsized instead of wrapped.
 - `mind` now works on a fresh clone: npm skips workspace bins whose target does not
   exist yet, and `dist/` is built after `npm install`, so the bin points at a committed
   launcher (`packages/cli/bin/mind.mjs`) that builds the CLI on first use. Run it as
@@ -22,6 +26,16 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Android: Model Trace now follows the editor's screen instead of a flat list of
+  cards — the same range segments, the row of stat cards (signals processed, used a
+  model, no model call, model calls, failed calls, average latency), the step → model
+  → outcome graph with per-edge counts, then the model calls and processed signals.
+  Outcomes linked to a goal are named by the goal's title ("Goal · …"), and a
+  "Running now" list shows each model call in flight with its elapsed seconds, so a
+  call is visible before it finishes; the screen reloads while calls are running and
+  goes quiet when they end. Panels across the app use the editor's flat bordered
+  surface and section rule, and a screen's actions sit in their own row so a long
+  title is never squeezed.
 - The Android client reaches parity with the VS Code extension instead of being a
   Queue-only shell: the Map, all five Digest sections (including filed reasons,
   restore/dismiss and "restore all"/"dismiss all"), Signals with the same fields and

@@ -1,12 +1,20 @@
 package dev.mind.android
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -17,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -111,6 +123,11 @@ fun CoroutineScope.write(
  * The frame every area shares: back to the list, a refresh control, and a pull
  * to refresh gesture. [onResume] runs when the app returns to the foreground,
  * which is how the Queue reloads without polling in the background.
+ *
+ * Screen-specific [actions] sit in their own scrollable row under the bar rather
+ * than beside the title: on a phone the bar has room for the title, back and the
+ * one refresh control, and a screen with three actions (the Digest Overview)
+ * wrapped the title to "Overv / iew" when they shared it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,23 +147,32 @@ fun AreaScaffold(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { TextButton(onClick = onBack) { Text(backLabel) } },
                 actions = {
                     TextButton(onClick = onRefresh, enabled = !refreshing) {
                         Text(if (refreshing) "…" else "Refresh")
                     }
-                    actions()
                 },
             )
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            content()
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize().weight(1f),
+            ) {
+                content()
+            }
         }
     }
 }
@@ -174,12 +200,46 @@ fun ErrorNotice(text: String?) {
     )
 }
 
+/**
+ * A section heading with the extension's rule: a full-width hairline and a
+ * short accent segment, so every area reads like the editor's panels.
+ */
 @Composable
 fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            HorizontalDivider(
+                modifier = Modifier.align(Alignment.BottomStart),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .width(40.dp)
+                    .height(2.dp)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+    }
+}
+
+/**
+ * The extension's panel surface: a flat, bordered box (8 dp corners, one
+ * hairline) rather than a raised Material card, which is how every editor
+ * panel draws a group of rows.
+ */
+@Composable
+fun MindCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = modifier
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp)),
+        content = content,
     )
 }
 

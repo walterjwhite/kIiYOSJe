@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -249,7 +248,7 @@ private fun LazyListScope.timeSensitive(
         return
     }
     this.items(items, key = { "ts:${it.id}" }) { row ->
-        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(row.title.ifBlank { row.kind }, style = MaterialTheme.typography.titleSmall)
                 if (row.spoken.isNotBlank() && row.spoken != row.title) {
@@ -276,7 +275,7 @@ private fun LazyListScope.newSignals(items: List<GoalSignalRow>, onOpen: (String
         return
     }
     this.items(items, key = { "ns:${it.id}" }) { row ->
-        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(row.sender, style = MaterialTheme.typography.titleSmall)
                 row.subject?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -305,7 +304,7 @@ private fun LazyListScope.filed(
         return
     }
     this.items(all, key = { "filed:${it.id}" }) { row ->
-        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -331,6 +330,12 @@ private fun LazyListScope.filed(
                     TextButton(onClick = { onOpen(row.id) }) { Text("View") }
                     if (grants.canCapture) {
                         TextButton(onClick = { onAcknowledge(row.id) }) { Text("Acknowledge") }
+                    }
+                }
+                // Two rows: the editor's labels ("Move to Map") are kept, and four
+                // of them do not fit one phone-width row without breaking a label.
+                if (grants.canCapture) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         TextButton(onClick = { onRead(row.id) }) { Text("Mark read") }
                         TextButton(onClick = { onUnfile(row.id) }) { Text("Move to Map") }
                     }
@@ -371,7 +376,7 @@ private fun LazyListScope.removed(
         return
     }
     this.items(items, key = { "removed:${it.id}" }) { row ->
-        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(row.sender, style = MaterialTheme.typography.titleSmall)
                 Text(row.subject ?: "(no subject)", style = MaterialTheme.typography.bodyMedium)

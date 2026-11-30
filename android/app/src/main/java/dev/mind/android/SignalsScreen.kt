@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,7 +74,9 @@ fun SignalsScreen(
         onRefresh = { signals.refresh(); directions.refresh() },
         onResume = { signals.refresh() },
         actions = {
-            TextButton(onClick = { showRanges = true }) { Text(range) }
+            TextButton(onClick = { showRanges = true }) {
+                Text(SIGNAL_RANGES.firstOrNull { it.first == range }?.second ?: range)
+            }
             TextButton(onClick = { showDirections = true }) { Text(directionName ?: "All directions") }
         },
     ) {
@@ -90,7 +91,7 @@ fun SignalsScreen(
                 }
             }
             items(list, key = { it.id }) { signal ->
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp),

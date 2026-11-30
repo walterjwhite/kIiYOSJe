@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -231,7 +230,7 @@ fun QueueScreen(
             if (prune.isNotEmpty()) {
                 item(key = "prune-title") { SectionTitle("Still want these?") }
                 items(prune, key = { "prune:${it.id}" }) { goal ->
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Column(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -362,7 +361,7 @@ private fun GoalCard(
     fun patch(changes: JSONObject) =
         scope.write(onRejected, onNotice, onChanged) { client.patchThought(goal.id, changes) }
 
-    Card(
+    MindCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = (16 + depth * 16).dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
@@ -528,7 +527,7 @@ private fun QueueItemCard(
     onAcknowledge: () -> Unit,
     onOpenGoal: (() -> Unit)?,
 ) {
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+    MindCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.sender.ifBlank { "mind" }, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
