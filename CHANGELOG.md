@@ -9,6 +9,16 @@ versions while the project is `0.x`).
 
 ## [0.0.1] - 2026-11-30
 
+### Added
+
+- `mind coverage [weeks] --markdown | --svg` prints the coverage curve as a table or a self-contained chart
+  (absorb rate against Directions in force, with the target), so the number can go into a README or a pull request.
+- `mind directions list` and `mind directions add <set>` copy a sample set from the repo's `directions/` into your
+  Directions folder. The copies have `autonomy` lowered to `observe` unless `--keep-autonomy` is passed, and
+  existing files are kept unless `--force` is passed.
+- README opens with what mind is for, how it differs from AI mail assistants, a quickstart, and what is and is not
+  shared across a team.
+
 ### Security
 
 - The server refuses a request whose `Host` is a name other than `localhost`, or that carries a browser `Origin`,

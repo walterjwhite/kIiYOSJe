@@ -1,5 +1,50 @@
 # mind
 
+**Mail assistants tidy your inbox. mind is a policy layer for your attention: rules you
+write as YAML in git, previewed before they go live, measured by a number that is
+built to fail visibly.** It reads mail, calendar, GitHub pull requests and issues,
+Jira (read-only) and SMS into one ledger, answers what your rules can answer, and
+leaves you only the decisions that are really yours.
+
+```bash
+npm install
+npm run demo:serve        # seeded demo database, no accounts and no model needed
+```
+
+Then install the VS Code extension ([§3](#3-install-the-vs-code-extension)) and open the
+Queue and Analytics. To write your own Directions against a live model, use a model at
+least the size of `qwen3:8b` (see [STATUS.md](STATUS.md#live-evaluation): the 3B default
+misses the hard cases) or a hosted provider.
+
+### Where mind deliberately differs
+
+Tools like [Inbox Zero](https://github.com/elie222/inbox-zero) already do AI rules, a
+rule Test tab, reply tracking and drafting, and mind has adopted several of those ideas
+([references.md](references.md) lists them one by one). The differences are in the bet:
+
+| | A typical AI mail assistant | mind |
+| --- | --- | --- |
+| What it manages | The inbox: label, archive, draft, reply | The decision: a **Thought** exists only where there is ambiguity or consequence |
+| Sources | Mail | Mail, calendar, GitHub PRs and issues, Jira (read-only), SMS (via a self-hosted bridge), plus adapter packs |
+| Where rules live | In the app | YAML files you can diff, review in a pull request and share ([Directions](USAGE.md#directions)) |
+| Before a rule goes live | Test against recent mail | `mind preview`: a dry run over stored signals that writes nothing |
+| What counts as success | Mail handled | Absorb rate against Directions in force, week by week, explicit Directions only, with unanswered replies reported separately (`mind coverage`) |
+| When it is unsure | Picks a label or drafts a reply | Raises a `disputed` Thought that names the blocker |
+
+The claim is falsifiable: absorb rate has to rise as Directions are added. `mind coverage
+--svg > coverage.svg` draws that curve, and `mind coverage --markdown` prints it as a
+table you can paste into a pull request or a write-up. The eval numbers, including the
+misses, are in [STATUS.md](STATUS.md#live-evaluation) and [BENCHMARKS.md](BENCHMARKS.md).
+
+### Sharing policy across a team
+
+mind is single-operator today: one server, one database, one person's accounts. There is
+no multi-user mode. What does carry to a team is the policy: Directions are plain files,
+so a team can keep a shared set in a repository, review changes to it like code, and
+each member loads it with `mind directions add` and keeps their own curve.
+
+---
+
 A **Thought** is a decision that only you can make, and it is the main object in
 mind. An email, message, or calendar event is a **signal**, which is only evidence.
 If a rule you wrote (a **Direction**) can answer a signal, mind answers it and the
@@ -137,6 +182,15 @@ Directions (the rules it matches signals against) live in
 creates the folder empty, and until you add a Direction every signal goes to the
 catch-all. The repo's `directions/` folder holds samples only and is never loaded
 by default; copy the ones you want and edit them:
+
+```bash
+mind directions list                 # sample sets in the repo
+mind directions add demo/engineer    # copies them into your Directions folder
+```
+
+`add` sets `autonomy` to `observe` in the copies, so nothing sends until you have run
+`mind preview <id>` and raised it yourself (`--keep-autonomy` copies the files as they
+are, `--force` overwrites files you already have). Copying by hand still works:
 
 ```bash
 mkdir -p ~/.config/kIiYOSJe/mind/directions/work

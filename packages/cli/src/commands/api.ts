@@ -1,6 +1,7 @@
 /** Commands that just read (or write one Thought through) the local API. */
 
 import { api, print } from "../client.js";
+import { type CoverageReportLike, coverageMarkdown, coverageSvg } from "../coverage-format.js";
 
 export async function health(): Promise<void> {
   print(await api("/health"));
@@ -14,9 +15,15 @@ export async function observe(): Promise<void> {
   print(await api("/metrics"));
 }
 
-/** The curve rather than the total: absorb rate per week against coverage. */
-export async function coverage(weeks: string): Promise<void> {
-  print(await api(`/metrics/coverage?weeks=${weeks}`));
+/**
+ * The curve rather than the total: absorb rate per week against coverage.
+ * JSON by default; `--markdown` or `--svg` print something you can paste or save.
+ */
+export async function coverage(weeks: string, format: "json" | "markdown" | "svg" = "json"): Promise<void> {
+  const report = await api(`/metrics/coverage?weeks=${weeks}`);
+  if (format === "markdown") process.stdout.write(coverageMarkdown(report as CoverageReportLike));
+  else if (format === "svg") process.stdout.write(coverageSvg(report as CoverageReportLike));
+  else print(report);
 }
 
 /** Why did it do that: signal, direction, thought, commitment, actions, events. */

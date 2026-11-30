@@ -5,7 +5,8 @@
  *   mind start                 start the server, adapters, and jobs
  *   mind health                server + adapter status
  *   mind metrics [7d]          signals/thoughts ratio and rates
- *   mind coverage [12]         absorb rate per week against coverage
+ *   mind coverage [12] [--markdown|--svg]  absorb rate per week against coverage
+ *   mind directions list|add   copy a sample Direction set into your Directions folder
  *   mind preview <id> [--classify]  dry-run a Direction, writes nothing
  *   mind explain <signalId>    why one decision happened
  *   mind doctor                what is configured and what is missing
@@ -33,6 +34,7 @@ import {
   proposals,
 } from "./commands/api.js";
 import { demo } from "./commands/demo.js";
+import { directionsCommand } from "./commands/directions.js";
 import {
   doctor,
   exportData,
@@ -66,8 +68,14 @@ try {
     case "metrics":
       await metrics(args[0] ?? "7d");
       break;
-    case "coverage":
-      await coverage(args[0] ?? "12");
+    case "coverage": {
+      const weeks = args.find((arg) => !arg.startsWith("--")) ?? "12";
+      const format = args.includes("--svg") ? "svg" : args.includes("--markdown") ? "markdown" : "json";
+      await coverage(weeks, format);
+      break;
+    }
+    case "directions":
+      await directionsCommand(args);
       break;
     case "preview":
       await preview(args[0] ?? "", args.includes("--classify"));
@@ -116,7 +124,8 @@ try {
           "  mind start               start the server and all adapters",
           "  mind health              server and adapter status",
           "  mind metrics [7d]        signals/thoughts ratio for a window",
-          "  mind coverage [12]       absorb rate per week against coverage",
+          "  mind coverage [12]       absorb rate per week against coverage (--markdown, --svg)",
+          "  mind directions list|add copy a sample Direction set (autonomy lowered to observe)",
           "  mind preview <id>        dry-run a Direction over stored signals",
           "  mind explain <signalId>  why one decision happened",
           "  mind doctor              what is configured and what is missing",

@@ -38,6 +38,8 @@ import { recordModelCalls } from "./model-call-events.js";
 import { createPackManager } from "./packs.js";
 import { startPrResolution } from "./pr-resolution-job.js";
 
+export { directionsRoot, ensureDirectionsRoot } from "./directions-dir.js";
+
 /**
  * Live sources must never poll real accounts into the demo database. The demo
  * server sets MIND_ADAPTERS=none; the database-name check is a second lock, so
