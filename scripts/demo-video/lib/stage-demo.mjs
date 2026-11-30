@@ -91,6 +91,7 @@ function prepare() {
         title: "Hire a platform engineer",
         state: "goal",
         reviewAt: iso(7 * DAY),
+        body: "## Done when\n\nThe offer is signed and the start date is on the team calendar.\n\nWaiting on: the panel debriefs and the comp-band approval.",
       },
       {
         id: "stage-goal-vendor",

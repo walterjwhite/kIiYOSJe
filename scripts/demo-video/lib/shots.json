@@ -132,15 +132,8 @@
           }
         }
       ],
-      "masks": [
-        {
-          "x": 1680,
-          "y": 310,
-          "w": 200,
-          "h": 170
-        }
-      ],
-      "maskEmails": false
+      "maskEmails": false,
+      "checkAllow": ["phone"]
     },
     {
       "id": "04-focus",
@@ -218,15 +211,8 @@
           "seconds": 2.0
         }
       ],
-      "masks": [
-        {
-          "x": 1680,
-          "y": 310,
-          "w": 200,
-          "h": 175
-        }
-      ],
-      "maskEmails": false
+      "maskEmails": false,
+      "checkAllow": ["phone"]
     },
     {
       "id": "05-reply",
@@ -279,15 +265,8 @@
           "seconds": 2.5
         }
       ],
-      "masks": [
-        {
-          "x": 1620,
-          "y": 310,
-          "w": 260,
-          "h": 170
-        }
-      ],
-      "maskEmails": false
+      "maskEmails": false,
+      "checkAllow": ["phone"]
     },
     {
       "id": "06-digest",
@@ -406,21 +385,8 @@
           "seconds": 2.0
         }
       ],
-      "masks": [
-        {
-          "x": 515,
-          "y": 263,
-          "w": 140,
-          "h": 30
-        },
-        {
-          "x": 515,
-          "y": 342,
-          "w": 140,
-          "h": 30
-        }
-      ],
-      "maskEmails": false
+      "maskEmails": false,
+      "checkAllow": ["phone"]
     },
     {
       "id": "07b-analytics",
@@ -443,15 +409,8 @@
           "seconds": 4
         }
       ],
-      "masks": [
-        {
-          "x": 100,
-          "y": 595,
-          "w": 900,
-          "h": 30
-        }
-      ],
-      "maskEmails": false
+      "maskEmails": false,
+      "checkAllow": ["phone"]
     },
     {
       "id": "08-trace",
@@ -493,9 +452,7 @@
         }
       ],
       "maskEmails": false,
-      "checkAllow": [
-        "phone"
-      ]
+      "checkAllow": ["phone"]
     },
     {
       "id": "09-close",
