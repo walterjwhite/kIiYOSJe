@@ -57,7 +57,7 @@ else; this file does not repeat them, so it cannot drift from what gets recorded
 >    sidebar, open Queue.
 > 4. 1:02–1:36 — Queue: goals on the left, items waiting on the right, one
 >    item's "when and why", Details (conversation, thought, history),
->    Transcript, and Audio if Piper is installed. Approve one drafted reply.
+>    and Transcript. Approve one drafted reply (hover only: nothing is sent).
 >    Say plainly that approval is the only place a send is authorised.
 > 5. 1:36–1:54 — Signals (today, with a range control) and Directions (the
 >    rule table, one row open, Preview).
@@ -86,24 +86,29 @@ signals and replayed through the real pipeline, so what the video shows is
 real model output.
 
 ```bash
-ollama serve && ollama pull qwen2.5:3b-instruct   # first time only
-npm run demo:seed                                 # real model calls, a few minutes
-npm run demo:serve                                # server on 127.0.0.1:8787, demo.db
+npm install
+npm run demo:serve        # restores the committed snapshot on first run; server on 127.0.0.1:8787
 ```
 
-Build and install the extension once:
+The snapshot is a real seed against a real model, saved once, so recording needs no model and
+no wait. To refresh it (for example after changing a persona or a Direction):
 
 ```bash
-bash scripts/build-extension.sh
+export CEREBRAS_API_KEY=...
+MIND_DEMO_AI=cerebras npm run demo:seed   # a few minutes; replays three earlier weeks too
+npm run demo:summary                      # check the coverage curve rose before you record it
+npm run demo:snapshot                     # then commit packages/demo-data/snapshot/
 ```
 
-It installs the built `.vsix` into VS Code automatically (`--no-install` to
-package only).
+Install the extension: download the `.vsix` from the project's GitHub Pages site (see
+`README.md`, "Install the extension"), or build and install it once:
 
-Audio: `pip install piper-tts`, then set the voice in **Settings → Audio
-summary** (for example `en_US-lessac-medium`). If Piper is not available,
-show **Transcript** only — the Audio button explains what is missing, and
-that explanation is not a good demo beat.
+```bash
+bash scripts/build-extension.sh           # `--no-install` to package only
+```
+
+The in-app **Audio** summary needs Piper and is not part of the video: the shot list shows
+**Transcript** only. The video's own voiceover is separate (`scripts/demo-video/lib/README.md`).
 
 ## 3. Shot list
 
@@ -135,7 +140,6 @@ Keep captions to one line, lower third, matching the narration:
 - `The server is the single source of truth`
 - `Directions are the rules`
 - `Approval is the only send`
-- `Rendered locally with Piper`
 - `Coverage: absorbed signals vs. Directions in force`
 - `BSD-3-Clause · local-first`
 

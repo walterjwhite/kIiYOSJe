@@ -306,20 +306,41 @@ it only runs the program you installed (see [references.md](references.md) §5).
 
 ## Demo data
 
-To try it without connecting real accounts:
+To try it without connecting real accounts, with no model and no setup beyond Node:
 
 ```bash
-ollama pull qwen2.5:3b-instruct   # the default model; ~2 GB, once
-npm run demo:seed     # generates synthetic signals and runs them through the real pipeline
-npm run demo:serve    # starts the server against the demo database
-npm run demo:summary  # prints what happened
-npm run demo:reset    # wipes the demo database
+npm install
+npm run demo:serve    # restores the committed snapshot on first run, then starts the server
 ```
 
+`demo:serve` opens on a seeded demo database instead of an empty one: if there is no
+demo database yet and `packages/demo-data/snapshot/` holds a snapshot, it restores it and
+moves every timestamp forward by whole weeks, so the Queue, Digest and Analytics look as
+they did the day it was made. An existing demo database is never replaced
+(`MIND_DEMO_NO_SNAPSHOT=1` skips the restore). The snapshot is the output of a real seed
+against a real model — `packages/demo-data/snapshot/snapshot.json` records which one — not
+a hand-written fixture.
+
+To make (or refresh) the snapshot, seed against a model and save the result:
+
+```bash
+export CEREBRAS_API_KEY=...                  # hosted, about two minutes; or use local Ollama below
+MIND_DEMO_AI=cerebras npm run demo:seed      # synthetic signals through the real pipeline
+npm run demo:summary                         # what happened, and the coverage curve by week
+npm run demo:snapshot                        # save it for demo:serve (commit packages/demo-data/snapshot/)
+npm run demo:restore                         # put the snapshot back (--force replaces an existing demo database)
+npm run demo:reset                           # wipe the demo database
+```
+
+Without a hosted model, use local Ollama (`ollama pull qwen2.5:3b-instruct`, about 2 GB,
+once) and leave out `MIND_DEMO_AI`; expect the seed to take much longer and to classify
+fewer of the hard cases ([BENCHMARKS.md](BENCHMARKS.md)).
+
 `demo:seed` and `demo:serve` run on the demo's own model config — `demo/ai.yml`
-in the repo, copied to `<data dir>/demo/config/ai.yml` on first use — which points at
-local Ollama, so the demo never reads your real `ai.yml` or sends signal text to
-a cloud provider you did not choose. To use a different provider for the demo,
+(local Ollama) or, with `MIND_DEMO_AI=cerebras`, `demo/ai.cerebras.yml`, copied to
+`<data dir>/demo/config/ai.yml` — so the demo never reads your real `ai.yml` or sends
+signal text to a cloud provider you did not choose. Cerebras is opt-in for exactly that
+reason: the signals are synthetic, but it is a cloud provider. To use another provider,
 edit `<data dir>/demo/config/ai.yml` or set `MIND_AI_CONFIG` to any other `ai.yml`.
 The demo also gets its own data dir at `<data dir>/demo/` — database,
 `status.json`, snapshots, and backups — and config dir at
@@ -327,14 +348,17 @@ The demo also gets its own data dir at `<data dir>/demo/` — database,
 so it never reads your real config, shares your production token, or mixes
 state with the real server — set `MIND_DATA_DIR`/`MIND_CONFIG_DIR` to point
 it elsewhere.
-`demo:seed` makes a real model call for every signal (classification, and
-another for each drafted reply) — roughly 25–30 round-trips across the three
-personas — about 6–7 minutes on the reference hardware
-([Hardware for the demo](#hardware-for-the-demo)). On a
-CPU-only laptop expect several minutes, not seconds; a larger
-configured model (check `<data dir>/demo/config/ai.yml`) takes proportionally
-longer. Without a reachable model the seed still completes, but every signal
-falls back to a zero-confidence stub and escalates, which proves nothing.
+
+`demo:seed` makes a real model call for every signal (classification, and another for
+each drafted reply). It first replays each persona's earlier traffic over the three weeks
+before the current one while its Directions are adopted a batch at a time, so Analytics
+can draw a coverage curve with a before and an after; that makes it roughly four times the
+model calls of the current week alone (`--no-adoption` or `MIND_DEMO_ADOPTION=0` skips it).
+On the reference hardware with local Ollama that is well over ten minutes
+([Hardware for the demo](#hardware-for-the-demo)); with a hosted model it is a few. Without a
+reachable model the seed still completes, but every signal falls back to a zero-confidence
+stub and escalates, which proves nothing. Whether more Directions raise the absorb rate is
+decided by the model, not the script: if they do not, the curve shows that.
 
 Directions can also disable themselves during the seed: when the simulated
 operator overrides a direction's drafts often enough, the auto-disable rule
