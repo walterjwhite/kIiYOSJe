@@ -127,8 +127,12 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     return { kind: "scope", scope: "read" };
   }
 
-  // Capture: add something of the operator's own, or mark a signal seen.
-  if (m === "POST" && (path === "/thoughts" || path === "/events/notes")) {
+  // Capture: add something of the operator's own, mark a signal seen, or an
+  // agent reporting its activity on a goal.
+  if (
+    m === "POST" &&
+    (path === "/thoughts" || path === "/events/notes" || path === "/events/agent-activity")
+  ) {
     return { kind: "scope", scope: "capture" };
   }
   if (m === "PATCH" && path.startsWith("/thoughts/")) {

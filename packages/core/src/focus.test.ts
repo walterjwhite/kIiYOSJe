@@ -65,6 +65,12 @@ describe("lastActivityAt and isStale", () => {
   it("is not stale while signals keep arriving", () => {
     expect(isStale(goal({ updatedAt: days(-90), lastSignalAt: days(-1) }), NOW, 30)).toBe(false);
   });
+
+  it("counts agent activity: a goal whose only recent activity is an agent report is not stale", () => {
+    const g = goal({ updatedAt: days(-90), lastAgentAt: days(-1) });
+    expect(lastActivityAt(g)).toBe(days(-1));
+    expect(isStale(g, NOW, 30)).toBe(false);
+  });
 });
 
 describe("canFocus", () => {

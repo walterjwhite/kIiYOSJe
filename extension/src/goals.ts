@@ -5,6 +5,9 @@
  * when the server reports a `goalId` for it.
  */
 
+import { esc } from "./escape-html.js";
+import { ago } from "./format.js";
+
 export interface Goal {
   readonly id: string;
   readonly title: string;
@@ -21,6 +24,8 @@ export interface Goal {
   /** No activity for the stale period: offer it back with "still want this?". */
   readonly stale?: boolean;
   readonly lastActivityAt?: string;
+  /** An agent reported started/heartbeat on this goal recently. Display only. */
+  readonly agentActivity?: { readonly agent: string; readonly since: string } | null;
 }
 
 export type ResurfaceReason = "new_signal" | "deadline_passed" | "deadline_near" | "review_due";
@@ -57,6 +62,26 @@ export function goalFlags(goal: Pick<Goal, "reviewAt" | "escalateBy">, now: Date
   if (passed(goal.escalateBy)) flags.push("overdue");
   if (passed(goal.reviewAt)) flags.push("review");
   return flags;
+}
+
+/**
+ * The flag chips on a Queue goal card: Overdue, Review due, and — while the
+ * server reports fresh agent activity — "Agent working" with the agent's name
+ * and last report in the tooltip. Pure HTML; the panel styles `.flag.agent`.
+ */
+export function goalFlagChips(
+  goal: Pick<Goal, "reviewAt" | "escalateBy" | "agentActivity">,
+  now: Date,
+): string {
+  const chips = goalFlags(goal, now).map(
+    (f) => `<span class="flag ${f}">${f === "overdue" ? "Overdue" : "Review due"}</span>`,
+  );
+  if (goal.agentActivity) {
+    chips.push(
+      `<span class="flag agent" title="${esc(`${goal.agentActivity.agent} — last reported ${ago(goal.agentActivity.since, now.getTime())}`)}">Agent working</span>`,
+    );
+  }
+  return chips.join(" ");
 }
 
 /** Overdue goals first, then review-due, then the rest alphabetically. Does not mutate its input. */

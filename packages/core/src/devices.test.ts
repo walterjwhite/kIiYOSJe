@@ -90,6 +90,10 @@ describe("deviceAccess", () => {
   it("separates capture, send, render and settings", () => {
     expect(deviceAccess("POST", "/thoughts")).toEqual({ kind: "scope", scope: "capture" });
     expect(deviceAccess("POST", "/events/notes")).toEqual({ kind: "scope", scope: "capture" });
+    expect(deviceAccess("POST", "/events/agent-activity")).toEqual({
+      kind: "scope",
+      scope: "capture",
+    });
     expect(deviceAccess("PUT", "/signals/sig-1/reviewed")).toEqual({
       kind: "scope",
       scope: "capture",
