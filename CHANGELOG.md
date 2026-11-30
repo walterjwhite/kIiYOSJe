@@ -22,6 +22,10 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Time blocks on a goal: plan spans of time ("Tuesday 9–11 is for the billing
+  migration") from the goal page's Details tab. Blocks are pull-based plan data
+  — nothing reminds you and a missed block changes nothing — and they are
+  deleted when the goal closes. See `.kiro/specs/time-blocks`.
 - Agents can report work on a goal: `POST /events/agent-activity` with
   `{ goalId, agent, phase }` (`started`, `heartbeat`, `finished`, `failed`),
   open to `capture`-scope device tokens. `GET /goals` reports `agentActivity`

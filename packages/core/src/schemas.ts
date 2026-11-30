@@ -241,6 +241,16 @@ export const CreateThoughtRequestSchema = z.object({
   parentId: z.string().nullable().optional(),
 });
 
+/**
+ * A planned block of time on an open goal. `startsAt`/`endsAt` are UTC ISO
+ * datetimes; the route rejects an end that is not strictly after the start.
+ */
+export const CreateTimeBlockRequestSchema = z.object({
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+  note: z.string().max(500).optional(),
+});
+
 export const UpdateThoughtRequestSchema = z.object({
   state: ThoughtStateSchema.optional(),
   nextAction: z.string().nullable().optional(),
