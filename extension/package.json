@@ -178,7 +178,7 @@
         "mind.serverUrl": {
           "type": "string",
           "default": "http://127.0.0.1:8787",
-          "description": "mind server URL (must be localhost)"
+          "description": "mind server URL. Set it in your user settings, not workspace settings: requests to a workspace-configured non-localhost URL go out without your API token."
         },
         "mind.pairingServerUrl": {
           "type": "string",
