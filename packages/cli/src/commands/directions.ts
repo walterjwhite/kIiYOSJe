@@ -9,7 +9,15 @@
  * Existing files are never overwritten without `--force`.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 /** packages/cli/dist/commands/directions.js -> workspace root -> directions/ */
@@ -36,7 +44,10 @@ export function listSets(root: string): string[] {
 
 /** `autonomy: send` (or draft) becomes `autonomy: observe`; every other line is untouched. */
 export function lowerAutonomy(yaml: string): string {
-  return yaml.replace(/^(autonomy:\s*)(["']?)(?!observe\b)[A-Za-z_-]+\2(\s*(#.*)?)$/gm, "$1observe$3");
+  return yaml.replace(
+    /^(autonomy:\s*)(["']?)(?!observe\b)[A-Za-z_-]+\2(\s*(#.*)?)$/gm,
+    "$1observe$3",
+  );
 }
 
 export interface AddResult {
@@ -55,8 +66,11 @@ export function addSet(
   if (!existsSync(source) || !statSync(source).isDirectory()) {
     throw new Error(`No set "${set}". Run \`mind directions list\` for the choices.`);
   }
-  const files = readdirSync(source).filter((name) => name.endsWith(".yaml") || name.endsWith(".yml"));
-  if (files.length === 0) throw new Error(`Set "${set}" holds no Directions (it may be a folder of sets).`);
+  const files = readdirSync(source).filter(
+    (name) => name.endsWith(".yaml") || name.endsWith(".yml"),
+  );
+  if (files.length === 0)
+    throw new Error(`Set "${set}" holds no Directions (it may be a folder of sets).`);
 
   mkdirSync(target, { recursive: true, mode: 0o700 });
   const result: AddResult = { written: [], skipped: [] };
@@ -88,7 +102,8 @@ export async function directionsCommand(args: string[]): Promise<void> {
     console.log("\nmind directions add <set> [--force] [--keep-autonomy]");
     return;
   }
-  if (sub !== "add" || !set) throw new Error("usage: mind directions list | add <set> [--force] [--keep-autonomy]");
+  if (sub !== "add" || !set)
+    throw new Error("usage: mind directions list | add <set> [--force] [--keep-autonomy]");
 
   const { ensureDirectionsRoot } = await import("@mind/server");
   const target = ensureDirectionsRoot();

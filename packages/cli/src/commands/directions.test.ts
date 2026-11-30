@@ -7,7 +7,10 @@ import { addSet, listSets, lowerAutonomy } from "./directions.js";
 function samples(): string {
   const root = mkdtempSync(join(tmpdir(), "mind-sets-"));
   mkdirSync(join(root, "demo", "engineer"), { recursive: true });
-  writeFileSync(join(root, "demo", "engineer", "a.yaml"), "name: a\nautonomy: send\nposture: absorb\n");
+  writeFileSync(
+    join(root, "demo", "engineer", "a.yaml"),
+    "name: a\nautonomy: send\nposture: absorb\n",
+  );
   writeFileSync(join(root, "demo", "engineer", "b.yaml"), "name: b\nautonomy: observe\n");
   writeFileSync(join(root, "work.yaml"), "name: top\n");
   return root;

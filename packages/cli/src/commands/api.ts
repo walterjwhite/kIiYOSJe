@@ -19,7 +19,10 @@ export async function observe(): Promise<void> {
  * The curve rather than the total: absorb rate per week against coverage.
  * JSON by default; `--markdown` or `--svg` print something you can paste or save.
  */
-export async function coverage(weeks: string, format: "json" | "markdown" | "svg" = "json"): Promise<void> {
+export async function coverage(
+  weeks: string,
+  format: "json" | "markdown" | "svg" = "json",
+): Promise<void> {
   const report = await api(`/metrics/coverage?weeks=${weeks}`);
   if (format === "markdown") process.stdout.write(coverageMarkdown(report as CoverageReportLike));
   else if (format === "svg") process.stdout.write(coverageSvg(report as CoverageReportLike));

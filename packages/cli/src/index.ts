@@ -70,7 +70,11 @@ try {
       break;
     case "coverage": {
       const weeks = args.find((arg) => !arg.startsWith("--")) ?? "12";
-      const format = args.includes("--svg") ? "svg" : args.includes("--markdown") ? "markdown" : "json";
+      const format = args.includes("--svg")
+        ? "svg"
+        : args.includes("--markdown")
+          ? "markdown"
+          : "json";
       await coverage(weeks, format);
       break;
     }

@@ -52,7 +52,9 @@ function activeBuckets(report: CoverageReportLike): CoverageBucketLike[] {
 export function coverageMarkdown(report: CoverageReportLike): string {
   const rows = activeBuckets(report);
   const lines: string[] = [];
-  lines.push("| Week of | Directions in force | Signals | Absorbed | Absorb rate | Unanswered | Signals ÷ Thoughts |");
+  lines.push(
+    "| Week of | Directions in force | Signals | Absorbed | Absorb rate | Unanswered | Signals ÷ Thoughts |",
+  );
   lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
   for (const b of rows) {
     lines.push(
@@ -159,7 +161,8 @@ export function coverageSvg(report: CoverageReportLike): string {
     path += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${yRate(b.absorbRate).toFixed(1)} `;
     pen = true;
   });
-  if (path) parts.push(`<path d="${path.trim()}" fill="none" stroke="#1d4ed8" stroke-width="2.5"/>`);
+  if (path)
+    parts.push(`<path d="${path.trim()}" fill="none" stroke="#1d4ed8" stroke-width="2.5"/>`);
   buckets.forEach((b, i) => {
     if (b.absorbRate === null) return;
     parts.push(
@@ -182,7 +185,9 @@ export function coverageSvg(report: CoverageReportLike): string {
   parts.push(
     `<text x="${left + 18}" y="${ly + 1}" font-family="sans-serif" font-size="12" fill="#333">Directions in force (right axis)</text>`,
   );
-  parts.push(`<line x1="${left + 230}" y1="${ly - 3}" x2="${left + 254}" y2="${ly - 3}" stroke="#1d4ed8" stroke-width="2.5"/>`);
+  parts.push(
+    `<line x1="${left + 230}" y1="${ly - 3}" x2="${left + 254}" y2="${ly - 3}" stroke="#1d4ed8" stroke-width="2.5"/>`,
+  );
   parts.push(
     `<text x="${left + 260}" y="${ly + 1}" font-family="sans-serif" font-size="12" fill="#333">Absorb rate, explicit Directions only (left axis)</text>`,
   );
