@@ -7,6 +7,8 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-11-30
+
 ### Security
 
 - The server refuses a request whose `Host` is a name other than `localhost`, or that carries a browser `Origin`,

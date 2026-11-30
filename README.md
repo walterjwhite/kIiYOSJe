@@ -306,7 +306,11 @@ it only runs the program you installed (see [references.md](references.md) §5).
 
 ## Install the extension
 
-Build and install it from a clone with `bash scripts/build-extension.sh` (it packages
+Each GitHub Release attaches a prebuilt `mind-vscode-<version>.vsix` (with checksums,
+an SBOM, and a build-provenance attestation). Download it and install with
+`code --install-extension mind-vscode-<version>.vsix` — no clone or build needed.
+
+Or build and install it from a clone with `bash scripts/build-extension.sh` (it packages
 `extension/mind-vscode-<version>.vsix` and installs it with the `code` CLI when there is one).
 
 To publish the built `.vsix` on this repository's GitHub Pages site, run the **Publish

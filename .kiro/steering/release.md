@@ -12,6 +12,7 @@
 | VSIX `mind-vscode-<version>.vsix`           | `scripts/build-extension.sh` | ships `extension/LICENSE` as `LICENSE.txt`       |
 | SBOM `mind-<tag>.sbom.cdx.json`             | `npm sbom`                   | production dependencies                          |
 | `SHA256SUMS` + build provenance attestation | `release.yml`                | verify with `gh attestation verify`              |
+| Rolling VSIX `mind-vscode-latest.vsix`      | `pages-vsix.yml` (manual)    | GitHub Pages site, checksum + install notes      |
 
 ## Versioning
 
@@ -20,6 +21,18 @@ verified on live accounts. While `0.x`, a minor bump may break config or the API
 the changelog says how to migrate. Root and extension `package.json` versions and
 the git tag (`vX.Y.Z`) must match, and `CHANGELOG.md` must have a `## [X.Y.Z]` heading;
 `release.yml` checks both.
+
+## Distributing the VSIX
+
+Two channels, both built by `scripts/build-extension.sh`:
+
+- **GitHub Releases** — every `vX.Y.Z` tag produces a draft release with the
+  versioned `.vsix`, the server archive, SBOM, and checksums. This is the
+  channel to point reviewers and users at.
+- **GitHub Pages** — `pages-vsix.yml` (workflow_dispatch, `main` only) publishes
+  a rolling `mind-vscode-latest.vsix` plus install instructions to the Pages
+  site. Requires Settings → Pages → Source: GitHub Actions once. Use it when a
+  permanent "latest" download link is wanted between releases.
 
 ## Changelog
 
