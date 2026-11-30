@@ -9,6 +9,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { presentationMode } from "./presentation.js";
 import { redact } from "./redact.js";
+import { isLoopbackHost, type ServerSource, tokenAllowed } from "./server-trust.js";
 import { statusIndicator } from "./status-indicator.js";
 
 let serverOverride: string | undefined;
@@ -26,7 +27,40 @@ export function serverUrl(): string {
   );
 }
 
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+/**
+ * Which source produced the effective serverUrl: the demo director's
+ * override, a workspace-folder setting (committed `.vscode/settings.json` —
+ * untrusted with credentials), or anything else (global settings, default).
+ */
+function serverSource(): ServerSource {
+  if (serverOverride !== undefined) return "override";
+  const inspected = vscode.workspace.getConfiguration("mind").inspect?.<string>("serverUrl");
+  // Workspace-folder values outrank workspace values, which outrank global —
+  // the first defined one is what get() returned.
+  const workspaceValue = inspected?.workspaceFolderValue ?? inspected?.workspaceValue;
+  if (workspaceValue !== undefined && serverUrl() === workspaceValue) return "workspace";
+  return "other";
+}
+
+let untrustedWarned = false;
+
+/**
+ * Whether requests to the configured server may carry the bearer token.
+ * Loopback and operator-chosen (global/override) targets always may; a
+ * workspace-configured non-loopback URL gets requests without it, with a
+ * one-time warning naming the setting (server-trust.ts, issue #73).
+ */
+export function serverTrustsToken(): boolean {
+  const trusted = tokenAllowed(serverUrl(), serverSource());
+  if (!trusted && !untrustedWarned) {
+    untrustedWarned = true;
+    void vscode.window.showWarningMessage(
+      `mind: "mind.serverUrl" is set by workspace settings to ${serverUrl()}. ` +
+        "Requests go there without your API token — move the setting to your user settings to use that server.",
+    );
+  }
+  return trusted;
+}
 
 /**
  * The address to put in a pairing QR code: one the phone can reach, which is not
@@ -48,7 +82,7 @@ export function pairingServerUrl(): string {
   } catch {
     return local;
   }
-  if (!LOOPBACK_HOSTS.has(parsed.hostname)) return local;
+  if (!isLoopbackHost(parsed.hostname)) return local;
 
   const address = localAddress();
   if (!address) return local;
@@ -117,7 +151,7 @@ export async function apiFetch<T>(urlPath: string, options: RequestInit = {}): P
     const res = await fetch(url, {
       ...options,
       headers: {
-        Authorization: `Bearer ${getToken()}`,
+        ...(serverTrustsToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
         "Content-Type": "application/json",
         ...(options.headers ?? {}),
       },
@@ -148,7 +182,9 @@ export async function apiFetchBytes(urlPath: string, timeoutMs = 60_000): Promis
   statusIndicator.begin();
   try {
     const res = await fetch(`${serverUrl()}${urlPath}`, {
-      headers: { Authorization: `Bearer ${getToken()}` },
+      // The bearer token goes to the configured server — that is the auth
+      // mechanism; serverTrustsToken() withholds it from untrusted hosts.
+      headers: serverTrustsToken() ? { Authorization: `Bearer ${getToken()}` } : {},
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error(`mind API ${res.status} ${urlPath}: ${await res.text()}`);

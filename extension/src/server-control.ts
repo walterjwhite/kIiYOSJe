@@ -1,8 +1,8 @@
-import * as vscode from "vscode";
+import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { spawn, type ChildProcess } from "node:child_process";
-import { serverUrl, readToken } from "./api-client.js";
+import * as vscode from "vscode";
+import { readToken, serverTrustsToken, serverUrl } from "./api-client.js";
 
 /**
  * Start / stop / restart the mind server from the extension.
@@ -30,7 +30,9 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 async function isUp(): Promise<boolean> {
   try {
     await fetch(`${serverUrl()}/health`, {
-      headers: { Authorization: `Bearer ${readToken() ?? ""}` },
+      // The token goes only to a trusted server (serverTrustsToken); that is
+      // the auth mechanism.
+      headers: serverTrustsToken() ? { Authorization: `Bearer ${readToken() ?? ""}` } : {},
       signal: AbortSignal.timeout(1500),
     });
     return true;
@@ -171,7 +173,9 @@ export class ServerController implements vscode.Disposable {
     } else {
       const res = await fetch(`${serverUrl()}/admin/shutdown`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${readToken() ?? ""}` },
+        // The token goes only to a trusted server (serverTrustsToken); that is
+        // the auth mechanism.
+        headers: serverTrustsToken() ? { Authorization: `Bearer ${readToken() ?? ""}` } : {},
         signal: AbortSignal.timeout(3000),
       });
       if (!res.ok) throw new Error(`shutdown request failed: HTTP ${res.status}`);

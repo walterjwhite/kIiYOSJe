@@ -34,6 +34,7 @@ import {
   resurfaceReasons,
   signals,
   thoughts,
+  timeBlocks,
 } from "@mind/core";
 import { acknowledgeSignal } from "@mind/pipeline";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -195,7 +196,9 @@ export function goalsRouter(db: Db) {
     } else if (choice === "later") {
       db.update(thoughts).set({ focusedAt: null, updatedAt: now }).where(eq(thoughts.id, id)).run();
     } else {
-      // Dropping closes the goal. Its linked signals stay where they are.
+      // Dropping closes the goal. Its linked signals stay where they are,
+      // and its planned time blocks go with it (spec: time-blocks).
+      db.delete(timeBlocks).where(eq(timeBlocks.thoughtId, id)).run();
       db.update(thoughts)
         .set({ state: "closed", focusedAt: null, updatedAt: now })
         .where(eq(thoughts.id, id))
@@ -249,6 +252,8 @@ export function goalsRouter(db: Db) {
         .set({ state: "closed", focusedAt: null, updatedAt: now })
         .where(inArray(thoughts.id, closing))
         .run();
+      // Planned time blocks belong to open goals only; they never write back.
+      tx.delete(timeBlocks).where(inArray(timeBlocks.thoughtId, closing)).run();
     });
     record(db, "goal.done", {
       goalId: id,

@@ -27,8 +27,16 @@
         "title": "mind: Map signals to goals"
       },
       {
+        "command": "mind.search",
+        "title": "mind: Search the ledger"
+      },
+      {
         "command": "mind.signals",
         "title": "mind: Open Signals"
+      },
+      {
+        "command": "mind.calendar",
+        "title": "mind: Open Calendar"
       },
       {
         "command": "mind.directions",
@@ -178,7 +186,7 @@
         "mind.serverUrl": {
           "type": "string",
           "default": "http://127.0.0.1:8787",
-          "description": "mind server URL (must be localhost)"
+          "description": "mind server URL. Set it in your user settings, not workspace settings: requests to a workspace-configured non-localhost URL go out without your API token."
         },
         "mind.pairingServerUrl": {
           "type": "string",
