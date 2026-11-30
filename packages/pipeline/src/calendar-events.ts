@@ -74,8 +74,9 @@ function parseAttendees(raw: string | null): string[] {
 }
 
 function eventLocation(body: string): string | null {
-  const m = /^Location:\s*(.+?)\s*$/m.exec(body);
-  return m?.[1] ?? null;
+  const m = /^Location:(.*)$/m.exec(body);
+  const loc = m?.[1]?.trim();
+  return loc ? loc : null;
 }
 
 /**
