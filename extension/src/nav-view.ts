@@ -37,6 +37,7 @@ export const NAV_ICONS: Readonly<Record<string, string>> = {
     '<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',
   pulse: '<path d="M3 12h4l2.5-7 4 14 2.5-7H21"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
 };
 
 const STYLE = `
@@ -61,6 +62,13 @@ const STYLE = `
   .nav-row .chevron { width: 12px; height: 12px; margin-left: auto; transition: transform 120ms ease; }
   details[open] > summary .chevron { transform: rotate(90deg); }
   .nav-children .nav-row { padding-left: 34px; }
+  .nav-search { padding: 4px 12px 8px; }
+  .nav-search input {
+    width: 100%; box-sizing: border-box; padding: 4px 8px;
+    background: var(--vscode-input-background); color: var(--vscode-input-foreground);
+    border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px;
+    font: inherit; font-size: 0.95em;
+  }
 `;
 
 const SCRIPT = `
@@ -79,6 +87,25 @@ const SCRIPT = `
       r.classList.toggle('active', r.getAttribute('data-id') === m.id);
     });
   });
+  // Global search: typing here opens the Search panel with the query after a
+  // short debounce; Enter sends it at once. The panel owns the results.
+  var searchInput = document.getElementById('nav-search-input');
+  if (searchInput) {
+    var searchTimer = null;
+    function sendSearch() {
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        vscode.postMessage({ command: 'search', q: searchInput.value });
+      }, 250);
+    }
+    searchInput.addEventListener('input', sendSearch);
+    searchInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        if (searchTimer) clearTimeout(searchTimer);
+        vscode.postMessage({ command: 'search', q: searchInput.value });
+      }
+    });
+  }
   // Up and Down move between the rows that are showing, as in a native list.
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -121,6 +148,9 @@ export function navHtml(nonce: string): string {
   <style>${STYLE}</style>
 </head>
 <body>
+  <div class="nav-search">
+    <input id="nav-search-input" type="search" placeholder="Search…" aria-label="Search the ledger" />
+  </div>
   <nav aria-label="mind sections">
 ${rows}
   </nav>

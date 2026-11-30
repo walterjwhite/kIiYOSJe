@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
+import { ActivityPanel } from "./activity-panel.js";
 import { installAdapterFromFolder } from "./adapters-install.js";
 import { configureAiProvider, createAiStatusBarItem, refreshAiStatusBarItem } from "./ai-config.js";
-import { ActivityPanel } from "./activity-panel.js";
 import { AnalyticsPanel } from "./analytics-panel.js";
 import { apiFetch } from "./api-client.js";
 import { startDirector, stopDirector } from "./demo-director.js";
@@ -20,6 +20,7 @@ import { configureNotificationQuietPeriod } from "./notifications-config.js";
 import { presentationMode, setPresentationMode } from "./presentation.js";
 import { QueueDetailPanel } from "./queue-detail-panel.js";
 import { QueuePanel } from "./queue-panel.js";
+import { SearchPanel } from "./search-panel.js";
 import { ServerController } from "./server-control.js";
 import { SettingsPanel } from "./settings-panel.js";
 import { SignalDetailPanel } from "./signal-detail-panel.js";
@@ -63,6 +64,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.queue", () => QueuePanel.show()),
     vscode.commands.registerCommand("mind.map", () => MapPanel.show()),
+    vscode.commands.registerCommand("mind.search", (q?: string) => SearchPanel.show(q ?? "")),
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.queue.item", (itemId: string) =>

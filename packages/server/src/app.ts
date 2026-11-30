@@ -31,6 +31,7 @@ import { proposalsRouter } from "./routes/proposals.js";
 import { questionsRouter } from "./routes/questions.js";
 import { queueRouter } from "./routes/queue.js";
 import { resolutionsRouter } from "./routes/resolutions.js";
+import { searchRouter } from "./routes/search.js";
 import { signalsRouter } from "./routes/signals-ingress.js";
 import { streamRouter } from "./routes/stream.js";
 import { summaryRouter } from "./routes/summary.js";
@@ -88,6 +89,8 @@ export function buildApp(
   app.route("/events", eventsRouter(db));
   app.route("/queue", queueRouter(db));
   app.route("/resolutions", resolutionsRouter(db, adapters));
+  // Global recall across signals, goals, directions, questions, actions, notes.
+  app.route("/search", searchRouter(db));
   app.route("/summary", summaryRouter(db, undefined, undefined, calendar));
   // Long-lived SSE responses, read-only. GET, so a paired device only needs
   // its `read` scope; the routes themselves are streamed, not JSON.

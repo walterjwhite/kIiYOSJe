@@ -22,6 +22,12 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Global search across the ledger: migration 0023 builds `search_fts` (FTS5)
+  over signals, goals, directions, questions, actions, and journal notes,
+  kept in sync by SQL triggers and reconciled at startup, `GET /search?q=`
+  returns grouped bm25-ranked hits with snippets, and the extension gains a
+  Search panel plus a search box at the top of the sidebar. Snippets are
+  local-only; the query never leaves the machine.
 - Agents can report work on a goal: `POST /events/agent-activity` with
   `{ goalId, agent, phase }` (`started`, `heartbeat`, `finished`, `failed`),
   open to `capture`-scope device tokens. `GET /goals` reports `agentActivity`

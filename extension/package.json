@@ -27,6 +27,10 @@
         "title": "mind: Map signals to goals"
       },
       {
+        "command": "mind.search",
+        "title": "mind: Search the ledger"
+      },
+      {
         "command": "mind.signals",
         "title": "mind: Open Signals"
       },
