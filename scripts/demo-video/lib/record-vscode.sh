@@ -383,6 +383,13 @@ fi
 sleep 3
 focus
 keys_escape
+# The dedicated demo instance opens on the Explorer; the panels are editor
+# tabs, so hiding the sidebar keeps the footage on the product.
+if [[ -n "$SERVER" ]]; then
+  if [[ "$BACKEND" == "wayland" ]]; then wtype -M ctrl -k b -m ctrl
+  else xdotool key --clearmodifiers ctrl+b; fi
+  sleep 0.5
+fi
 pause_notifications
 
 if [[ -n "$SERVER" ]]; then
