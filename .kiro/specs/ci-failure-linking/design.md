@@ -33,16 +33,16 @@ display, so a parser fix improves old signals without a migration.
 
 ## Pieces
 
-| Piece | Where | Notes |
-| --- | --- | --- |
-| `extractWorkContext(signal)` | `packages/pipeline/src/work-context.ts` | pure; subject+body → `{ repo, branch?, pr?, workflow? } \| null`; grammar shared with `github-key.ts` |
-| `githubKey` reuse | `packages/pipeline/src/github-key.ts` | PR/issue identity already solved; extractor feeds the same `owner/repo` + number shapes |
-| Goal-by-key lookup | `packages/pipeline/src/work-link.ts` | for each candidate `thoughts` row in `goal` state, collect `githubKey` of signals already `thought_linked` to it; exact `pr:`/`issue:` match wins |
-| Repo fallback | same file | repo slug vs `thoughts.title`/`body` and `charters.draft` text of open goals; count matches to decide auto vs suggest |
-| Suggestion record | `events` table | new kind `signal.link_suggested` with `{ thoughtId, workContext }` payload; confirm writes `signal.thought_linked` `actor:"user"`, dismiss writes nothing (or `signal.link_dismissed` for Learnings) |
-| Autolink gate | `packages/core/src/autolink-settings.ts` | `enabled`/`threshold` apply to auto-links only, same as `chooseLink` |
-| API | `packages/server/src/routes/signals-ingress.ts`, `thoughts.ts` | `POST /signals/:id/link-suggestion {thoughtId}` confirm, `DELETE` dismiss; `GET /signals/:id` gains `workContext` + `linkSuggestion` fields |
-| UI | extension signal detail + Queue | render repo/branch/workflow line; "belongs to Goal X / PR #N"; confirm/dismiss buttons next to existing link picker |
+| Piece                        | Where                                                          | Notes                                                                                                                                                                                                |
+| ---------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extractWorkContext(signal)` | `packages/pipeline/src/work-context.ts`                        | pure; subject+body → `{ repo, branch?, pr?, workflow? } \| null`; grammar shared with `github-key.ts`                                                                                                |
+| `githubKey` reuse            | `packages/pipeline/src/github-key.ts`                          | PR/issue identity already solved; extractor feeds the same `owner/repo` + number shapes                                                                                                              |
+| Goal-by-key lookup           | `packages/pipeline/src/work-link.ts`                           | for each candidate `thoughts` row in `goal` state, collect `githubKey` of signals already `thought_linked` to it; exact `pr:`/`issue:` match wins                                                    |
+| Repo fallback                | same file                                                      | repo slug vs `thoughts.title`/`body` and `charters.draft` text of open goals; count matches to decide auto vs suggest                                                                                |
+| Suggestion record            | `events` table                                                 | new kind `signal.link_suggested` with `{ thoughtId, workContext }` payload; confirm writes `signal.thought_linked` `actor:"user"`, dismiss writes nothing (or `signal.link_dismissed` for Learnings) |
+| Autolink gate                | `packages/core/src/autolink-settings.ts`                       | `enabled`/`threshold` apply to auto-links only, same as `chooseLink`                                                                                                                                 |
+| API                          | `packages/server/src/routes/signals-ingress.ts`, `thoughts.ts` | `POST /signals/:id/link-suggestion {thoughtId}` confirm, `DELETE` dismiss; `GET /signals/:id` gains `workContext` + `linkSuggestion` fields                                                          |
+| UI                           | extension signal detail + Queue                                | render repo/branch/workflow line; "belongs to Goal X / PR #N"; confirm/dismiss buttons next to existing link picker                                                                                  |
 
 ## Decisions on the issue's open questions
 
