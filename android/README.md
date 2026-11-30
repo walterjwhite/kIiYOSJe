@@ -60,11 +60,11 @@ survives rotation and process death. A row marked **not yet** still opens: it sa
 what the area holds and which editor screen shows the same thing today, so the
 list never claims more than this build does.
 
-| Area | State | Permission it uses |
-| --- | --- | --- |
-| Queue | open, refresh, capture a thought, acknowledge a signal, approve or discard a draft | `read`; `capture` for the two writes; `send` for approve and discard |
-| Map, Digest (Overview, Time-sensitive, New signals, Filed, Removed), Signals, Directions, Learnings, Activity, Analytics, Journal, System Events, Model Trace, Settings | not yet — read them in VS Code | reads need `read`; the extension's writes need `capture`, `send` or `settings` per screen |
-| Devices | shows this phone's name and permissions; listing, re-scoping and revoking stay in the editor | the server allows them to the operator's own token only |
+| Area                                                                                                                                                                    | State                                                                                        | Permission it uses                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Queue                                                                                                                                                                   | open, refresh, capture a thought, acknowledge a signal, approve or discard a draft           | `read`; `capture` for the two writes; `send` for approve and discard                      |
+| Map, Digest (Overview, Time-sensitive, New signals, Filed, Removed), Signals, Directions, Learnings, Activity, Analytics, Journal, System Events, Model Trace, Settings | not yet — read them in VS Code                                                               | reads need `read`; the extension's writes need `capture`, `send` or `settings` per screen |
+| Devices                                                                                                                                                                 | shows this phone's name and permissions; listing, re-scoping and revoking stay in the editor | the server allows them to the operator's own token only                                   |
 
 A control the token cannot use is hidden, with one line saying which permission
 is missing and where to grant it, rather than left in place to fail on tap. A
