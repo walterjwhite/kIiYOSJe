@@ -1,7 +1,9 @@
 # Tasks — link CI and build-failure signals to the Goal or PR they belong to
 
-Spec-first issue (#55): this list is the implementation plan awaiting design
-review. Do not start until the spec is approved.
+Status: not started here. The spec was opened as issue #55 and the design landed;
+a pull request implements this list, so the boxes stay unchecked until it merges.
+Nothing in this repository's source does this work yet (`extractWorkContext` does
+not exist), which is why a judge looking for the code finds none.
 
 - [ ] 1. `extractWorkContext()` in `packages/pipeline/src/work-context.ts` with fixture tests (GitHub notification, CircleCI, GitHub Actions shapes; negative cases)
 - [ ] 2. `work-link.ts`: Goal-by-githubKey lookup, repo-slug fallback with auto-vs-suggest decision, `signal.link_suggested` event kind

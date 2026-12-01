@@ -5,17 +5,26 @@ name: Agent PR guard
 # the `ai-generated` label (the workflow adds it when it opens the PR).
 # Uses `pull_request` (not `pull_request_target`), so fork code never runs with
 # write tokens. Untrusted text (PR body) is passed through env, never interpolated.
+#
+# It also listens to `issues` label changes: scope approvals
+# (`human-approved-scope`, `deps-approved`, `no-tests-needed`) live on the
+# issue, where the publish step reads them, so labeling the issue re-runs this
+# gate for the pull request that closes it. A label on the pull request still
+# counts as the manual override.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  issues:
+    types: [labeled, unlabeled]
 
 permissions:
   contents: read
   pull-requests: read
+  issues: read
 
 concurrency:
-  group: agent-guard-${{ github.event.pull_request.number }}
+  group: agent-guard-${{ github.event.pull_request.number || github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
@@ -24,48 +33,135 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      HEAD_REF: ${{ github.event.pull_request.head.ref }}
-      LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-      PR_BODY: ${{ github.event.pull_request.body }}
-      BASE_REF: origin/${{ github.base_ref }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
+      - name: Resolve the pull request under review
+        id: pr
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "issues" ]; then
+            # An issue label changed: find the open agent pull request whose
+            # body closes it, so approving the issue re-runs this gate. Agent
+            # pull requests are `agent/*` heads or carry `ai-generated`.
+            number="$(gh pr list --repo "$REPO" --state open --limit 100 \
+              --json number,body,headRefName,labels \
+              --jq ".[] | select(.body != null and (.body | test(\"(?i)(^|[^[:alnum:]_-])(closes|fixes|resolves)[[:space:]]+#${ISSUE_NUMBER}([^0-9]|$)\")) and ((.headRefName | startswith(\"agent/\")) or ((.labels | map(.name)) | index(\"ai-generated\")) != null)) | .number" \
+              | head -n1)"
+            if [ -z "$number" ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "No open agent pull request closes #$ISSUE_NUMBER; nothing to guard."
+              exit 0
+            fi
+          else
+            number="$PR_NUMBER"
+          fi
+
+          # One code path for both events: the body, labels, head and base come
+          # from the API, so the pull_request payload shape does not matter
+          # downstream. The body travels base64-encoded because it is multiline.
+          view="$(gh pr view "$number" --repo "$REPO" \
+            --json body,labels,headRefName,baseRefName)"
+          {
+            echo "number=$number"
+            echo "head-ref=$(printf '%s' "$view" | jq -r .headRefName)"
+            echo "base=$(printf '%s' "$view" | jq -r .baseRefName)"
+            echo "body=$(printf '%s' "$view" | jq -r '.body // ""' | base64 -w0)"
+            echo "labels=$(printf '%s' "$view" | jq -r '[.labels[].name] | join(",")')"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Decide whether this is an agent PR
         id: who
+        env:
+          HEAD_REF: ${{ steps.pr.outputs.head-ref }}
+          LABELS: ${{ steps.pr.outputs.labels }}
+          SKIP: ${{ steps.pr.outputs.skip }}
         run: |
-          case "$HEAD_REF" in agent/*) echo "agent=true" >> "$GITHUB_OUTPUT" ;; *)
-            case ",$LABELS," in *,ai-generated,*) echo "agent=true" >> "$GITHUB_OUTPUT" ;; *) echo "agent=false" >> "$GITHUB_OUTPUT" ;; esac ;;
-          esac
+          set -euo pipefail
+          if [ "$SKIP" = "true" ]; then
+            echo "agent=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$HEAD_REF" in agent/*) echo "agent=true" >> "$GITHUB_OUTPUT"; exit 0 ;; esac
+          case ",$LABELS," in *,ai-generated,*) echo "agent=true" >> "$GITHUB_OUTPUT" ;; *) echo "agent=false" >> "$GITHUB_OUTPUT" ;; esac
+
+      - uses: actions/checkout@v7
+        if: steps.who.outputs.agent == 'true'
+        with:
+          ref: refs/pull/${{ steps.pr.outputs.number }}/head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the base branch
+        if: steps.who.outputs.agent == 'true'
+        env:
+          BASE: ${{ steps.pr.outputs.base }}
+        run: git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+
+      - uses: actions/setup-node@v7
+        if: steps.who.outputs.agent == 'true'
+        with:
+          node-version-file: .nvmrc
 
       - name: Require a linked issue
         if: steps.who.outputs.agent == 'true'
+        env:
+          PR_BODY_B64: ${{ steps.pr.outputs.body }}
         run: |
-          if ! printf '%s' "$PR_BODY" | grep -Eiq '(closes|fixes|resolves) +#[0-9]+'; then
+          set -euo pipefail
+          PR_BODY="$(printf '%s' "$PR_BODY_B64" | base64 -d)"
+          if ! printf '%s' "$PR_BODY" | grep -Eiq '(^|[^[:alnum:]_-])(closes|fixes|resolves)[[:space:]]+#[0-9]+'; then
             echo "Agent PRs must say 'Closes #<issue>' in the description."; exit 1
           fi
 
+      - name: Resolve the linked issue's labels
+        if: steps.who.outputs.agent == 'true'
+        id: issue
+        env:
+          PR_BODY_B64: ${{ steps.pr.outputs.body }}
+        run: |
+          set -euo pipefail
+          issue="$(printf '%s' "$(printf '%s' "$PR_BODY_B64" | base64 -d)" \
+            | grep -Eoi '(closes|fixes|resolves)[[:space:]]+#[0-9]+' \
+            | grep -Eo '[0-9]+' | head -n1 || true)"
+          labels=""
+          if [ -n "$issue" ]; then
+            labels="$(gh api "repos/$REPO/issues/$issue" \
+              --jq '[.labels[].name] | join(",")' 2>/dev/null || true)"
+          fi
+          {
+            echo "number=$issue"
+            echo "labels=$labels"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Protected paths need an approved scope
         if: steps.who.outputs.agent == 'true'
+        env:
+          BASE_REF: origin/${{ steps.pr.outputs.base }}
+          ISSUE_LABELS: ${{ steps.issue.outputs.labels }}
+          PR_LABELS: ${{ steps.pr.outputs.labels }}
         run: |
-          case ",$LABELS," in
+          set -euo pipefail
+          case ",$ISSUE_LABELS,$PR_LABELS," in
             *,human-approved-scope,*) node scripts/check-pr-scope.mjs "$BASE_REF" --allow-protected ;;
             *) node scripts/check-pr-scope.mjs "$BASE_REF" ;;
           esac
 
       - name: Source changes need test changes
         if: steps.who.outputs.agent == 'true'
+        env:
+          BASE_REF: origin/${{ steps.pr.outputs.base }}
+          ISSUE_LABELS: ${{ steps.issue.outputs.labels }}
+          PR_LABELS: ${{ steps.pr.outputs.labels }}
         run: |
+          set -euo pipefail
           changed=$(git diff --name-only "$BASE_REF...HEAD")
           src=$(printf '%s\n' "$changed" | grep -E '^(packages|extension)/.*/?src/.*\.ts$' | grep -vE '\.test\.ts$' || true)
           tests=$(printf '%s\n' "$changed" | grep -E '\.test\.ts$' || true)
-          case ",$LABELS," in *,no-tests-needed,*) exit 0 ;; esac
+          case ",$ISSUE_LABELS,$PR_LABELS," in *,no-tests-needed,*) exit 0 ;; esac
           if [ -n "$src" ] && [ -z "$tests" ]; then
             echo "Source changed without a test change. Add a test, or ask a maintainer for no-tests-needed."
             printf '%s\n' "$src"; exit 1
@@ -73,9 +169,14 @@ jobs:
 
       - name: Dependency changes are visible
         if: steps.who.outputs.agent == 'true'
+        env:
+          BASE_REF: origin/${{ steps.pr.outputs.base }}
+          ISSUE_LABELS: ${{ steps.issue.outputs.labels }}
+          PR_LABELS: ${{ steps.pr.outputs.labels }}
         run: |
+          set -euo pipefail
           if git diff --name-only "$BASE_REF...HEAD" | grep -qE '(^|/)package(-lock)?\.json$'; then
-            case ",$LABELS," in *,deps-approved,*) ;; *)
+            case ",$ISSUE_LABELS,$PR_LABELS," in *,deps-approved,*) ;; *)
               echo "Manifest or lockfile changed. A maintainer must add deps-approved after reviewing the license and need."; exit 1 ;;
             esac
           fi

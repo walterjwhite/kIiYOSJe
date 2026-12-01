@@ -52,9 +52,7 @@
         }
       ],
       "maskEmails": false,
-      "checkAllow": [
-        "phone"
-      ]
+      "checkAllow": ["phone"]
     },
     {
       "id": "03-directions",
@@ -122,9 +120,7 @@
         }
       ],
       "maskEmails": false,
-      "checkAllow": [
-        "phone"
-      ]
+      "checkAllow": ["phone"]
     },
     {
       "id": "04-queue",
@@ -233,9 +229,7 @@
         }
       ],
       "maskEmails": false,
-      "checkAllow": [
-        "phone"
-      ]
+      "checkAllow": ["phone"]
     },
     {
       "id": "06-focus",
@@ -314,9 +308,7 @@
         }
       ],
       "maskEmails": false,
-      "checkAllow": [
-        "phone"
-      ]
+      "checkAllow": ["phone"]
     },
     {
       "id": "07-reply",
@@ -370,9 +362,52 @@
         }
       ],
       "maskEmails": false,
-      "checkAllow": [
-        "phone"
-      ]
+      "checkAllow": ["phone"]
+    },
+    {
+      "id": "07b-gate",
+      "duration": "auto",
+      "open": "mind: Open Queue",
+      "caption": "A send refused by a gate",
+      "narration": "Approve is the only way a reply leaves, and even Approve can be refused. Sends are paused here: the draft still opens and reads the same, but nothing goes out. That refusal is a gate in the code, not a matter of the model behaving well.",
+      "steps": [
+        {
+          "at": 0,
+          "do": "command",
+          "command": "mind.queue"
+        },
+        {
+          "at": 1.6,
+          "do": "highlight",
+          "target": {
+            "selector": ".goal-card"
+          },
+          "seconds": 2.5
+        },
+        {
+          "at": 4.4,
+          "do": "command",
+          "command": "mind.pause"
+        },
+        {
+          "at": 5.6,
+          "do": "highlight",
+          "target": {
+            "selector": ".strip"
+          },
+          "seconds": 2.5
+        },
+        {
+          "at": 8.6,
+          "do": "highlight",
+          "target": {
+            "selector": "[data-act=\"approve\"]"
+          },
+          "seconds": 3.5
+        }
+      ],
+      "maskEmails": false,
+      "checkAllow": ["phone"]
     },
     {
       "id": "08-digest",
@@ -492,9 +527,7 @@
         }
       ],
       "maskEmails": false,
-      "checkAllow": [
-        "phone"
-      ]
+      "checkAllow": ["phone"]
     },
     {
       "id": "10-trace",
@@ -536,9 +569,14 @@
         }
       ],
       "maskEmails": false,
-      "checkAllow": [
-        "phone"
-      ]
+      "checkAllow": ["phone"]
+    },
+    {
+      "id": "10b-kiro",
+      "duration": "auto",
+      "caption": "The Kiro loop: a spec, a task, a hook, the diff",
+      "narration": "The build itself is in the repository: a spec under dot kiro specs, its task list, and a hook that fires when a file is edited. Here an edit to an applied migration stops at the migration guard, and the diff shows the new migration that was written instead. The task list moves with it.",
+      "maskEmails": false
     },
     {
       "id": "11-close",

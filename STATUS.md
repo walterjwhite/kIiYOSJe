@@ -1,7 +1,9 @@
 # mind — implementation status
 
-Last updated: 2026-11-26 (review). Measured against [DIRECTION.md](DIRECTION.md) and the specs
-under `.kiro/specs/`. Test counts are not recorded here; run `npm run test:coverage`.
+Last updated: 2026-12-01 (submission review). Measured against [DIRECTION.md](DIRECTION.md) and
+the specs under `.kiro/specs/`. Test counts are not recorded here; run `npm run test:coverage`.
+The spec-by-spec status is `.kiro/specs/README.md` (regenerate with
+`node scripts/spec-index.mjs`), and the one-page summary is [SUBMISSION.md](SUBMISSION.md).
 
 **The short version.** Everything below compiles, and the server, pipeline, and pure
 extension logic are covered by tests that run in CI (typecheck, tests with coverage
@@ -12,23 +14,23 @@ local Ollama model.
 
 ## Verified, and how
 
-| Area                                                                           | Verified by                                                                                       |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| Pipeline: dedupe, normalize, match, classify, decide, record                   | unit and pipeline tests with a stub model and in-memory SQLite                                    |
-| Send gates, pause flag, empty-draft rule                                       | safety tests; no real adapter has sent                                                            |
-| Send gates re-read at send time, gate results recorded                         | one-gate-off matrix and gate-flips-during-draft tests; claim-before-send and crash recovery tests |
-| Adapters degrade, back off, and report health                                  | contract suite over every built-in adapter and a pack, with fake provider responses               |
-| Host and Origin guard, secret file modes, test token only under test           | server and core tests                                                                             |
+| Area                                                                           | Verified by                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pipeline: dedupe, normalize, match, classify, decide, record                   | unit and pipeline tests with a stub model and in-memory SQLite                                                                                                                                                                            |
+| Send gates, pause flag, empty-draft rule                                       | safety tests; no real adapter has sent                                                                                                                                                                                                    |
+| Send gates re-read at send time, gate results recorded                         | one-gate-off matrix and gate-flips-during-draft tests; claim-before-send and crash recovery tests                                                                                                                                         |
+| Adapters degrade, back off, and report health                                  | contract suite over every built-in adapter and a pack, with fake provider responses                                                                                                                                                       |
+| Host and Origin guard, secret file modes, test token only under test           | server and core tests                                                                                                                                                                                                                     |
 | Migrations against a populated database                                        | migrations 0020 and 0021 applied to a copy of the operator's database (284 signals, 162 actions, 13,060 events): row counts kept, integrity and foreign-key checks clean, one pre-migration backup written, a second open applies nothing |
-| Clean shutdown                                                                 | the built server, sent SIGTERM, stopped and exited 0 with the WAL folded in (by hand)             |
-| Evaluation harness (`packages/pipeline/eval`)                                  | CI runs it with recorded model output and asserts the floors                                      |
-| Model calls: timeout, retry, circuit breaker, concurrency cap, defer and retry | tests against a stub HTTP provider that fails, stalls, and recovers                               |
-| Model call queue: one at a time, calls per minute, operator first, 429 pause   | queue and policy tests with fake timers; server test that only signal ingress runs as background  |
-| Injection tripwire, sensitive topics, filing to the digest                     | ingest tests and evaluation fixtures                                                              |
-| Focus set, resurfacing, pruning                                                | core rules and server route tests                                                                 |
-| Built server starts                                                            | CI health check (it caught a CommonJS import that unit tests missed)                              |
-| Android client                                                                 | CI: lint, JVM unit tests, debug APK on Android 17 (API 37); never installed on a device           |
-| Demo video pipeline                                                            | end to end on synthetic clips: clips stay animated, the OCR gate flags a planted address in video |
+| Clean shutdown                                                                 | the built server, sent SIGTERM, stopped and exited 0 with the WAL folded in (by hand)                                                                                                                                                     |
+| Evaluation harness (`packages/pipeline/eval`)                                  | CI runs it with recorded model output and asserts the floors                                                                                                                                                                              |
+| Model calls: timeout, retry, circuit breaker, concurrency cap, defer and retry | tests against a stub HTTP provider that fails, stalls, and recovers                                                                                                                                                                       |
+| Model call queue: one at a time, calls per minute, operator first, 429 pause   | queue and policy tests with fake timers; server test that only signal ingress runs as background                                                                                                                                          |
+| Injection tripwire, sensitive topics, filing to the digest                     | ingest tests and evaluation fixtures                                                                                                                                                                                                      |
+| Focus set, resurfacing, pruning                                                | core rules and server route tests                                                                                                                                                                                                         |
+| Built server starts                                                            | CI health check (it caught a CommonJS import that unit tests missed)                                                                                                                                                                      |
+| Android client                                                                 | CI: lint, JVM unit tests, debug APK on Android 17 (API 37); never installed on a device                                                                                                                                                   |
+| Demo video pipeline                                                            | end to end on synthetic clips: clips stay animated, the OCR gate flags a planted address in video                                                                                                                                         |
 
 ## Live evaluation
 
@@ -156,17 +158,17 @@ These are recorded as `known` fixtures in the evaluation set, or as open tasks i
 
 ## Where the work is described
 
-| Topic                                              | Spec                                                               |
-| -------------------------------------------------- | ------------------------------------------------------------------ |
-| Pipeline                                           | `.kiro/specs/attention-pipeline`                                   |
-| Send gates                                         | `.kiro/specs/safety-send-gating`                                   |
-| Evaluation                                         | `.kiro/specs/eval-harness`                                         |
-| Injection tripwire                                 | `.kiro/specs/injection-detection`                                  |
-| Sensitive topics, word matching                    | `.kiro/specs/sensitive-topics`                                     |
-| Libraries instead of hand-written code             | `.kiro/specs/build-vs-buy`                                         |
-| Focus set, digest                                  | `.kiro/specs/focus-and-triage`                                     |
-| Learnings and the learning loop                    | `.kiro/specs/learnings-files`, `.kiro/specs/learning-loop-metrics` |
-| Knowledge base (a separate extension; tasks on both sides) | `.kiro/specs/knowledge-base/tasks.md`, `HANDOFF.md`              |
+| Topic                                                      | Spec                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ |
+| Pipeline                                                   | `.kiro/specs/attention-pipeline`                                   |
+| Send gates                                                 | `.kiro/specs/safety-send-gating`                                   |
+| Evaluation                                                 | `.kiro/specs/eval-harness`                                         |
+| Injection tripwire                                         | `.kiro/specs/injection-detection`                                  |
+| Sensitive topics, word matching                            | `.kiro/specs/sensitive-topics`                                     |
+| Libraries instead of hand-written code                     | `.kiro/specs/build-vs-buy`                                         |
+| Focus set, digest                                          | `.kiro/specs/focus-and-triage`                                     |
+| Learnings and the learning loop                            | `.kiro/specs/learnings-files`, `.kiro/specs/learning-loop-metrics` |
+| Knowledge base (a separate extension; tasks on both sides) | `.kiro/specs/knowledge-base/tasks.md`, `HANDOFF.md`                |
 
 ## Open decisions
 

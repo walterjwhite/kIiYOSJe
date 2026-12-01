@@ -13,7 +13,11 @@ name: github-notifications
 scope:
   kind: person
   value: notifications@github.com
-posture: surface
+# digest, not surface: `surface` promotes every match to a Thought and returns
+# disposition "promoted", so it can never count as absorbed (decide.ts). That is
+# why this Direction matched 182 signals and absorbed none (RESULTS.md). A
+# notification is a pointer, so absorb it and let the digest hold it.
+posture: digest
 autonomy: observe
 confidenceMin: 0.6
 standard: |

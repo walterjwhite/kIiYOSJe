@@ -117,11 +117,18 @@ jobs:
 
           git commit -q -m "chore: $title (refs #$ISSUE_NUMBER)"
 
-          # Protected paths need the maintainer's explicit label on the issue.
+          # Protected paths don't stop the publish: the pull request is always
+          # a draft and agent-guard re-checks the same paths at merge time, so a
+          # blocked diff waits for review instead of dying on the runner. The
+          # maintainer's human-approved-scope label on the issue keeps the
+          # check quiet; without it the diff is marked blocked for the PR body.
           if printf '%s\n' "$labels" | grep -qx 'human-approved-scope'; then
             node "$RUNNER_TEMP/guard/check-pr-scope.mjs" "origin/$BASE" --allow-protected
-          else
-            node "$RUNNER_TEMP/guard/check-pr-scope.mjs" "origin/$BASE"
+          elif ! node "$RUNNER_TEMP/guard/check-pr-scope.mjs" "origin/$BASE" \
+                 > "$RUNNER_TEMP/scope.txt" 2>&1; then
+            printf 'blocked' > "$RUNNER_TEMP/scope-blocked"
+            echo "Protected paths changed without human-approved-scope; the pull request opens as a draft:" >&2
+            cat "$RUNNER_TEMP/scope.txt" >&2
           fi
           # Dependency changes need deps-approved.
           if git diff --name-only "origin/$BASE...HEAD" | grep -qE '(^|/)package(-lock)?\.json$'; then
@@ -162,6 +169,19 @@ jobs:
             echo '```'
             cat "$OUT/stat.txt"
             echo '```'
+            if [ -f "$RUNNER_TEMP/scope-blocked" ]; then
+              echo
+              echo "### Blocked on scope approval"
+              echo
+              echo "This change touches protected paths without \`human-approved-scope\` on the issue:"
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP/scope.txt"
+              echo '```'
+              echo
+              echo "A maintainer reviews the diff and adds the label to #$ISSUE_NUMBER;"
+              echo "agent-guard then passes and the draft can be marked ready."
+            fi
             echo
             echo "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > "$RUNNER_TEMP/body.md"

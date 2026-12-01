@@ -38,6 +38,7 @@ describe("auditSources", () => {
     };
     const problems = auditSources([video("02-queue"), video("03-link")], provenance, {
       expect: "sample",
+      now: NOW,
     });
     expect(problems.map((p) => p.reason)).toEqual([
       "real-mode recording",
