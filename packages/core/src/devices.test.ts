@@ -109,6 +109,66 @@ describe("deviceAccess", () => {
     expect(deviceAccess("PUT", "/queue/order")).toEqual({ kind: "scope", scope: "settings" });
   });
 
+  it("opens the Queue, Digest, Direction and signal writes a paired device needs", () => {
+    // Goal lifecycle from the Queue: same shared-state class as queue order.
+    for (const [method, path] of [
+      ["POST", "/goals/g-1/focus"],
+      ["DELETE", "/goals/g-1/focus"],
+      ["POST", "/goals/g-1/prune"],
+      ["POST", "/goals/g-1/done"],
+      ["DELETE", "/goals/g-1"],
+    ] as const) {
+      expect(deviceAccess(method, path)).toEqual({ kind: "scope", scope: "settings" });
+    }
+
+    // Digest triage is capture; the summary asks the model, like /summary.
+    expect(deviceAccess("POST", "/digest/dismiss")).toEqual({
+      kind: "scope",
+      scope: "capture",
+    });
+    expect(deviceAccess("POST", "/digest/read")).toEqual({ kind: "scope", scope: "capture" });
+    expect(deviceAccess("POST", "/digest/sig-1/unfile")).toEqual({
+      kind: "scope",
+      scope: "capture",
+    });
+    expect(deviceAccess("POST", "/digest/summarize")).toEqual({
+      kind: "scope",
+      scope: "render",
+    });
+
+    // Direction authoring joins the PUT/DELETE that were already settings.
+    expect(deviceAccess("POST", "/directions")).toEqual({ kind: "scope", scope: "settings" });
+    expect(deviceAccess("POST", "/directions/reload")).toEqual({
+      kind: "scope",
+      scope: "settings",
+    });
+    expect(deviceAccess("POST", "/directions/preview")).toEqual({
+      kind: "scope",
+      scope: "settings",
+    });
+
+    // Signal corrections that cannot send or trash.
+    expect(deviceAccess("POST", "/signals/reprocess")).toEqual({
+      kind: "scope",
+      scope: "settings",
+    });
+    expect(deviceAccess("POST", "/signals/sig-1/undo")).toEqual({
+      kind: "scope",
+      scope: "settings",
+    });
+  });
+
+  it("keeps adapter ingress, acknowledge-with-trash, and device management closed", () => {
+    expect(deviceAccess("POST", "/signals")).toMatchObject({ kind: "deny" });
+    // Acknowledge can move mail to Trash when the operator's switch is on,
+    // and Trash is the operator's alone — PUT /signals/:id/reviewed is the
+    // capture-scoped equivalent.
+    expect(deviceAccess("POST", "/signals/sig-1/acknowledge")).toMatchObject({ kind: "deny" });
+    expect(deviceAccess("POST", "/devices/pair")).toEqual({ kind: "master" });
+    expect(deviceAccess("POST", "/proposals/run")).toMatchObject({ kind: "deny" });
+    expect(deviceAccess("POST", "/adapters/inspect")).toMatchObject({ kind: "deny" });
+  });
+
   it("closes anything not deliberately opened, including adapter ingress", () => {
     const denied = deviceAccess("POST", "/signals");
     expect(denied.kind).toBe("deny");

@@ -160,12 +160,51 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     };
   }
 
+  // Queue, Digest and signal-correction writes a paired device needs for
+  // parity with the extension (#88). Digest triage is capture; the summary
+  // asks the model per item, like /summary. Goal lifecycle, Direction
+  // authoring and signal reclassification are shared state, like queue
+  // order, so they take settings.
+  if (m === "POST") {
+    if (
+      path === "/digest/dismiss" ||
+      path === "/digest/read" ||
+      /^\/digest\/[^/]+\/unfile$/.test(path)
+    ) {
+      return { kind: "scope", scope: "capture" };
+    }
+    if (path === "/digest/summarize") {
+      return { kind: "scope", scope: "render" };
+    }
+    if (
+      path === "/directions" ||
+      path === "/directions/reload" ||
+      path === "/directions/preview" ||
+      path === "/signals/reprocess" ||
+      /^\/signals\/[^/]+\/undo$/.test(path) ||
+      /^\/goals\/[^/]+\/(focus|prune|done)$/.test(path)
+    ) {
+      return { kind: "scope", scope: "settings" };
+    }
+    // Unlike PUT /signals/:id/reviewed, acknowledge also moves mail to Trash
+    // when the operator's acknowledge-trash switch is on, and Trash is the
+    // operator's alone — it stays editor-only.
+    if (/^\/signals\/[^/]+\/acknowledge$/.test(path)) {
+      return {
+        kind: "deny",
+        reason:
+          "acknowledging a signal can move mail to Trash, which only the operator's token may do",
+      };
+    }
+  }
+
   // Policy and shared state.
   if (
     (m === "PUT" || m === "PATCH" || m === "DELETE") &&
     (path.startsWith("/admin/") ||
       path.startsWith("/directions") ||
       path.startsWith("/signals/") ||
+      path.startsWith("/goals/") ||
       path.startsWith("/queue/") ||
       path.startsWith("/proposals"))
   ) {
