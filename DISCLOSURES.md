@@ -38,7 +38,44 @@ in README "Audio summary (Piper)" and can be turned off in Settings.
 
 ## Pre-existing code
 
-None. The project was built from scratch inside the submission window. The first commit is `77be98b`, dated 2026-11-14.
+Two things came before `main`, and both belong to the operator.
+
+1. **A prototype repository, 2026-11-14 to 2026-11-18.** The operator wrote a first
+   version in a separate repository that week: pipeline, database, extension
+   skeleton, then adapters and the AI provider wiring. The monorepo began on
+   2026-11-14 (`920ecd8`, "initial commit") and its first week of commits ported
+   that prototype in. The prototype's own history is **not** an ancestor of
+   `main`; it is preserved in this repository behind the two parity tags, and
+   its first commit is `ce2f9f0` (2026-11-14, "Initial commit"). Its last commit
+   is `3daa0d0` (2026-11-18, "sync"), tagged `mind-parity-baseline-2026-11-18`;
+   `d0c7f53` ("Match monorepo extension recovery and token defaults") is tagged
+   `mind-parity-v2-2026-11-18`. `git log --all --oneline` shows both histories.
+   Every commit in both is dated 2026-11-14 or later, so nothing predates the
+   submission window (Oct 30, 2026).
+2. **No third-party code.** No file was taken from another project; the
+   licence boundaries and the ideas read from other projects are in
+   `references.md`.
+
+What this means for the claims below: the prototype is the operator's own work
+from inside the window, it is disclosed rather than folded into `main`'s history,
+and the tags are the evidence.
+
+## History and identifiers
+
+**The history was rewritten once, on 2026-11-27.** Two email addresses that
+belonged to the same person were merged into one with `git filter-repo`, which
+changed the hash of every commit. Author dates were kept, no commit was added,
+removed, or backdated, and `.git/filter-repo/commit-map` still maps every old
+hash to its current one (the prototype's first commit was `77be98b` and is now
+`ce2f9f0`). Hashes quoted in this repository are from the current history; if a
+hash does not resolve, look it up in that map rather than assuming the commit is
+gone.
+
+**The repository name** `kIiYOSJe` is the name this repository was created under
+and is the operator's own identifier, not a third-party mark or product name. It
+is also the default config directory (`~/.config/kIiYOSJe/mind/`). Renaming
+either would invalidate a live install's token, `sensitive.yml`, and Directions,
+so both are left as they are and disclosed here. The product is `mind`.
 
 ## AI-generated code
 
@@ -48,13 +85,13 @@ in `privacy-data.md`. The operator (Walter White) chose the thesis, wrote the Di
 directed every session, and reviewed and merged all changes. The model name used in each
 session was not recorded, so it is not listed.
 
-| Tool                | Used for                                                                                                        | Evidence in this repository                                                                                                                                                                      |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Kiro                | Main tool. Specs, steering, and hooks under `.kiro/`, and most of the source, tests, and docs.                  | `.kiro/specs/` (24 specs), `.kiro/steering/`, `.kiro/hooks/`. Kiro sessions leave no per-commit trailer, so the source is not attributed file by file.                                           |
-| Gemini CLI          | Augmenting Kiro while building adapters, and code review. Also the automated issue-to-PR workflow.              | `.github/workflows/gemini-agent.yml` (set up in `f4a5a09`, retry logic in `98b5916`). Its PRs carry the `ai-generated` label and branch names `agent/<issue>-<slug>`. See the note below.        |
-| GitHub Copilot CLI  | Augmenting Kiro while building adapters, and code review. Also a second, manually started issue-to-PR workflow. | `.github/workflows/copilot-agent.yml`.                                                                                                                                                           |
-| Devin               | Augmenting Kiro while building adapters, and code review.                                                       | None in the repository. Stated by the operator.                                                                                                                                                  |
-| Freebuff (Codebuff) | Augmenting Kiro while building adapters, and code review.                                                       | Six commits carry `Co-Authored-By: Codebuff <noreply@codebuff.com>`: `03efeb7` (2026-11-18), `dc901f3` (2026-11-21), `cebc2c4`, `830ceaa`, `10b0a1c`, `512ffeb` (2026-11-22; the goal charters). |
+| Tool                | Used for                                                                                                        | Evidence in this repository                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kiro                | Main tool. Specs, steering, and hooks under `.kiro/`, and most of the source, tests, and docs.                  | `.kiro/specs/` (30 specs), `.kiro/steering/` (15 files), `.kiro/hooks/` (10 hooks). Kiro sessions leave no per-commit trailer, so the source is not attributed file by file. See README "How Kiro was used".                                                                                                                                                                                                                    |
+| Gemini CLI          | Augmenting Kiro while building adapters, and code review. Also the automated issue-to-PR workflow.              | `.github/workflows/gemini-agent.yml` (set up in `773e0b8`, retry and shared publish reworked in `a7cfa98`). Its PRs carry the `ai-generated` label and branch names `agent/<issue>-<slug>`. See the note below.                                                                                                                                                                                                                 |
+| GitHub Copilot CLI  | Augmenting Kiro while building adapters, and code review. Also a second, manually started issue-to-PR workflow. | `.github/workflows/copilot-agent.yml`.                                                                                                                                                                                                                                                                                                                                                                                          |
+| Devin               | Augmenting Kiro while building adapters, and code review.                                                       | None in the repository. Stated by the operator.                                                                                                                                                                                                                                                                                                                                                                                 |
+| Freebuff (Codebuff) | Augmenting Kiro while building adapters, and code review.                                                       | Commits carry `Co-Authored-By: Codebuff <noreply@codebuff.com>`; `git log --grep='Co-Authored-By: Codebuff'` lists them. On `main`: `9dd44ef` (2026-11-18), `4fb85b5` (2026-11-21), the four goal-charter commits `0cf7b40`, `a645a76`, `8b8113b`, `9e2e398` (2026-11-22), and `41732f7` (2026-11-30). The prototype's copies of the same work (`d0c7f53`, `c59200f`, `dc3da8f`, `895ed09`, `0728512`, `8c65bb4`) carry it too. |
 
 Where the tools touched the code:
 
@@ -63,22 +100,30 @@ Where the tools touched the code:
   augmented by the other tools above. The per-tool split inside these files was not
   recorded.
 - **Goal charters** (`packages/pipeline`, the extension charter tab, and
-  `.kiro/specs/goal-charters`): the four commits listed above carry the Codebuff trailer.
-- **Code review:** the review fixes of 2026-11-26 (`dc6f5b7`, `e58e1de`, and their docs
-  commits) followed review by AI tools. Which tool found which issue was not recorded.
+  `.kiro/specs/goal-charters`): the four charter commits above (`0cf7b40`,
+  `a645a76`, `8b8113b`, `9e2e398`) carry the Codebuff trailer.
+- **Code review:** the review fixes of 2026-11-26 (`4423da3`, "send-path and safety bugs
+  found in review", with its docs commit `95e21bc`) followed review by AI tools. Which
+  tool found which issue was not recorded.
 - **Agent workflows:** `gemini-agent.yml` and `copilot-agent.yml` send issue text and the
   files the agent reads to Google's Gemini API or GitHub's Copilot service, with the
   operator's own key or seat. The Gemini workflow uses Google's `run-gemini-cli` action.
   They are limited as described in `.kiro/steering/workflow.md`.
 
-Agent workflow output: `gh pr list --label ai-generated --state all` returned no pull
-requests on the code repository (this repository, then hosted under a private org)
-or on a separate repository that held only the privacy policy (checked 2026-11-27).
-No repository has a PR from an
-`agent/<issue>-<slug>` branch. The agent workflows are
-therefore set up in the repository, but no merged change came through them. The
-Gemini, Copilot, Devin and Freebuff work happened in the operator's own sessions, and
-the operator committed it.
+Agent workflow output: on 2026-11-27 `gh pr list --label ai-generated --state all`
+returned no pull requests on this repository or on a separate repository that held
+only the privacy policy, and this section said so. That changed on 2026-11-29, when
+the agent hub began opening pull requests under `agent/<issue>-<slug>`; as of
+2026-12-01 there are 34 labelled pull requests — 31 merged (the first is #8),
+2 open, 1 closed unmerged. Each was reviewed and merged by the operator, each
+passes `agent-guard` and the CI gates before it can merge, and the issue each
+closes is named in its body. Reproduce the count with
+`gh pr list --label ai-generated --state all`. Earlier claims that no agent PR
+existed are superseded by this paragraph, and the pull requests themselves are the
+evidence.
+
+The Gemini, Copilot, Devin, and Freebuff work also happened in the operator's own
+sessions, and the operator committed that directly.
 
 Not recorded: which Devin session produced which change, and which tool found which
 issue in code review.
