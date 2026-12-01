@@ -65,13 +65,12 @@ const lines = [
   "either deferred with a reason in the list or not started.",
   "",
   `${rows.length} specs, ${totalChecked} tasks checked, ${totalOpen} open. Regenerate this`,
-  "table with `node scripts/spec-index.mjs`.",
+  "page with `node scripts/spec-index.mjs`.",
   "",
-  "| Spec | Status | Tasks | Note |",
-  "| --- | --- | --- | --- |",
   ...rows.map(
     (row) =>
-      `| \`${row.name}\` | ${row.status} | ${row.checked} checked, ${row.open} open | ${row.note} |`,
+      `- \`${row.name}\` — ${row.status}, ${row.checked} checked, ${row.open} open` +
+      (row.note ? ` — ${row.note}` : ""),
   ),
   "",
   `${empty.length} specs have no checked task, and each is a disclosed gap rather than an`,
