@@ -33,6 +33,10 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Android: the app follows the system's light/dark setting. The light theme is
+  unchanged; the dark theme uses the editor's dark panel colours, lightens the
+  accent and Model Trace's graph edges so they keep their contrast, and sets the
+  window and system-bar icons to match.
 - Android: Model Trace now follows the editor's screen instead of a flat list of
   cards — the same range segments, the row of stat cards (signals processed, used a
   model, no model call, model calls, failed calls, average latency), the step → model

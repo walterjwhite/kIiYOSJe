@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same window shape as the day theme, with the platform's dark palette so
+         the window background behind Compose is dark and the system bar icons
+         stay light. -->
+    <style name="Theme.Mind" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

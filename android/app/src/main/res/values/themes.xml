@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Compose draws the UI; this supplies the window background and removes
-         the platform action bar so the app's own top bar is the only one. -->
-    <style name="Theme.Mind" parent="android:Theme.Material.Light.NoActionBar" />
+         the platform action bar so the app's own top bar is the only one.
+         values-night supplies the dark counterpart when the system is dark. -->
+    <style name="Theme.Mind" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
 </resources>

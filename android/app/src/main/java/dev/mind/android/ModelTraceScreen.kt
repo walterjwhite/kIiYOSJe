@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,10 @@ private val TRACE_RANGES = listOf(
 
 private val GREEN = Color(0xFF1A7F37)
 private val PURPLE = Color(0xFFA371F7)
+
+/** The same two hues, lightened so they keep their contrast on a dark surface. */
+private val GREEN_DARK = Color(0xFF3FB950)
+private val PURPLE_DARK = Color(0xFFBC8CFF)
 
 /**
  * Model Trace — the extension's screen, on the phone.
@@ -249,12 +254,13 @@ private fun TraceVerdict(summary: TraceSummary) {
 @Composable
 private fun TraceStats(summary: TraceSummary) {
     val error = MaterialTheme.colorScheme.error
+    val green = if (isSystemInDarkTheme()) GREEN_DARK else GREEN
     val cards = listOf(
         Triple("${summary.signals}", "signals processed", null as Color?),
         Triple(
             "${summary.withModel}",
             "used a model",
-            if (summary.withModel > 0) GREEN else error,
+            if (summary.withModel > 0) green else error,
         ),
         Triple("${summary.withoutModel}", "no model call", null),
         Triple("${summary.calls.size}", "model calls", null),
@@ -364,6 +370,9 @@ private fun TraceGraph(summary: TraceSummary) {
     val red = MaterialTheme.colorScheme.error
     val border = MaterialTheme.colorScheme.outlineVariant
     val surface = MaterialTheme.colorScheme.surface
+    val dark = isSystemInDarkTheme()
+    val green = if (dark) GREEN_DARK else GREEN
+    val purple = if (dark) PURPLE_DARK else PURPLE
     val density = LocalDensity.current
     val scroll = rememberScrollState()
 
@@ -448,7 +457,7 @@ private fun TraceGraph(summary: TraceSummary) {
                                 px(busX), px(BUS_Y),
                             )
                         }
-                        drawPath(path, color = GREEN, style = Stroke(width = px(2f)))
+                        drawPath(path, color = green, style = Stroke(width = px(2f)))
                     }
                     val biggest = dests.maxOf { it.count }.coerceAtLeast(1)
                     dests.forEachIndexed { index, dest ->
@@ -463,7 +472,7 @@ private fun TraceGraph(summary: TraceSummary) {
                         }
                         drawPath(
                             path,
-                            color = GREEN,
+                            color = green,
                             style = Stroke(width = px(2f + 8f * dest.count / biggest)),
                         )
                     }
@@ -527,7 +536,7 @@ private fun TraceGraph(summary: TraceSummary) {
                     centerY = MODEL_Y,
                     width = widths[index],
                     height = STEP_H + 10f,
-                    stroke = if (model.errors > 0) red else PURPLE,
+                    stroke = if (model.errors > 0) red else purple,
                 ) {
                     val lines = modelLines(model)
                     Text(
@@ -559,7 +568,7 @@ private fun TraceGraph(summary: TraceSummary) {
             }
 
             dests.forEachIndexed { index, dest ->
-                TraceNode(destCenters[index], DEST_Y, DEST_W, DEST_H, GREEN, surface) {
+                TraceNode(destCenters[index], DEST_Y, DEST_W, DEST_H, green, surface) {
                     Text(
                         dest.label,
                         style = MaterialTheme.typography.labelMedium,
