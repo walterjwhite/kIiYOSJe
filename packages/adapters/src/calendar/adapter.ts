@@ -222,7 +222,8 @@ export class CalendarAdapter implements Adapter {
 
   async start(sink: (signal: NewSignal) => void): Promise<void> {
     await this.poller.start(async () => {
-      const range = { from: new Date(), to: new Date(Date.now() + HORIZON_HOURS * 3_600_000) };
+      const from = new Date();
+      const range = { from, to: new Date(from.getTime() + HORIZON_HOURS * 3_600_000) };
       const polled = await this.collect(range);
       for (const event of polled.events) {
         const signal = this.toSignal(event);

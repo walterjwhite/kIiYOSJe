@@ -239,7 +239,10 @@ describe("/digest range", () => {
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
   function meetingSignal(db: S["db"], id: string) {
-    const start = new Date(Date.now() + 2 * HOUR);
+    // 90 minutes out: inside the default 120-minute imminent window with half an
+    // hour to spare, so the fixture is not sitting on the boundary and the test
+    // does not flake when a millisecond of setup time crosses it.
+    const start = new Date(Date.now() + HOUR + HOUR / 2);
     db.insert(schema.signals)
       .values({
         id,
