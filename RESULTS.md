@@ -94,9 +94,9 @@ column beside the ones it already had:
 
 | Column         | What it counts                                                                |
 | -------------- | ----------------------------------------------------------------------------- |
-| `Absorbed`     | Signals an explicit Direction handled, filed or answered.                      |
-| `Digest-filed` | The part of `Absorbed` filed by a `digest`-posture Direction, never answered.   |
-| `Unanswered`   | Absorbed, a reply went out, and nobody wrote back.                             |
+| `Absorbed`     | Signals an explicit Direction handled, filed or answered.                     |
+| `Digest-filed` | The part of `Absorbed` filed by a `digest`-posture Direction, never answered. |
+| `Unanswered`   | Absorbed, a reply went out, and nobody wrote back.                            |
 
 The line under the table says how many of the absorbed were filed and how many
 were answered, and the SVG tooltip on each week gives the same split
@@ -114,9 +114,9 @@ The posture change is dated **2026-12-01**. The first full week it affects is
 **2026-12-07 to 2026-12-13**, and it gets its own dated table, beside this one,
 not an edit to it:
 
-| Series                  | Window              | `work/github-notifications` | Status                              |
-| ----------------------- | ------------------- | --------------------------- | ----------------------------------- |
-| Original (observe week) | 2026-11-16 to 11-30 | `posture: surface`          | published above, 21% against 60%    |
+| Series                   | Window              | `work/github-notifications` | Status                                           |
+| ------------------------ | ------------------- | --------------------------- | ------------------------------------------------ |
+| Original (observe week)  | 2026-11-16 to 11-30 | `posture: surface`          | published above, 21% against 60%                 |
 | After the posture change | from 2026-12-07     | `posture: digest`           | **not published yet**: the week has not finished |
 
 There is no post-change row here today because the change landed on 2026-12-01 and
@@ -130,6 +130,28 @@ mind coverage 8 --markdown
 
 It is read as a separate series: same target (60%), same window rule, different
 Direction set, different dates.
+
+### A replay is available in-window, and it is not a live week
+
+`mind reprocess` (#58, `POST /signals/reprocess`) re-runs matching over stored
+signals, so the 2026-11-16 to 2026-11-30 rows can be re-scored under the digest
+posture before the 2026-12-04 deadline:
+
+```bash
+mind reprocess --since 2026-11-16 --direction work/github-notifications        # plan, writes nothing
+mind reprocess --since 2026-11-16 --direction work/github-notifications --all --apply
+mind coverage 8 --markdown
+```
+
+The first command prints the moves and writes nothing. `--all --apply` resets the
+matched rows to `new` with a `signal.deferred` event, which recomputes classify,
+decide and thoughts under the current Direction; the signal rows themselves are
+still the ones collected under the old posture. Any number produced this way is a
+**replay** — it answers "what would today's Direction set have done with these
+signals", not "what did a week under the change do" — and it is labelled a replay
+wherever it is quoted. No replay number is quoted here, because the stored
+signals are in the operator's live database and the committed demo database is
+synthetic.
 
 ## What would make this goalpost-moving, and what rules it out
 

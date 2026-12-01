@@ -16,15 +16,15 @@ else; this file does not repeat them, so it cannot drift from what gets recorded
 
 ## 0. At a glance
 
-| | |
-| --- | --- |
-| Length | About 3:00–3:30 (the narration sets it; check the submission form's limit) |
-| Format | 1920×1080, 30 fps, H.264 MP4, stereo AAC |
-| Audio | One voice, close-mic or clean TTS, −16 LUFS, music bed optional and low |
-| Captions | Burned-in short captions plus an `.srt` sidecar |
-| Footage | Real screen recording of the running app; no stock footage, no mocked screens |
-| Structure | Overview (0:00–0:42) → VS Code extension (0:42–2:38) → close (2:38–2:48) |
-| Extras | 1280×720 thumbnail; check the submission form for its own length limit first |
+|           |                                                                               |
+| --------- | ----------------------------------------------------------------------------- |
+| Length    | About 3:00–3:30 (the narration sets it; check the submission form's limit)    |
+| Format    | 1920×1080, 30 fps, H.264 MP4, stereo AAC                                      |
+| Audio     | One voice, close-mic or clean TTS, −16 LUFS, music bed optional and low       |
+| Captions  | Burned-in short captions plus an `.srt` sidecar                               |
+| Footage   | Real screen recording of the running app; no stock footage, no mocked screens |
+| Structure | Overview (0:00–0:42) → VS Code extension (0:42–2:38) → close (2:38–2:48)      |
+| Extras    | 1280×720 thumbnail; check the submission form for its own length limit first  |
 
 ## 1. Prompt
 
@@ -42,7 +42,7 @@ else; this file does not repeat them, so it cannot drift from what gets recorded
 > `Learnings`, `Analytics`).
 >
 > **Voiceover:** one calm voice, ~140 words per minute, short sentences, a
-> small pause between sections. The narration explains *why* a screen exists
+> small pause between sections. The narration explains _why_ a screen exists
 > before showing what is on it. It never reads UI labels mechanically and
 > never describes something that is not visible. A beat that has not been
 > recorded yet is not narrated over a slate: it waits until there is footage.
@@ -118,21 +118,21 @@ The in-app **Audio** summary needs Piper and is not part of the video: the shot 
 
 One row per shot in `shots.json`, in order. Edit the shots there, not here.
 
-| Shot | Screen | What it shows |
-| --- | --- | --- |
-| 01-title | Title card | The problem, in a sentence or two |
-| 02-analytics | Analytics | The coverage curve first: absorb rate by week against Directions in force — the claim |
-| 03-directions | Directions | One rule open; Preview matches over stored signals, no model call |
-| 04-queue | Queue | Goals on the left, waiting items on the right, when each needs you |
-| 05-link | Queue → Map | Drag a signal onto its goal |
-| 06-focus | Queue | Focus mode; an urgent signal waits for a break |
-| 07-reply | Queue → Details | A drafted reply; Approve is the only send (hover only) |
-| 07b-gate | Queue | Sends paused: the pause notice, and the draft that reads the same |
-| 08-digest | Digest | Noise waiting; move one back, clear the rest |
-| 09-learnings | Learnings | A proposal from override history, with its evidence |
-| 10-trace | Model Trace | Where every model call went |
-| 10b-kiro | Kiro session | The loop: a spec, a task, the migration guard, the diff — **pending** |
-| 11-close | Queue | The product facts, then the end card |
+| Shot          | Screen          | What it shows                                                                         |
+| ------------- | --------------- | ------------------------------------------------------------------------------------- |
+| 01-title      | Title card      | The problem, in a sentence or two                                                     |
+| 02-analytics  | Analytics       | The coverage curve first: absorb rate by week against Directions in force — the claim |
+| 03-directions | Directions      | One rule open; Preview matches over stored signals, no model call                     |
+| 04-queue      | Queue           | Goals on the left, waiting items on the right, when each needs you                    |
+| 05-link       | Queue → Map     | Drag a signal onto its goal                                                           |
+| 06-focus      | Queue           | Focus mode; an urgent signal waits for a break                                        |
+| 07-reply      | Queue → Details | A drafted reply; Approve is the only send (hover only)                                |
+| 07b-gate      | Queue           | Sends paused: the pause notice, and the draft that reads the same                     |
+| 08-digest     | Digest          | Noise waiting; move one back, clear the rest                                          |
+| 09-learnings  | Learnings       | A proposal from override history, with its evidence                                   |
+| 10-trace      | Model Trace     | Where every model call went                                                           |
+| 10b-kiro      | Kiro session    | The loop: a spec, a task, the migration guard, the diff — **pending**                 |
+| 11-close      | Queue           | The product facts, then the end card                                                  |
 
 Two of these beats are newer than the rest. `07b-gate` shows a paused send: the
 narration describes the pause notice and the unchanged draft, and no shot clicks

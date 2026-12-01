@@ -32,9 +32,14 @@ arrives. It is published even where it fails — 21% against a 60% bar, with the
 diagnosis, in [RESULTS.md](RESULTS.md). `mind coverage` now prints digest-filed
 signals in their own column rather than inside "absorbed", so a Direction that
 files a notification cannot be mistaken for one that answered it. The 2026-11-23
-to 2026-11-30 window had none of them; the week after the posture change is
-published as its own dated series, beside the original, when it closes on
-2026-12-07.
+to 2026-11-30 window had none of them. The week after the posture change is
+published as its own dated series, and it closes on 2026-12-13 — after this
+window ends on 2026-12-04 — so **the second series is a commitment, not a result
+in hand: what a judge can read here is 21% against 60% and its diagnosis, and no
+claim in this submission rests on the later number.** `mind reprocess` (#58, a dry run by
+default) can replay the 2026-11-16 to 2026-11-30 stored signals under the digest
+posture before the deadline; that is a replay of old signals under today's
+Direction set, not a live week, and RESULTS.md labels it as one.
 
 ## 3. What is deliberately not built
 
