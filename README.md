@@ -32,14 +32,14 @@ Tools like [Inbox Zero](https://github.com/elie222/inbox-zero) already do AI rul
 rule Test tab, reply tracking and drafting, and mind has adopted several of those ideas
 ([references.md](references.md) lists them one by one). The differences are in the bet:
 
-| | A typical AI mail assistant | mind |
-| --- | --- | --- |
-| What it manages | The inbox: label, archive, draft, reply | The decision: a **Thought** exists only where there is ambiguity or consequence |
-| Sources | Mail | Mail, calendar, GitHub PRs and issues, Jira (read-only), SMS (via a self-hosted bridge), plus adapter packs |
-| Where rules live | In the app | YAML files you can diff, review in a pull request and share ([Directions](USAGE.md#directions)) |
-| Before a rule goes live | Test against recent mail | `mind preview`: a dry run over stored signals that writes nothing |
-| What counts as success | Mail handled | Absorb rate against Directions in force, week by week, explicit Directions only, with unanswered replies reported separately (`mind coverage`) |
-| When it is unsure | Picks a label or drafts a reply | Raises a `disputed` Thought that names the blocker |
+|                         | A typical AI mail assistant             | mind                                                                                                                                           |
+| ----------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| What it manages         | The inbox: label, archive, draft, reply | The decision: a **Thought** exists only where there is ambiguity or consequence                                                                |
+| Sources                 | Mail                                    | Mail, calendar, GitHub PRs and issues, Jira (read-only), SMS (via a self-hosted bridge), plus adapter packs                                    |
+| Where rules live        | In the app                              | YAML files you can diff, review in a pull request and share ([Directions](USAGE.md#directions))                                                |
+| Before a rule goes live | Test against recent mail                | `mind preview`: a dry run over stored signals that writes nothing                                                                              |
+| What counts as success  | Mail handled                            | Absorb rate against Directions in force, week by week, explicit Directions only, with unanswered replies reported separately (`mind coverage`) |
+| When it is unsure       | Picks a label or drafts a reply         | Raises a `disputed` Thought that names the blocker                                                                                             |
 
 The claim is falsifiable: absorb rate has to rise as Directions are added. `mind coverage
 --svg > coverage.svg` draws that curve, and `mind coverage --markdown` prints it as a
@@ -70,7 +70,7 @@ within the limits you set. See [STATUS.md](STATUS.md) for what is built and veri
 [PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
 project is betting on. The server is the one source of truth; the VS Code extension
 is the only supported client; an experimental Android client lives in [`android/`](android/).
-It is not actively developed, has never been run on a device, and is not part of the demo.
+It is not actively developed, has only been run on one Pixel 6, and is not part of the demo.
 
 mind is built for people whose attention is the scarce resource — software
 engineers and office workers whose day is email, chat, calendars, and code

@@ -76,7 +76,39 @@ describe("deviceAccess", () => {
     expect(deviceAccess("PUT", "/admin/sending")).toMatchObject({ kind: "deny" });
     expect(deviceAccess("GET", "/admin/sending")).toEqual({ kind: "scope", scope: "read" });
     expect(deviceAccess("POST", "/resolutions/act-1/trash")).toMatchObject({ kind: "deny" });
-    expect(deviceAccess("POST", "/resolutions/act-1/restore")).toMatchObject({ kind: "deny" });
+    // Taking one back out of Trash, or keeping it, writes no policy.
+    expect(deviceAccess("POST", "/resolutions/act-1/restore")).toEqual({
+      kind: "scope",
+      scope: "settings",
+    });
+    expect(deviceAccess("POST", "/resolutions/act-1/keep")).toEqual({
+      kind: "scope",
+      scope: "capture",
+    });
+  });
+
+  it("lets a device do the Queue's goal lifecycle and the Digest's triage", () => {
+    for (const [method, path] of [
+      ["POST", "/goals/goal-1/focus"],
+      ["POST", "/goals/goal-1/prune"],
+      ["POST", "/goals/goal-1/done"],
+      ["DELETE", "/goals/goal-1/focus"],
+      ["DELETE", "/goals/goal-1"],
+      ["POST", "/digest/dismiss"],
+      ["POST", "/digest/read"],
+      ["POST", "/digest/sig-1/unfile"],
+      ["POST", "/signals/sig-1/acknowledge"],
+      ["POST", "/signals/sig-1/undo"],
+    ] as const) {
+      expect(deviceAccess(method, path)).toEqual({ kind: "scope", scope: "capture" });
+    }
+    expect(deviceAccess("POST", "/digest/summarize")).toEqual({
+      kind: "scope",
+      scope: "render",
+    });
+    for (const path of ["/directions", "/directions/reload", "/directions/preview"]) {
+      expect(deviceAccess("POST", path)).toEqual({ kind: "scope", scope: "settings" });
+    }
   });
 
   it("lets a device read the operator's data but never manage devices", () => {

@@ -170,9 +170,19 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
   ) {
     return { kind: "scope", scope: "capture" };
   }
+  // One-step acknowledge, and undo (which the route refuses once a reply has
+  // gone out), are capture: the phone is marking its own reading, not policy.
+  if (m === "POST" && /^\/signals\/[^/]+\/(acknowledge|undo)$/.test(path)) {
+    return { kind: "scope", scope: "capture" };
+  }
 
-  // Creating a Direction, reloading the set from disk, and the dry-run preview:
-  // policy authoring, the same scope that already governs updating one.
+  // Re-matching stored signals after the Directions change is policy work.
+  if (m === "POST" && path === "/signals/reprocess") {
+    return { kind: "scope", scope: "settings" };
+  }
+
+  // Authoring a Direction, reloading the set, or a dry run are policy work and
+  // need the same permission as editing one (PUT/DELETE below).
   if (
     m === "POST" &&
     (path === "/directions" || path === "/directions/reload" || path === "/directions/preview")
@@ -180,16 +190,12 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     return { kind: "scope", scope: "settings" };
   }
 
-  // One-step acknowledge and undoing a reclassification are capture; re-matching
-  // stored signals after the Directions change is policy work (settings).
-  if (m === "POST" && path === "/signals/reprocess") {
+  // Taking a message back out of Trash and answering "keep this one" change no
+  // policy and send nothing. Moving mail to Trash stays the operator's alone.
+  if (m === "POST" && /^\/resolutions\/[^/]+\/restore$/.test(path)) {
     return { kind: "scope", scope: "settings" };
   }
-  if (
-    m === "POST" &&
-    path.startsWith("/signals/") &&
-    (path.endsWith("/acknowledge") || path.endsWith("/undo"))
-  ) {
+  if (m === "POST" && /^\/resolutions\/[^/]+\/keep$/.test(path)) {
     return { kind: "scope", scope: "capture" };
   }
 
@@ -203,7 +209,8 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
   }
 
   // Turning automatic sends or mailbox writes on, and moving mail to Trash, are
-  // the operator's alone: no device scope grants them.
+  // the operator's alone: no device scope grants them. The restore/keep writes
+  // above are the only exceptions; anything else under /resolutions is refused.
   if (m !== "GET" && (path === "/admin/sending" || path.startsWith("/resolutions"))) {
     return {
       kind: "deny",

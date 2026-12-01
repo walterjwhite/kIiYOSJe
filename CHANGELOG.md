@@ -9,6 +9,17 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Android: a card with more actions than fit one row (a goal's six, a signal's
+  six) drew the last label one letter per line and stretched the card around an
+  empty column. Actions now wrap onto a second line, so every label stays readable
+  and each card is only as tall as its content.
+- Android: Model Trace's stat cards scrolled sideways, so half of them sat off the
+  screen edge with nothing showing there were more. They now pair across the width,
+  the way the extension's row wraps, so all six are visible at once.
+- Android: the Digest Overview's title wrapped mid-word ("Overv / iew") because the
+  screen's actions shared the top bar with it. A screen's actions now sit in their own
+  horizontally scrollable row under the bar, so the title stays on one line, and a
+  title too long for the width is ellipsized instead of wrapped.
 - The extension no longer sends its bearer token to a `mind.serverUrl` that
   came from workspace settings: a committed `.vscode/settings.json` could
   previously redirect every authenticated request — including the `/health`
@@ -28,6 +39,37 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Android: the app follows the system's light/dark setting. The light theme is
+  unchanged; the dark theme uses the editor's dark panel colours, lightens the
+  accent and Model Trace's graph edges so they keep their contrast, and sets the
+  window and system-bar icons to match.
+- Android: Model Trace now follows the editor's screen instead of a flat list of
+  cards — the same range segments, the row of stat cards (signals processed, used a
+  model, no model call, model calls, failed calls, average latency), the step → model
+  → outcome graph with per-edge counts, then the model calls and processed signals.
+  Outcomes linked to a goal are named by the goal's title ("Goal · …"), and a
+  "Running now" list shows each model call in flight with its elapsed seconds, so a
+  call is visible before it finishes; the screen reloads while calls are running and
+  goes quiet when they end. Panels across the app use the editor's flat bordered
+  surface and section rule, and a screen's actions sit in their own row so a long
+  title is never squeezed.
+- The Android client reaches parity with the VS Code extension instead of being a
+  Queue-only shell: the Map, all five Digest sections (including filed reasons,
+  restore/dismiss and "restore all"/"dismiss all"), Signals with the same fields and
+  filters, Directions editing and preview, Learnings, Analytics with the coverage
+  curve, Activity, Journal, System Events, Model Trace and Settings are all built.
+  The Queue shows the same Focus/Later/Needs-a-look/Prune groups and counts, takes
+  live updates from `/stream/events` while in front, falls back to a 30 s refresh, and
+  keeps the last queue for an honest offline view; writes are refused offline. A
+  permission the token lacks hides its controls with a one-line explanation, a
+  refused request shows the server's own wording, and a revoked token clears the
+  session, its cached queue and its Keystore key and returns the app to pairing.
+  Unpairing does the same. Anything editor-only (proposal Accept/Reject, moving
+  mail to Trash, pausing sends, revoking devices) stays read-only or absent.
+- The device access table also lets a paired device restore a resolved signal from
+  Trash (`settings`) and answer "keep this one" (`capture`); the goal, Digest,
+  Direction, acknowledge and reprocess mappings are recorded under Changed. Signal
+  ingress, moving mail to Trash and `PUT /admin/sending` remain denied to devices.
 - Digest date/age filtering: `GET /digest` accepts the same `range`/`since`/`until`
   window as `/signals`, applied to Filed and New signals; the response reports
   `filedTotal` so the UI says "showing newest N of M" instead of silently

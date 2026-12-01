@@ -4,9 +4,17 @@
 > Treat pairing, send approvals, and offline caching as unverified until a
 > real-device pass is done.
 
-A paired phone client for the local `mind` server: see the Queue, capture a
-thought, acknowledge a signal, and — only if the device was granted the `send`
-permission — approve or discard a drafted reply. Pairing is the only setup.
+A paired phone client for the local `mind` server, covering the same areas as
+the VS Code extension: the Queue, the Map, all five Digest sections, Signals,
+Directions, Learnings, Analytics, Activity, the Journal, the Developer views and
+Settings. Pairing is the only setup, and every area is one tap from the list the
+app opens on.
+
+The phone is a reader and a triage surface, not a second editor. It uses the
+same endpoints and shows the same numbers and wording; anything the token was
+not granted is hidden with one line saying so, and what stays editor-only
+(Accept/Reject on a proposal, moving mail to Trash, pausing sends, revoking a
+device) is shown read-only or not at all.
 
 This is deliberately not a second inbox. It shares the server's Queue, Journal,
 settings and Directions; the server remains the single source of truth. The last
@@ -50,6 +58,47 @@ Revoke the phone from the same Devices screen; it is locked out on its next
 request while every other client keeps working. Unpairing in the app only
 forgets the token locally — revoke on the server too.
 
+## Screens
+
+The app opens on a list of every area the VS Code sidebar has, in the same
+order, with the Digest sections and the Developer pair grouped as they are
+there. Tapping a row opens it; back returns to the list, and the open area
+survives rotation and process death. Every area is built, and every screen
+follows the same rules: a control the token cannot use is hidden with a line
+saying which permission is missing, and a refused request is shown in the
+server's own words.
+
+| Area                                 | What the phone does                                                                                                                                                                                                                                                                                     | Permission it uses                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Queue                                | Focus / Later / Needs a look / Prune groups and counts, live updates from `/stream/events` while in front (30 s fallback), approvals, acknowledge, capture a thought, create and open goals                                                                                                             | `read`; `capture` for goals, thoughts and review writes; `send` for approve and discard |
+| Map                                  | Unlinked signals, assign one to a goal, pending mail moves                                                                                                                                                                                                                                              | `read`; `settings` to assign                                                            |
+| Digest — Overview                    | Counts per section, today's summary, dismiss all time-sensitive, restore all / dismiss all removed                                                                                                                                                                                                      | `read`; `render` for the summary; `capture` to dismiss; `settings` to restore           |
+| Digest — Time-sensitive, New signals | Rows open the signal; acknowledge, mark read, unfile, dismiss                                                                                                                                                                                                                                           | `read`; `capture` for the writes                                                        |
+| Digest — Filed and Removed           | Why a row was filed (matched interest, muted topic), restore or clear a removal                                                                                                                                                                                                                         | `read`; `settings` to restore                                                           |
+| Signals                              | Range filter, the same fields as the editor (channel, sender, subject, summary, disposition, Direction, received), display flags honoured; detail reclassifies, links/unlinks a goal, acknowledges, undoes, marks reviewed                                                                              | `read`; `capture` for acknowledge/undo/reviewed; `settings` for reclassify and link     |
+| Directions                           | Every authored Direction, enabled state, the file it came from, sample and override counts; enable, edit the YAML, preview, create                                                                                                                                                                      | `read`; `settings` for the writes                                                       |
+| Learnings                            | Notes and suggestions, reclassification history, proposal insights                                                                                                                                                                                                                                      | `read`; Accept and Reject stay in the editor                                            |
+| Activity, Journal                    | Weekly files and their notes; add a journal note                                                                                                                                                                                                                                                        | `read`; `capture` to add a note                                                         |
+| Analytics                            | The same `/metrics` numbers and the weekly coverage curve, with the editor's explanation                                                                                                                                                                                                                | `read`                                                                                  |
+| System Events, Model Trace           | System Events: the raw event log. Model Trace: the editor's screen — the same range segments, stat cards, the step → model → outcome graph (goal-linked outcomes named by title), a "Running now" list with elapsed seconds, then the model calls and processed signals, with no prompt or message text | `read`                                                                                  |
+| Settings                             | Server status, sending state (read-only), AI provider, quiet period and days (editable), signal display flags (editable), focus and triage limits                                                                                                                                                       | `read`; `settings` to edit                                                              |
+| Devices                              | This phone's name and permissions, unpair; listing, re-scoping and revoking stay in the editor                                                                                                                                                                                                          | none beyond the session                                                                 |
+
+A control the token cannot use is hidden, with one line saying which permission
+is missing and where to grant it, rather than left in place to fail on tap. A
+403 is shown in the server's own words ("device 'Pixel' does not have the
+'send' permission"). A 401 means the phone was revoked or its token is no
+longer known: the app clears the session, its cached queue and its Keystore key,
+and returns to pairing with that explanation, never with the token.
+
+With no reachable server the Queue is shown from the cache with its age, and
+every write is refused with "The server cannot be reached" rather than queued.
+The app opens its event stream only while it is in the foreground; the same
+screen also refreshes on return and on pull, so nothing polls in the background.
+
+Nothing logs the token, a message body, a draft, or a sender. The only thing kept
+on disk beyond the session is the last queue payload, for the offline view.
+
 ## Building
 
 Open `android/` in Android Studio (Ladybug or newer), or with JDK 17+. The
@@ -83,8 +132,11 @@ The APK lands in `app/build/outputs/apk/debug/`. Minimum SDK 26, target SDK 37.
 The Gradle and Compose versions are pinned in `build.gradle.kts`; update them
 together when the toolchain moves.
 
-Unit tests cover what the phone does with a payload — parsing the Queue and the
-pairing response — and run on the JVM, so they need no device:
+Unit tests cover what the phone does with every payload it reads — queue, goals,
+digest, signals, directions, learnings, metrics and coverage, activity, events,
+trace, settings, resolutions, summary and preview — plus the pairing response and
+the client's HTTP and streaming behaviour. They run on the JVM, so they need no
+device:
 
 ```bash
 ./gradlew :app:testDebugUnitTest
@@ -126,8 +178,11 @@ every call and the server enforces the granted scopes on each route. It is not
 logged, and the app's backup is disabled so it does not ride along to cloud
 backup.
 
-## What is not here yet
+## What is not here
 
+- Editor-only actions: Accept/Reject on a proposal, moving mail to Trash,
+  pausing or resuming sends, and revoking a device. They stay in VS Code; the
+  phone shows their state read-only or leaves them out.
 - Audio brief playback, dictation and offline write queues (PLAN.md Appendix A §2).
 - Revoking another device from the phone: device management is master-token
   only, so a lost phone cannot revoke the editor.

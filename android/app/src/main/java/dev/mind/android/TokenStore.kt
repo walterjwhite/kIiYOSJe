@@ -16,7 +16,10 @@ data class Session(
     val token: String,
     val scopes: Set<String>,
     val deviceName: String,
-)
+) {
+    /** What the phone offers is decided from these; the server still enforces them. */
+    val grants: Grants get() = Grants.of(scopes)
+}
 
 /**
  * Local session storage.
@@ -63,6 +66,11 @@ class TokenStore(context: Context) {
 
     fun clear() {
         prefs.edit { clear() }
+        // The token is gone either way, but removing the key too means no
+        // ciphertext or key material outlives the pairing on this phone.
+        runCatching {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
+        }
     }
 
     fun cacheQueue(json: String) {
