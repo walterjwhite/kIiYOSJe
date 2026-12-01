@@ -70,7 +70,7 @@ within the limits you set. See [STATUS.md](STATUS.md) for what is built and veri
 [PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
 project is betting on. The server is the one source of truth; the VS Code extension
 is the only supported client; an experimental Android client lives in [`android/`](android/).
-It is not actively developed, has never been run on a device, and is not part of the demo.
+It is not actively developed, has only been run on one Pixel 6, and is not part of the demo.
 
 mind is built for people whose attention is the scarce resource — software
 engineers and office workers whose day is email, chat, calendars, and code
