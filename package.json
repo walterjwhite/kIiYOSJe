@@ -23,6 +23,7 @@
     "migrate": "npm run migrate --workspace=packages/core",
     "demo:seed": "npm run build --workspace=packages/demo-data --if-present && node packages/demo-data/dist/cli.js seed",
     "demo:reset": "node packages/demo-data/dist/cli.js reset",
+    "demo:signal-remove": "npm run build --workspace=packages/demo-data --if-present && node packages/demo-data/dist/cli.js signal-remove",
     "demo:summary": "node packages/demo-data/dist/cli.js summary",
     "demo:snapshot": "npm run build --workspace=packages/demo-data --if-present && node packages/demo-data/dist/cli.js snapshot",
     "demo:restore": "npm run build --workspace=packages/demo-data --if-present && node packages/demo-data/dist/cli.js restore",

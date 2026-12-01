@@ -9,6 +9,11 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- `demo:serve`, `demo:seed`, and `mind demo` wrote their nightly Activity
+  sections into the operator's real `~/.data/mind/activity`: Activity files are
+  notes and normally live outside the data dir, so the demo's data-dir isolation
+  never covered them. The demo now points `MIND_ACTIVITY_DIR` at
+  `<data dir>/demo/activity` (`MIND_ACTIVITY_DIR` still overrides it).
 - Android: a card with more actions than fit one row (a goal's six, a signal's
   six) drew the last label one letter per line and stretched the card around an
   empty column. Actions now wrap onto a second line, so every label stays readable
@@ -39,6 +44,12 @@ versions while the project is `0.x`).
 
 ### Added
 
+- `npm run demo:signal-remove` deletes a bad signal from the demo database — a
+  probe or fixture posted by mistake — by id, dedupe key, or `--sender <address>`
+  for every signal from one sender. It removes the signal with its actions, its
+  events, and its Queue order/plan entries, so counts read as if it never
+  arrived; the API has no delete-signal route, so this is the demo-side way to
+  take one back out. A Thought the signal was filed into is left in place.
 - Android: the app follows the system's light/dark setting. The light theme is
   unchanged; the dark theme uses the editor's dark panel colours, lightens the
   accent and Model Trace's graph edges so they keep their contrast, and sets the

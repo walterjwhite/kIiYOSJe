@@ -414,7 +414,14 @@ npm run demo:summary                         # what happened, and the coverage c
 npm run demo:snapshot                        # save it for demo:serve (commit packages/demo-data/snapshot/)
 npm run demo:restore                         # put the snapshot back (--force replaces an existing demo database)
 npm run demo:reset                           # wipe the demo database
+npm run demo:signal-remove -- --sender live-check@example.test   # delete a bad signal
 ```
+
+`demo:signal-remove` takes a signal id or dedupe key, or `--sender <address>` for
+every signal from one sender, and deletes the signal with its proposed actions, its
+events, and its Queue order/plan entries — for a probe or a fixture posted into the
+demo by mistake. The API has no delete-signal route, so this is the only way to take
+one back out; a Thought it was filed into is left in place (close that goal separately).
 
 Without a hosted model, use local Ollama (`ollama pull qwen2.5:3b-instruct`, about 2 GB,
 once) and leave out `MIND_DEMO_AI`; expect the seed to take much longer and to classify
@@ -427,7 +434,8 @@ signal text to a cloud provider you did not choose. Cerebras is opt-in for exact
 reason: the signals are synthetic, but it is a cloud provider. To use another provider,
 edit `<data dir>/demo/config/ai.yml` or set `MIND_AI_CONFIG` to any other `ai.yml`.
 The demo also gets its own data dir at `<data dir>/demo/` — database,
-`status.json`, snapshots, and backups — and config dir at
+`status.json`, snapshots, backups, and the nightly Activity files (which
+normally live outside the data dir, in `~/.data/mind/activity`) — and config dir at
 `<data dir>/demo/config/` (its own API token, `sensitive.yml`, and settings),
 so it never reads your real config, shares your production token, or mixes
 state with the real server — set `MIND_DATA_DIR`/`MIND_CONFIG_DIR` to point

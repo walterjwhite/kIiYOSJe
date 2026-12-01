@@ -81,6 +81,10 @@ export function useDemoDataDir(): string {
   }
 
   process.env["MIND_DATA_DIR"] = dir;
+  // Activity files are notes, so activityDir() keeps them outside dataDir()
+  // (`~/.data/mind/activity` by default). Untouched, the demo's nightly
+  // sections would land in the operator's real activity notes.
+  process.env["MIND_ACTIVITY_DIR"] ??= join(dir, "activity");
   dataDirApplied = true;
   return dir;
 }
