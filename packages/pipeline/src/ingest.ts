@@ -32,6 +32,7 @@ import {
   decideSignal,
   draftReply,
   linkGoal,
+  linkWorkContext,
   reconcileCommitment,
   recordSignal,
 } from "./ingest-phases.js";
@@ -192,6 +193,9 @@ export async function ingest(
 
   // ── 6b. Auto-link to a Goal ──────────────────────────────────────────────
   await linkGoal(ctx);
+
+  // ── 6c. Work-context link (CI/build signals → the Goal or PR they belong to)
+  linkWorkContext(ctx);
 
   const {
     classifierOut,

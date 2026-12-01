@@ -60,6 +60,7 @@ import { claimSend, markSendFailed, markSent } from "./send-intent.js";
 import { findSensitiveTopics } from "./sensitive.js";
 import { transform } from "./transform.js";
 import { shouldFile } from "./triage.js";
+import { linkWorkSignal } from "./work-link.js";
 
 /**
  * Sections 4–4e: the classifier call (or its stand-ins), the grounded
@@ -759,6 +760,36 @@ export async function linkGoal(ctx: IngestContext): Promise<void> {
   } else if (queued) {
     aiSkipped["link"] = "auto-link is turned off";
   }
+}
+
+/**
+ * Section 6c: work-context linking (ci-failure-linking spec). After the
+ * model link step, a deterministic pass extracts repo/branch/workflow/PR
+ * context from the stored signal and ties it to the Goal or PR it belongs
+ * to — an exact `pr:`/`issue:` key auto-links (under the same autolink
+ * switch), anything weaker becomes a `signal.link_suggested` event for the
+ * operator to confirm or dismiss. No model call, no stored columns.
+ */
+export function linkWorkContext(ctx: IngestContext): void {
+  const { db, signal, signalId, normalizedBody } = ctx;
+  const queued =
+    ctx.disposition === "promoted" || ctx.disposition === "escalated" || ctx.actionId !== null;
+  if (!queued || ctx.injection) return;
+
+  const stored = db
+    .select({ thoughtId: signals.thoughtId })
+    .from(signals)
+    .where(eq(signals.id, signalId))
+    .get();
+  linkWorkSignal(db, {
+    id: signalId,
+    adapter: signal.adapter,
+    threadId: signal.threadId ?? null,
+    dedupeKey: ctx.key,
+    subject: signal.subject ?? null,
+    body: normalizedBody,
+    thoughtId: stored?.thoughtId ?? null,
+  });
 }
 
 function buildThoughtTitle(classifierOut: ClassifierOutput, sender: string): string {
