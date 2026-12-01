@@ -391,7 +391,8 @@ private fun GoalCard(
             }
             TextButton(onClick = { onOpen(goal.id) }) { Text("Open") }
             if (grants.canCapture) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Six labels do not fit one phone row; ActionRow wraps the rest.
+                ActionRow {
                     TextButton(
                         onClick = {
                             scope.write(onRejected, onNotice, onChanged) {

@@ -249,10 +249,7 @@ fun SignalDetailScreen(
             }
 
             item(key = "actions") {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
+                ActionRow(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     if (grants.canCapture) {
                         TextButton(onClick = { act { client.acknowledge(signal.id) } }) {
                             Text("Acknowledge")

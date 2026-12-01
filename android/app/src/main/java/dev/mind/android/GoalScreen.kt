@@ -149,10 +149,7 @@ fun GoalScreen(
 
             if (grants.canCapture) {
                 item(key = "actions") {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
+                    ActionRow(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         TextButton(onClick = { showRename = true }) { Text("Rename") }
                         TextButton(onClick = { showDates = true }) { Text("Dates") }
                         TextButton(

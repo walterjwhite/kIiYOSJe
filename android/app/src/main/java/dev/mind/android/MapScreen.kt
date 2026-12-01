@@ -164,7 +164,7 @@ fun MapScreen(
                             }
                             Text(item.summary, style = MaterialTheme.typography.bodySmall)
                             Text(item.bucket, style = MaterialTheme.typography.labelSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            ActionRow {
                                 TextButton(onClick = { assignSignal = item.signalId }) { Text("Assign to goal…") }
                                 TextButton(onClick = { openSignal = item.signalId }) { Text("View signal") }
                                 if (grants.canSend && item.type == "reply" && item.actionId != null) {

@@ -104,7 +104,7 @@ fun DirectionsScreen(
                                 Text(if (current.enabled) "Disable" else "Enable")
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ActionRow {
                             if (grants.canChangeSettings) {
                                 TextButton(onClick = { editing = DirectionEdit.Name }) { Text("Name") }
                                 TextButton(onClick = { picker = DirectionPicker.ScopeKind }) { Text("Scope kind") }
@@ -114,7 +114,7 @@ fun DirectionsScreen(
                                 TextButton(onClick = { editing = DirectionEdit.Confidence }) { Text("Confidence") }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ActionRow {
                             if (grants.canChangeSettings) {
                                 TextButton(onClick = { editing = DirectionEdit.Standard }) { Text("Guidance") }
                                 TextButton(onClick = { editing = DirectionEdit.MatchPrompt }) { Text("Match prompt") }
@@ -122,7 +122,7 @@ fun DirectionsScreen(
                                 TextButton(onClick = { editing = DirectionEdit.TransformPrompt }) { Text("Transform prompt") }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ActionRow {
                             TextButton(
                                 enabled = grants.canChangeSettings,
                                 onClick = {
@@ -404,7 +404,7 @@ private fun NewDirectionDialog(
                     label = { Text("Name") },
                     singleLine = true,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                ActionRow {
                     TextButton(onClick = { picker = DirectionPicker.ScopeKind }) {
                         Text("Scope: $scopeKind")
                     }

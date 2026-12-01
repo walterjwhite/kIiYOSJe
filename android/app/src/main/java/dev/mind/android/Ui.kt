@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -226,6 +229,26 @@ fun SectionTitle(text: String) {
             )
         }
     }
+}
+
+/**
+ * A row of actions that wraps instead of squeezing. A plain Row hands the last
+ * buttons whatever width is left, so a screen with six actions drew its final
+ * label one letter per line and stretched the card around the empty column.
+ * FlowRow moves the overflow to the next line, so every label stays readable.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ActionRow(
+    modifier: Modifier = Modifier,
+    content: @Composable FlowRowScope.() -> Unit,
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        content = content,
+    )
 }
 
 /**

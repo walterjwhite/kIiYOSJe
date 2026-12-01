@@ -9,6 +9,10 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- Android: a card with more actions than fit one row (a goal's six, a signal's
+  six) drew the last label one letter per line and stretched the card around an
+  empty column. Actions now wrap onto a second line, so every label stays readable
+  and each card is only as tall as its content.
 - Android: Model Trace's stat cards scrolled sideways, so half of them sat off the
   screen edge with nothing showing there were more. They now pair across the width,
   the way the extension's row wraps, so all six are visible at once.
