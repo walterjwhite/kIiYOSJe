@@ -30,8 +30,18 @@ import {
   thoughts,
 } from "@mind/core";
 import type { AdapterRegistry } from "@mind/pipeline";
-import { acknowledgeSignal, ingest, matchSignal, moveSignalToTrash } from "@mind/pipeline";
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import {
+  acknowledgeSignal,
+  confirmLinkSuggestion,
+  dismissLinkSuggestions,
+  extractWorkContext,
+  ingest,
+  matchSignal,
+  moveSignalToTrash,
+  pendingLinkSuggestions,
+  previewWorkLink,
+} from "@mind/pipeline";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { signalWindow } from "../signal-window.js";
@@ -52,6 +62,10 @@ const NewSignalSchema = z.object({
   htmlBody: z.string().optional(),
   receivedAt: z.string().datetime(),
   urgencyHint: z.number().nullable(),
+});
+
+const LinkSuggestionSchema = z.object({
+  thoughtId: z.string().min(1),
 });
 
 const ReprocessSignalsRequestSchema = z.object({
@@ -128,6 +142,124 @@ export function signalsRouter(db: Db, adapters: AdapterRegistry) {
       : db.select().from(signals).orderBy(desc(signals.receivedAt)).all();
 
     return c.json(rows);
+  });
+
+  /**
+   * GET /signals/:id — one signal with its work context (repo, branch,
+   * workflow, PR/issue key, recomputed on demand — never stored) and any
+   * pending link suggestions from the ci-failure-linking pass.
+   */
+  app.get("/:id", (c) => {
+    const { id } = c.req.param();
+    const signal = db.select().from(signals).where(eq(signals.id, id)).get();
+    if (!signal) return c.json({ error: "Not found" }, 404);
+
+    const thought = signal.thoughtId
+      ? (db
+          .select({ id: thoughts.id, title: thoughts.title, state: thoughts.state })
+          .from(thoughts)
+          .where(eq(thoughts.id, signal.thoughtId))
+          .get() ?? null)
+      : null;
+
+    return c.json({
+      signal,
+      workContext: extractWorkContext(signal.subject, signal.body),
+      linkSuggestion: pendingLinkSuggestions(db, id),
+      thought,
+    });
+  });
+
+  /**
+   * POST /signals/:id/link-suggestion — confirm a pending work-link
+   * suggestion. Re-validates that the Goal is still open, then writes the
+   * same signal.thought_linked event a manual link writes (actor "user").
+   */
+  app.post("/:id/link-suggestion", zValidator("json", LinkSuggestionSchema), (c) => {
+    const { id } = c.req.param();
+    const { thoughtId } = c.req.valid("json");
+    const signal = db.select({ id: signals.id }).from(signals).where(eq(signals.id, id)).get();
+    if (!signal) return c.json({ error: "Not found" }, 404);
+
+    const result = confirmLinkSuggestion(db, id, thoughtId);
+    if (!result.ok) return c.json({ error: result.error }, result.status);
+    return c.json({ ok: true, thoughtId });
+  });
+
+  /**
+   * DELETE /signals/:id/link-suggestion — dismiss pending suggestions, one
+   * named Goal or all of them. Writes signal.link_dismissed for Learnings.
+   */
+  app.delete("/:id/link-suggestion", async (c) => {
+    const { id } = c.req.param();
+    const signal = db.select({ id: signals.id }).from(signals).where(eq(signals.id, id)).get();
+    if (!signal) return c.json({ error: "Not found" }, 404);
+
+    let thoughtId: string | undefined;
+    try {
+      const body = (await c.req.json()) as { thoughtId?: unknown };
+      if (typeof body?.thoughtId === "string") thoughtId = body.thoughtId;
+    } catch {
+      /* no body: dismiss all pending suggestions */
+    }
+    dismissLinkSuggestions(db, id, thoughtId);
+    return c.json({ ok: true });
+  });
+
+  /**
+   * POST /signals/:id/link-preview — dry run of the work-link pass: reports
+   * what would auto-link, or the suggestions it would record, without
+   * writing anything. In the spirit of POST /directions/preview.
+   */
+  app.post("/:id/link-preview", (c) => {
+    const { id } = c.req.param();
+    const signal = db.select().from(signals).where(eq(signals.id, id)).get();
+    if (!signal) return c.json({ error: "Not found" }, 404);
+
+    const plan = previewWorkLink(db, signal);
+    if (plan.kind === "skipped") {
+      return c.json({ kind: "skipped", reason: plan.reason });
+    }
+    if (plan.kind === "linked") {
+      const goal = db
+        .select({ id: thoughts.id, title: thoughts.title })
+        .from(thoughts)
+        .where(eq(thoughts.id, plan.thoughtId))
+        .get();
+      return c.json({
+        kind: "linked",
+        thoughtId: plan.thoughtId,
+        title: goal?.title ?? null,
+        key: plan.key,
+        workContext: plan.context,
+      });
+    }
+    if (plan.kind === "none") {
+      return c.json({ kind: "none", workContext: plan.context });
+    }
+    const titles = new Map(
+      db
+        .select({ id: thoughts.id, title: thoughts.title })
+        .from(thoughts)
+        .where(
+          inArray(
+            thoughts.id,
+            plan.candidates.map((s) => s.thoughtId),
+          ),
+        )
+        .all()
+        .map((t) => [t.id, t.title]),
+    );
+    return c.json({
+      kind: "suggested",
+      workContext: plan.context,
+      suggestions: plan.candidates.map((s) => ({
+        thoughtId: s.thoughtId,
+        title: titles.get(s.thoughtId) ?? null,
+        reason: s.reason,
+        ...(s.key ? { key: s.key } : {}),
+      })),
+    });
   });
 
   // PATCH /signals/:id — reclassify to a different direction
@@ -309,6 +441,8 @@ export function signalsRouter(db: Db, adapters: AdapterRegistry) {
       commitment: thought ? parseCommitment(thought.commitment) : null,
       actions: relatedActions,
       events: relatedEvents,
+      workContext: extractWorkContext(signal.subject, signal.body),
+      linkSuggestion: pendingLinkSuggestions(db, id),
     });
   });
 
