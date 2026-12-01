@@ -4,12 +4,12 @@
 // demo-serve — start the server against the demo database.
 //
 // Points the server at <data dir>/demo/ — its own data dir (demo.db, status,
-// snapshots, backups), config dir (token, ai.yml, settings), demo directions,
-// an empty demo learnings dir, and the demo ai.yml (local Ollama) — so
-// nothing real is read or written. MIND_PORT overrides the default 8787 when
-// it is already taken; MIND_AI_CONFIG, MIND_CONFIG_DIR, MIND_DATA_DIR, and
-// the other MIND_* vars override the demo defaults the same way they do
-// everywhere else.
+// snapshots, backups), activity files, config dir (token, ai.yml, settings),
+// demo directions, an empty demo learnings dir, and the demo ai.yml (local
+// Ollama) — so nothing real is read or written. MIND_PORT overrides the
+// default 8787 when it is already taken; MIND_AI_CONFIG, MIND_CONFIG_DIR,
+// MIND_DATA_DIR, MIND_ACTIVITY_DIR, and the other MIND_* vars override the
+// demo defaults the same way they do everywhere else.
 
 import { spawn } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
@@ -28,6 +28,10 @@ process.env.MIND_ADAPTERS = "none";
 process.env.MIND_DIRECTIONS_DIR = process.env.MIND_DIRECTIONS_DIR ?? resolve("directions/demo");
 process.env.MIND_LEARNINGS_DIR = process.env.MIND_LEARNINGS_DIR ?? resolve("learnings/demo");
 process.env.MIND_CONFIG_DIR = process.env.MIND_CONFIG_DIR ?? join(DATA_DIR, "config");
+// Activity files are notes and normally sit outside the data dir
+// (~/.data/mind/activity); the demo's belong in its own data dir, or the
+// server writes nightly sections into the operator's real notes.
+process.env.MIND_ACTIVITY_DIR = process.env.MIND_ACTIVITY_DIR ?? join(DATA_DIR, "activity");
 
 // One-time carry-over for state written before the demo got its own data
 // dir: demo.db, demo-ai.yml, and demo-config/ move into the new layout.

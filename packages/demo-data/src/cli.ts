@@ -9,6 +9,10 @@
  *                                 earlier weeks while Directions are adopted, for the coverage curve
  *                                 (--no-adoption skips them and roughly a third of the model calls)
  *   mind-demo reset               Delete the demo DB
+ *   mind-demo signal-remove <id | dedupe-key> | --sender <address>
+ *                                 Delete a bad signal from the demo DB, with its actions,
+ *                                 events, and Queue order/plan entries (the API has no
+ *                                 delete-signal route)
  *   mind-demo summary             Print a per-persona metrics summary from the demo DB
  *   mind-demo snapshot            Save the seeded demo DB as the committed snapshot
  *   mind-demo restore [--force] [--exact]
@@ -24,7 +28,15 @@ import { actions, aiConfigPath, directions, signals, thoughts } from "@mind/core
 import { FALLBACK_DIRECTION_ID, weeklyCoverage } from "@mind/pipeline";
 import { sql } from "drizzle-orm";
 import { useDemoIsolation } from "./demo-config.js";
-import { ALL_PERSONAS, assertDemoDbPath, demoDbPath, resetDemoDb, seedDemo } from "./index.js";
+import {
+  ALL_PERSONAS,
+  assertDemoDbPath,
+  type DemoSignalSelector,
+  demoDbPath,
+  removeDemoSignals,
+  resetDemoDb,
+  seedDemo,
+} from "./index.js";
 import { seedOutcomeNote } from "./outcome-note.js";
 import { createSnapshot, describeAiConfig, restoreSnapshot } from "./snapshot.js";
 
@@ -103,6 +115,53 @@ switch (command) {
   case "reset": {
     resetDemoDb();
     console.log(`Removed demo database at ${demoDbPath()}`);
+    break;
+  }
+
+  case "signal-remove": {
+    const { openDb } = await import("@mind/core");
+    const demoPath = demoDbPath();
+    assertDemoDbPath(demoPath);
+
+    // `--sender <address>` for "every one of these", otherwise one signal by
+    // id or dedupe key — the id is what GET /signals and the panels show.
+    const senderAt = args.indexOf("--sender");
+    const sender = senderAt >= 0 ? (args[senderAt + 1] ?? "").trim() : "";
+    const ref = args.find(
+      (arg, i) => !arg.startsWith("--") && (senderAt < 0 || (i !== senderAt && i !== senderAt + 1)),
+    );
+    let selector: DemoSignalSelector | null = null;
+    if (senderAt >= 0) {
+      if (!sender) {
+        console.error("Usage: mind-demo signal-remove --sender <address>");
+        process.exit(1);
+      }
+      selector = { sender };
+    } else if (ref) {
+      selector = { ref };
+    }
+    if (!selector) {
+      console.error("Usage: mind-demo signal-remove <signal-id | dedupe-key> [--sender <address>]");
+      process.exit(1);
+    }
+
+    const removed = removeDemoSignals(openDb(demoPath), selector);
+    if (removed.length === 0) {
+      const what = "sender" in selector ? `sender ${selector.sender}` : `ref ${selector.ref}`;
+      console.error(`No signal in ${demoPath} matches ${what}.`);
+      process.exit(1);
+    }
+
+    console.log(`Removed ${removed.length} signal(s) from ${demoPath}`);
+    for (const r of removed) {
+      console.log(`  ${r.id}  ${r.sender}  ${r.subject ?? "(no subject)"}  (was ${r.disposition})`);
+      console.log(`    deleted ${r.actions} action(s) and ${r.events} event(s)`);
+      if (r.thoughtId) {
+        console.log(
+          `    left Thought ${r.thoughtId} in place — remove that goal separately if it was only for this signal`,
+        );
+      }
+    }
     break;
   }
 
@@ -231,6 +290,8 @@ switch (command) {
         "  mind-demo seed [persona...] [--no-adoption]   Reset and seed (default: all personas)",
         `                                Choices: ${ALL_PERSONAS.map((p) => p.id).join(", ")}`,
         "  mind-demo reset               Delete the demo database",
+        "  mind-demo signal-remove <id | dedupe-key> | --sender <address>",
+        "                                Delete a bad signal, its actions, and its events",
         "  mind-demo summary             Print a metrics summary",
         "  mind-demo snapshot            Save the seeded demo DB as the committed snapshot",
         "  mind-demo restore [--force] [--exact]   Restore the snapshot (only if the demo DB is missing)",

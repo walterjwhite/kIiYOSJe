@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const KEYS = ["MIND_CONFIG_DIR", "MIND_AI_CONFIG", "MIND_DATA_DIR", "MIND_DEMO_AI"] as const;
+const KEYS = [
+  "MIND_CONFIG_DIR",
+  "MIND_AI_CONFIG",
+  "MIND_DATA_DIR",
+  "MIND_ACTIVITY_DIR",
+  "MIND_DEMO_AI",
+] as const;
 const saved = new Map<string, string | undefined>();
 
 function isolate() {
@@ -62,6 +68,21 @@ describe("useDemoDataDir", () => {
       expect(existsSync(join(base, `demo.db${suffix}`))).toBe(false);
       expect(existsSync(join(base, "demo", `demo.db${suffix}`))).toBe(true);
     }
+  });
+
+  it("points MIND_ACTIVITY_DIR inside the demo data dir, keeping an operator choice", async () => {
+    isolate();
+    const base = process.env["MIND_DATA_DIR"] ?? "";
+    const first = await load();
+    first.useDemoDataDir();
+    expect(process.env["MIND_ACTIVITY_DIR"]).toBe(join(base, "demo", "activity"));
+
+    // Activity files normally live outside the data dir, so an explicit
+    // MIND_ACTIVITY_DIR has to win — the same override contract as the rest.
+    process.env["MIND_ACTIVITY_DIR"] = join(base, "chosen-activity");
+    const second = await load();
+    second.useDemoDataDir();
+    expect(process.env["MIND_ACTIVITY_DIR"]).toBe(join(base, "chosen-activity"));
   });
 
   it("does not move orphaned WAL sidecars when no legacy demo.db exists", async () => {

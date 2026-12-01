@@ -65,11 +65,11 @@ takes about four times as many model calls as before; `--no-adoption` (or
 
 ## Personas
 
-| Persona                              | Directions it exercises                                                                                                                                                 |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Software Engineer** (`engineer`)   | Answerable technical questions, CI noise filed as evidence rather than replied to, a paging alert against an `escalateOn` guard.                                        |
-| **Project Manager** (`pm`)           | Scheduling and status requests drafted for approval; a deliberately loosely-authored `vendor-noise` direction expected to accumulate overrides.                         |
-| **DevSecOps Engineer** (`devsecops`) | A `posture: escalate` direction for genuine security incidents; `posture: absorb, autonomy: send` directions with `escalateOn` guards on dependency and scanner alerts. |
+| Persona                              | Directions it exercises                                                                                                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Software Engineer** (`engineer`)   | Answerable technical questions, CI noise filed as evidence rather than replied to, a paging alert against an `escalateOn` guard.                                                                                                                  |
+| **Project Manager** (`pm`)           | Scheduling and status requests drafted for approval; a deliberately loosely-authored `vendor-noise` direction expected to accumulate overrides.                                                                                                   |
+| **DevSecOps Engineer** (`devsecops`) | A `posture: escalate` direction for genuine security incidents; `posture: absorb, autonomy: send` directions with `escalateOn` guards on dependency and scanner alerts.                                                                           |
 | **Engineering Manager** (`manager`)  | Approval traffic a Direction can absorb — expense reports, 1:1 scheduling, PR notifications, status deadlines — next to a skip-level request, an HR-flavoured question that must stay a Thought, and a live injection attempt the tripwire holds. |
 
 Each persona file (`src/personas/*.ts`) splits its signals into two eras:
@@ -104,6 +104,9 @@ npm run demo:seed              # reset + seed all four personas (real model call
 npm run demo:seed engineer     # seed only one persona
 npm run demo:summary           # print the aggregate numbers
 npm run demo:reset             # delete the demo database
+npx mind-demo signal-remove <id | dedupe-key> | --sender <address>
+                               # delete one bad signal, with its actions,
+                               # events, and Queue order/plan entries
 
 # serve the demo through the real HTTP API + VS Code extension
 npm run demo:serve
@@ -119,8 +122,13 @@ real mail or events into the demo database. The server applies the same lock
 whenever `MIND_DB_PATH` names `demo.db`, so a manual `mind start` against it is
 safe too — but set `MIND_RETENTION_DAYS` yourself first. `demo:serve` puts the
 demo's data dir at `<MIND_DATA_DIR>/demo` (the demo database lands in
-`<MIND_DATA_DIR>/demo/demo.db`) and its config dir at `<MIND_DATA_DIR>/demo/config`,
-and loads only the directions under `directions/demo/`.
+`<MIND_DATA_DIR>/demo/demo.db`), its Activity files at
+`<MIND_DATA_DIR>/demo/activity`, and its config dir at
+`<MIND_DATA_DIR>/demo/config`, and loads only the directions under
+`directions/demo/`.
+`signal-remove` deletes a signal from that database — the API has no
+delete-signal route, so a probe or a broken fixture posted into the demo
+otherwise stays in the Queue and every metric with it.
 `demo:seed`, `demo:reset`, and `demo:summary` resolve the same file:
 `MIND_DB_PATH` when set, else `<MIND_DATA_DIR>/demo/demo.db` — and they refuse
 any path not named `demo.db`, so they can never touch the real `mind.db`.
