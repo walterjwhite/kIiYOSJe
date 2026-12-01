@@ -26,6 +26,31 @@ What to look at, in order: the [Queue](USAGE.md#queue) (what needs you), the
 over stored signals that writes nothing), then [Signals](USAGE.md#signals) and
 [Model Trace](USAGE.md#model-trace) for why each decision happened.
 
+### How Kiro was used
+
+`.kiro/` is the build record, not scaffolding. Three cases a judge can check:
+
+- **A spec set the design, and the tasks say what shipped.** `focus-and-triage`
+  has 23 completed tasks and 3 open ones, and each open one says why (a real
+  calendar has not been read through the meeting rule). `.kiro/specs/README.md`
+  indexes all 30 specs with their task counts, and marks the four that are not
+  built — two adapter packs, and two specs whose implementation has not landed.
+- **A hook, not a habit, holds the immutable rule.** `migration-guard` fires on
+  any edit under `packages/core/migrations/` and runs
+  `node scripts/check-migrations.mjs`, which fails when an applied file changed.
+  Nine more hooks work the same way: `typecheck-on-ts-edit` runs `tsc --build`,
+  `secret-scan-on-edit` runs `scripts/check-secrets.mjs`,
+  `send-gate-tests-on-edit` runs the gate suite on a decision-path edit, and
+  `test-on-test-edit` runs vitest.
+- **Steering was binding text.** `.kiro/steering/workflow.md` is where the
+  issue-to-PR rules come from, and `agent-guard` enforces the same protected-path
+  list in `scripts/check-pr-scope.mjs`. `security.md`, `product.md`, and
+  `licensing.md` carry the constraints the code and the review checklist are held
+  to.
+
+Not captured: no hook firing appears in the demo video yet. That is listed as a gap
+in [SUBMISSION.md](SUBMISSION.md).
+
 ### Where mind deliberately differs
 
 Tools like [Inbox Zero](https://github.com/elie222/inbox-zero) already do AI rules, a
