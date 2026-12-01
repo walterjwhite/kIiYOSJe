@@ -142,6 +142,57 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     return { kind: "scope", scope: "capture" };
   }
 
+  // The Queue's goal lifecycle, which the phone's Queue drives: focus and later,
+  // prune ("still want this?"), done, and delete-after-confirm. A goal is a
+  // thought, so this matches PATCH /thoughts/:id above under the same scope.
+  if (path.startsWith("/goals/")) {
+    if (m === "POST" && /\/(focus|prune|done)$/.test(path)) {
+      return { kind: "scope", scope: "capture" };
+    }
+    // DELETE closes a goal, or takes one out of focus: /goals/:id and
+    // /goals/:id/focus.
+    if (m === "DELETE" && (/^\/goals\/[^/]+$/.test(path) || path.endsWith("/focus"))) {
+      return { kind: "scope", scope: "capture" };
+    }
+  }
+
+  // Digest housekeeping: acknowledge, mark read, unfile (back to the Map), and
+  // dismiss — all "mark a signal seen" from the phone. Regenerating the summary
+  // is the expensive one, so it asks for render, like GET /summary.
+  if (m === "POST" && path === "/digest/summarize") {
+    return { kind: "scope", scope: "render" };
+  }
+  if (
+    m === "POST" &&
+    (path === "/digest/dismiss" ||
+      path === "/digest/read" ||
+      /^\/digest\/[^/]+\/unfile$/.test(path))
+  ) {
+    return { kind: "scope", scope: "capture" };
+  }
+
+  // Creating a Direction, reloading the set from disk, and the dry-run preview:
+  // policy authoring, the same scope that already governs updating one.
+  if (
+    m === "POST" &&
+    (path === "/directions" || path === "/directions/reload" || path === "/directions/preview")
+  ) {
+    return { kind: "scope", scope: "settings" };
+  }
+
+  // One-step acknowledge and undoing a reclassification are capture; re-matching
+  // stored signals after the Directions change is policy work (settings).
+  if (m === "POST" && path === "/signals/reprocess") {
+    return { kind: "scope", scope: "settings" };
+  }
+  if (
+    m === "POST" &&
+    path.startsWith("/signals/") &&
+    (path.endsWith("/acknowledge") || path.endsWith("/undo"))
+  ) {
+    return { kind: "scope", scope: "capture" };
+  }
+
   // Anything that decides an outbound action needs the send scope, including
   // editing a draft: an edit is part of authorizing the send.
   if (

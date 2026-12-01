@@ -71,6 +71,16 @@ versions while the project is `0.x`).
   deadlines) plus an HR-flavoured live signal and an injection attempt. Its four
   Directions live under `directions/demo/manager/`.
 
+### Changed
+
+- Paired devices can now do the editor's everyday work instead of answering 403:
+  the Queue's goal lifecycle (focus/later, prune, done, delete) and one-step
+  signal acknowledge/undo are `capture`; Digest read, dismiss and unfile are
+  `capture`, and regenerating the summary is `render`; creating, reloading and
+  previewing a Direction, and re-matching stored signals, are `settings`. Signal
+  ingress, `/admin/sending`, `/resolutions` and device management stay closed to
+  devices (#88).
+
 ## [0.0.1] - 2026-11-30
 
 ### Added
