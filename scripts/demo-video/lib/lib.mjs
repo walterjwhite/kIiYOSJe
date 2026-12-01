@@ -39,7 +39,14 @@ export function loadProject(shotsPath) {
     ...(project.settings ?? {}),
     voice: { ...DEFAULT_SETTINGS.voice, ...(project.settings?.voice ?? {}) },
   };
-  return { project, settings, shots: project.shots };
+  // A shot with a "pending" reason has no recording yet. It stays in shots.json
+  // so the beat is not lost, but it is not in the cut: the video must not
+  // narrate a screen nobody has filmed.
+  const all = project.shots;
+  const pending = all.filter((shot) => typeof shot.pending === "string" && shot.pending.length > 0);
+  const shots = all.filter((shot) => !pending.includes(shot));
+  for (const shot of pending) console.warn(`pending ${shot.id}: not in this cut — ${shot.pending}`);
+  return { project, settings, shots, pending };
 }
 
 /** Seconds of speech per shot id, or {} when narration has not been rendered yet. */

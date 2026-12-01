@@ -6,6 +6,7 @@ function bucket(weekStart: string, over: Partial<CoverageReportLike["buckets"][n
     weekStart,
     signals: 10,
     absorbed: 5,
+    absorbedDigest: 2,
     absorbedUnanswered: 1,
     absorbRate: 0.5,
     thoughts: 5,
@@ -27,6 +28,7 @@ const report: CoverageReportLike = {
   totals: {
     signals: 20,
     absorbed: 9,
+    absorbedDigest: 3,
     absorbedUnanswered: 2,
     absorbRate: 0.45,
     thoughts: 10,
@@ -46,8 +48,8 @@ describe("pct", () => {
 describe("coverageMarkdown", () => {
   it("lists only weeks that had signals and marks weeks meeting the target", () => {
     const md = coverageMarkdown(report);
-    expect(md).toContain("| 2026-11-09 | 1 | 10 | 2 | 20% |");
-    expect(md).toContain("| 2026-11-23 | 4 | 10 | 7 | 70% ✓ |");
+    expect(md).toContain("| 2026-11-09 | 1 | 10 | 2 | 2 | 20% |");
+    expect(md).toContain("| 2026-11-23 | 4 | 10 | 7 | 2 | 70% ✓ |");
     expect(md).not.toContain("2026-11-16");
     expect(md).toContain("1 week(s) in the window had no signals");
   });
@@ -57,6 +59,14 @@ describe("coverageMarkdown", () => {
     expect(md).toContain("**45%**");
     expect(md).toContain("target 60%");
     expect(md).toContain("12 signals matched no authored Direction");
+  });
+
+  it("puts digest-filed signals in their own column and in the totals", () => {
+    const md = coverageMarkdown(report);
+    expect(md).toContain("| Digest-filed |");
+    expect(md).toContain(
+      "Of the 9 absorbed, 3 were filed by a digest-posture Direction and never answered; the other 6 were answered.",
+    );
   });
 
   it("says so when the window is empty", () => {

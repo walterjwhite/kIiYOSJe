@@ -7,8 +7,31 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Changed
+
+- `mind coverage` prints a **Digest-filed** column and a line under the table:
+  the part of `absorbed` that a `digest`-posture Direction filed instead of a
+  reply answering it. Filed and answered signals were one number, so a Direction
+  that files notifications read the same as one that answers senders. The absorb
+  rate itself is unchanged and the published curve in `RESULTS.md` is not
+  recomputed; `RESULTS.md` now also dates the second, post-change series.
+- The submission's evidence is inside the repository rather than only in the
+  local `.git` directory: `docs/commit-map.txt` is the old-to-new hash map from
+  the 2026-11-27 identity rewrite, and `docs/agent-prs.md` lists all 35
+  `ai-generated` pull requests by number, merge time, size and review state.
+- The demo video does not narrate a screen nobody filmed. A shot with a `pending`
+  reason in `shots.json` (the Kiro-loop beat, 10b-kiro) is left out of the cut
+  instead of being covered by a slate, and the paused-send shot no longer claims a
+  refusal that is not on screen.
+
 ### Fixed
 
+- The Android client's status was described three ways: the README said it had
+  "only been run on one Pixel 6" and was "not actively developed", while
+  `STATUS.md`, `DEMO_VIDEO.md` and `android/README.md` said it had never run on a
+  device — and #80 had just merged full parity. Every page now says the same
+  thing: parity on 2026-11-30, CI lint, unit tests and a debug APK, no device run
+  yet, not in the demo.
 - `demo:serve`, `demo:seed`, and `mind demo` wrote their nightly Activity
   sections into the operator's real `~/.data/mind/activity`: Activity files are
   notes and normally live outside the data dir, so the demo's data-dir isolation

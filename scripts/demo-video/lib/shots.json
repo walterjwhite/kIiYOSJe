@@ -368,8 +368,8 @@
       "id": "07b-gate",
       "duration": "auto",
       "open": "mind: Open Queue",
-      "caption": "A send refused by a gate",
-      "narration": "Approve is the only way a reply leaves, and even Approve can be refused. Sends are paused here: the draft still opens and reads the same, but nothing goes out. That refusal is a gate in the code, not a matter of the model behaving well.",
+      "caption": "Sends paused: approval is not the only gate",
+      "narration": "Approve is the one place a reply leaves, and it is not enough on its own. Sending is paused here: the pause notice appears in the status bar, and the draft still opens and reads exactly the same, with nothing else on screen changed. The pause is checked in the send path, ahead of your approval, so the two are separate decisions.",
       "steps": [
         {
           "at": 0,
@@ -574,6 +574,7 @@
     {
       "id": "10b-kiro",
       "duration": "auto",
+      "pending": "not recorded yet: a Kiro session editing an applied migration, migration-guard refusing it, the new migration in the diff, and the task list moving. The narration is written for that clip and is left out of the cut until the clip exists.",
       "caption": "The Kiro loop: a spec, a task, a hook, the diff",
       "narration": "The build itself is in the repository: a spec under dot kiro specs, its task list, and a hook that fires when a file is edited. Here an edit to an applied migration stops at the migration guard, and the diff shows the new migration that was written instead. The task list moves with it.",
       "maskEmails": false

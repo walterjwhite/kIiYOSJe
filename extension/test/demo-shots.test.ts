@@ -14,7 +14,14 @@ const shotsFile = join(
 );
 const project = JSON.parse(readFileSync(shotsFile, "utf8")) as {
   settings: { captions?: string };
-  shots: Array<{ id: string; narration: string; steps?: unknown[]; card?: boolean; open?: string }>;
+  shots: Array<{
+    id: string;
+    narration: string;
+    steps?: unknown[];
+    card?: boolean;
+    open?: string;
+    pending?: string;
+  }>;
 };
 /** The same estimate pass 2 uses before narration is rendered. */
 const WORDS_PER_SECOND = 2.5;
@@ -48,5 +55,15 @@ describe("demo video shots", () => {
       (s.steps ?? []).filter((st) => (st as { do: string }).do === "click"),
     );
     expect(JSON.stringify(clicks)).not.toMatch(/approve|send/i);
+  });
+
+  // A shot with no recording is left out of the cut by lib.mjs, so the video
+  // never narrates a screen nobody filmed. Say what still has to be captured.
+  it("keeps an unrecorded shot out of the cut rather than narrating a slate", () => {
+    for (const shot of project.shots.filter((s) => s.pending)) {
+      expect(shot.pending).toMatch(/not recorded/i);
+      expect(shot.steps).toBeUndefined();
+      expect(shot.open).toBeUndefined();
+    }
   });
 });

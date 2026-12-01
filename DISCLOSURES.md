@@ -50,8 +50,20 @@ Two things came before `main`, and both belong to the operator.
    is `3daa0d0` (2026-11-18, "sync"), tagged `mind-parity-baseline-2026-11-18`;
    `d0c7f53` ("Match monorepo extension recovery and token defaults") is tagged
    `mind-parity-v2-2026-11-18`. `git log --all --oneline` shows both histories.
-   Every commit in both is dated 2026-11-14 or later, so nothing predates the
-   submission window (Oct 30, 2026).
+   Both tags are pushed, so the prototype travels with a clone:
+   `git ls-remote --tags` lists `mind-parity-baseline-2026-11-18` (tag object
+   `00c4914`, commit `3daa0d0`) and `mind-parity-v2-2026-11-18` (tag object
+   `66eecec`, commit `d0c7f53`). Every commit in both is dated 2026-11-14 or
+   later, so nothing predates the submission window (Oct 30, 2026).
+
+   **The port kept the prototype's author dates.** `main`'s first commits are
+   dated 2026-11-14 at 10:19, 11:05, 11:25, 11:41 and 12:44 and 2026-11-16 at
+   05:44 — the same minutes as the prototype — and the per-day commit counts are
+   identical, because each commit was replayed with the date it was originally
+   written. The dates are when the work happened, not when it was moved into
+   this repository; the tags above carry the original objects at the same dates.
+   Two repositories with matching timestamps are the point of the disclosure,
+   not a backdated history.
 2. **No third-party code.** No file was taken from another project; the
    licence boundaries and the ideas read from other projects are in
    `references.md`.
@@ -65,9 +77,13 @@ and the tags are the evidence.
 **The history was rewritten once, on 2026-11-27.** Two email addresses that
 belonged to the same person were merged into one with `git filter-repo`, which
 changed the hash of every commit. Author dates were kept, no commit was added,
-removed, or backdated, and `.git/filter-repo/commit-map` still maps every old
-hash to its current one (the prototype's first commit was `77be98b` and is now
-`ce2f9f0`). Hashes quoted in this repository are from the current history; if a
+removed, or backdated, and [docs/commit-map.txt](docs/commit-map.txt) maps every
+old hash to its current one, one line per commit, old hash in the first column
+and new hash in the second (the prototype's first commit was `77be98b` and is now
+`ce2f9f0`). It is a copy of `.git/filter-repo/commit-map`, which `git filter-repo`
+keeps in the local `.git` directory: that path is untracked and does not exist in
+a clone, so the map is committed as a normal file for the same reason the tags
+are pushed. Hashes quoted in this repository are from the current history; if a
 hash does not resolve, look it up in that map rather than assuming the commit is
 gone.
 
@@ -87,11 +103,11 @@ session was not recorded, so it is not listed.
 
 | Tool                | Used for                                                                                                        | Evidence in this repository                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kiro                | Main tool. Specs, steering, and hooks under `.kiro/`, and most of the source, tests, and docs.                  | `.kiro/specs/` (30 specs), `.kiro/steering/` (15 files), `.kiro/hooks/` (10 hooks). Kiro sessions leave no per-commit trailer, so the source is not attributed file by file. See README "How Kiro was used".                                                                                                                                                                                                                    |
+| Kiro                | Main tool for the first two weeks. Specs, steering, and hooks under `.kiro/`, and most of the source, tests, and docs. The 2026-11-29 to 2026-12-01 merges are the later, scripted part; see the measured split below. | `.kiro/specs/` (30 specs), `.kiro/steering/` (15 files), `.kiro/hooks/` (10 hooks). Kiro sessions leave no per-commit trailer, so the source is not attributed file by file. See README "How Kiro was used".                                                                                                                                                                                                                    |
 | Gemini CLI          | Augmenting Kiro while building adapters, and code review. Also the automated issue-to-PR workflow.              | `.github/workflows/gemini-agent.yml` (set up in `773e0b8`, retry and shared publish reworked in `a7cfa98`). Its PRs carry the `ai-generated` label and branch names `agent/<issue>-<slug>`. See the note below.                                                                                                                                                                                                                 |
 | GitHub Copilot CLI  | Augmenting Kiro while building adapters, and code review. Also a second, manually started issue-to-PR workflow. | `.github/workflows/copilot-agent.yml`.                                                                                                                                                                                                                                                                                                                                                                                          |
 | Devin               | Augmenting Kiro while building adapters, and code review.                                                       | None in the repository. Stated by the operator.                                                                                                                                                                                                                                                                                                                                                                                 |
-| Freebuff (Codebuff) | Augmenting Kiro while building adapters, and code review.                                                       | Commits carry `Co-Authored-By: Codebuff <noreply@codebuff.com>`; `git log --grep='Co-Authored-By: Codebuff'` lists them. On `main`: `9dd44ef` (2026-11-18), `4fb85b5` (2026-11-21), the four goal-charter commits `0cf7b40`, `a645a76`, `8b8113b`, `9e2e398` (2026-11-22), and `41732f7` (2026-11-30). The prototype's copies of the same work (`d0c7f53`, `c59200f`, `dc3da8f`, `895ed09`, `0728512`, `8c65bb4`) carry it too. |
+| Freebuff (Codebuff) | Augmenting Kiro while building adapters, and code review.                                                       | Commits carry `Co-Authored-By: Codebuff <noreply@codebuff.com>`; `git log --grep='Co-Authored-By: Codebuff'` lists them. On `main`: `9dd44ef` (2026-11-18), `4fb85b5` (2026-11-21), the four goal-charter commits `0cf7b40`, `a645a76`, `8b8113b`, `9e2e398` (2026-11-22), `41732f7` (2026-11-30), `6404cc4` and `ba81252` (2026-12-01). The prototype's copies of the same work (`d0c7f53`, `c59200f`, `dc3da8f`, `895ed09`, `0728512`, `8c65bb4`) carry it too. |
 
 Where the tools touched the code:
 
@@ -113,17 +129,41 @@ Where the tools touched the code:
 Agent workflow output: on 2026-11-27 `gh pr list --label ai-generated --state all`
 returned no pull requests on this repository or on a separate repository that held
 only the privacy policy, and this section said so. That changed on 2026-11-29, when
-the agent hub began opening pull requests under `agent/<issue>-<slug>`; as of
-2026-12-01 there are 34 labelled pull requests — 31 merged (the first is #8),
-2 open, 1 closed unmerged. Each was reviewed and merged by the operator, each
-passes `agent-guard` and the CI gates before it can merge, and the issue each
-closes is named in its body. Reproduce the count with
-`gh pr list --label ai-generated --state all`. Earlier claims that no agent PR
-existed are superseded by this paragraph, and the pull requests themselves are the
-evidence.
+the agent hub began opening pull requests under `agent/<issue>-<slug>`. As of
+2026-12-01 there are **35** labelled pull requests — 33 merged (the first is #8),
+1 open, 1 closed unmerged — merged in three days: 16 on 2026-11-29, 12 on
+2026-11-30, 5 on 2026-12-01 (UTC; commit dates in `git log` are the operator's
+local time, five hours behind). Every one was opened from this repository's own
+`walterjwhite` account, and [docs/agent-prs.md](docs/agent-prs.md) lists all 35
+by number, title, merge time, size and the reviews the pull request carries; it
+is generated from `gh pr list --label ai-generated --state all --json …` and
+nothing in it is counted by hand.
 
-The Gemini, Copilot, Devin, and Freebuff work also happened in the operator's own
-sessions, and the operator committed that directly.
+What "reviewed and merged by the operator" means here, precisely: the operator
+read the diff and merged it. **No agent pull request carries an approval review,
+and 30 of the 33 have no review of any kind.** The three exceptions (#85, #90, #92)
+carry a code-scanning comment from `github-advanced-security`, which is a bot
+reporting a finding, not an approval. Each pull request had to pass `agent-guard`
+and the CI gates before it could merge, and the issue it closes is named in its
+body, but neither of those is a human review and neither is offered as one.
+
+Several merged seconds apart — #93 and #95 in 17 s, #23/#24, #38/#39 and
+#41/#43 likewise, #101 and #98 in 32 s. That is a batch of finished pull
+requests being squash-merged in order, and the merge times say exactly that; the
+review claim above does not ask a judge to read them any other way.
+
+**What this means for the Kiro claim.** By lines, Kiro is still the main tool:
+the 33 merged agent pull requests added 16,305 lines and removed 1,057, against
+153,680 added and 24,106 removed by every commit on `main`, about 11% of the
+insertions. The rest of the source — the pipeline, adapters, extension, server,
+tests and docs — is the two weeks before them, written in Kiro sessions. The
+honest one-line version is: Kiro built most of the source, and the last three
+days' merges are agent work whose per-pull-request record is above.
+
+The Gemini, Copilot, Devin, and Freebuff work before 2026-11-29 also happened in
+the operator's own sessions, and the operator committed that directly; from
+2026-11-29 the agent workflows opened the pull requests instead, and the
+paragraph above is the record of that.
 
 Not recorded: which Devin session produced which change, and which tool found which
 issue in code review.

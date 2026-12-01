@@ -29,7 +29,12 @@ and the screens below are the ones the video walks:
 
 The measured claim: absorb rate has to rise as Directions cover more of what
 arrives. It is published even where it fails — 21% against a 60% bar, with the
-diagnosis, in [RESULTS.md](RESULTS.md).
+diagnosis, in [RESULTS.md](RESULTS.md). `mind coverage` now prints digest-filed
+signals in their own column rather than inside "absorbed", so a Direction that
+files a notification cannot be mistaken for one that answered it. The 2026-11-23
+to 2026-11-30 window had none of them; the week after the posture change is
+published as its own dated series, beside the original, when it closes on
+2026-12-07.
 
 ## 3. What is deliberately not built
 
@@ -40,8 +45,9 @@ diagnosis, in [RESULTS.md](RESULTS.md).
   this repository.
 - **Autonomous sending as the default.** Every Direction ships at `observe` or
   `draft`; the send path is gated and reviewed, not assumed.
-- **A polished mobile client.** `android/` is experimental, one Pixel 6, not in
-  the demo.
+- **A polished mobile client.** `android/` reached parity with the extension on
+  2026-11-30 (#80) and CI lints, tests and builds it, but it has never been run
+  on a device, and it is not in the demo.
 - **Knowledge-base reads from the server.** Specified, not built
   (`.kiro/specs/knowledge-base`, tasks S5 onward).
 
@@ -73,9 +79,12 @@ default — described in `privacy-data.md`. Tests never call a real provider.
   are in STATUS.md and [BENCHMARKS.md](BENCHMARKS.md).
 - **The extension in an editor.** Panel logic is tested and hosted in a harness;
   sections of the real webview were clicked through only partly.
-- **The demo video.** It exists as a script and a recorded sample; the gate-refusal
-  and Kiro-loop beats are in `scripts/demo-video/lib/shots.json` but no hook firing
-  has been captured.
+- **The demo video.** It exists as a script and a recorded sample. The paused-send
+  beat (07b-gate) shows the pause and the unchanged draft, and the narration says
+  only that; it does not click Approve, so no refusal is filmed. The Kiro-loop beat
+  (10b-kiro) is written but has no recording, and `scripts/demo-video/lib/lib.mjs`
+  leaves a shot with no recording out of the cut rather than narrating a slate, so
+  the cut is 12 shots until that clip exists.
 - **The absorb-rate bar.** Not met: 21% against 60%. The cause is diagnosed in
   RESULTS.md, and the Direction change that addresses it is dated so the old curve
   and the new one can be read side by side.
@@ -84,6 +93,11 @@ default — described in `privacy-data.md`. Tests never call a real provider.
 
 Built inside the window (2026-11-14 onward). A separate prototype repository from
 the same author, 2026-11-14 to 2026-11-18, was ported into this one; its history is
-preserved behind the `mind-parity-*-2026-11-18` tags. Nothing predates 2026-10-30,
-and nothing comes from a third party. The one history rewrite (identity dedupe,
-2026-11-27) and the AI tools used are disclosed in [DISCLOSURES.md](DISCLOSURES.md).
+preserved behind the pushed `mind-parity-*-2026-11-18` tags, and the port kept each
+commit's original author date, which is why `main`'s first commits and the
+prototype's share their timestamps to the minute. The old-to-new hash map from the
+2026-11-27 identity rewrite is committed at
+[docs/commit-map.txt](docs/commit-map.txt). Nothing predates 2026-10-30, and
+nothing comes from a third party. The AI tools used, the 35 labelled agent pull
+requests one by one, and what "reviewed" means for them are in
+[DISCLOSURES.md](DISCLOSURES.md) and [docs/agent-prs.md](docs/agent-prs.md).

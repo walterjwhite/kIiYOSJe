@@ -95,7 +95,9 @@ within the limits you set. See [STATUS.md](STATUS.md) for what is built and veri
 [PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
 project is betting on. The server is the one source of truth; the VS Code extension
 is the only supported client; an experimental Android client lives in [`android/`](android/).
-It is not actively developed, has only been run on one Pixel 6, and is not part of the demo.
+It reached parity with the extension on 2026-11-30 (#80) and CI lints, unit-tests
+and builds it, but it has never been run on a device ([android/README.md](android/README.md))
+and it is not part of the demo.
 
 mind is built for people whose attention is the scarce resource — software
 engineers and office workers whose day is email, chat, calendars, and code
@@ -357,8 +359,8 @@ themselves carry no instructions.
   six-digit code and QR code for a name and permissions (`read`, `capture`,
   `send`, `render`, `settings`) you choose, with a countdown before it
   rotates; enter it on the phone. Each device gets its own credential; revoking
-  one, or changing its permissions, takes effect on its next request. The experimental Android client in [`android/`](android/) is not actively
-  developed; CI still builds its debug APK as an `android-debug-apk` artifact.
+  one, or changing its permissions, takes effect on its next request. The experimental Android client in [`android/`](android/) has never been run
+  on a device; CI still builds its debug APK as an `android-debug-apk` artifact.
 - **Settings** — in tabs, with a filter box that searches every tab and
   highlights matches. Goals & learning: automatic goal linking, the learning
   loop window, questions and conversations. Channels: adapters, including installed

@@ -362,7 +362,7 @@ missing="$(node -e '
   const shots = JSON.parse(fs.readFileSync("scripts/demo-video/lib/shots.json", "utf8")).shots;
   const dir = "scripts/demo-video/frames/masked";
   const has = (id) => [".mp4", ".mkv", ".webm", ".png"].some((e) => fs.existsSync(path.join(dir, id + e)));
-  console.log(shots.filter((s) => !has(s.id)).map((s) => s.id).join(" "));
+  console.log(shots.filter((s) => !s.pending && !has(s.id)).map((s) => s.id).join(" "));
 ')"
 
 if [[ -n "$missing" ]]; then

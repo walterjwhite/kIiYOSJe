@@ -11,6 +11,8 @@ export interface CoverageBucketLike {
   weekStart: string;
   signals: number;
   absorbed: number;
+  /** Part of `absorbed` filed by a digest-posture Direction, not answered. */
+  absorbedDigest: number;
   absorbedUnanswered: number;
   absorbRate: number | null;
   thoughts: number;
@@ -26,6 +28,7 @@ export interface CoverageReportLike {
   totals: {
     signals: number;
     absorbed: number;
+    absorbedDigest: number;
     absorbedUnanswered: number;
     absorbRate: number | null;
     thoughts: number;
@@ -53,17 +56,17 @@ export function coverageMarkdown(report: CoverageReportLike): string {
   const rows = activeBuckets(report);
   const lines: string[] = [];
   lines.push(
-    "| Week of | Directions in force | Signals | Absorbed | Absorb rate | Unanswered | Signals ÷ Thoughts |",
+    "| Week of | Directions in force | Signals | Absorbed | Digest-filed | Absorb rate | Unanswered | Signals ÷ Thoughts |",
   );
-  lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+  lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
   for (const b of rows) {
     lines.push(
-      `| ${b.weekStart} | ${b.directions} | ${b.signals} | ${b.absorbed} | ${pct(b.absorbRate)}${
+      `| ${b.weekStart} | ${b.directions} | ${b.signals} | ${b.absorbed} | ${b.absorbedDigest} | ${pct(b.absorbRate)}${
         b.meetsTarget ? " ✓" : ""
       } | ${b.absorbedUnanswered} | ${ratio(b.ratio)} |`,
     );
   }
-  if (rows.length === 0) lines.push("| _no signals in this window_ | | | | | | |");
+  if (rows.length === 0) lines.push("| _no signals in this window_ | | | | | | | |");
 
   const t = report.totals;
   const quiet = report.buckets.length - rows.length;
@@ -71,6 +74,9 @@ export function coverageMarkdown(report: CoverageReportLike): string {
   lines.push(
     `Absorb rate over the window: **${pct(t.absorbRate)}** (${t.absorbed} of ${t.signals} signals matched by an explicit Direction; target ${pct(report.target)}). ` +
       `Absorbed but unanswered: ${t.absorbedUnanswered}. Signals ÷ Thoughts: ${ratio(t.ratio)}.`,
+  );
+  lines.push(
+    `Of the ${t.absorbed} absorbed, ${t.absorbedDigest} were filed by a digest-posture Direction and never answered; the other ${t.absorbed - t.absorbedDigest} were answered.`,
   );
   if (report.excludedFallback !== undefined) {
     lines.push(
@@ -166,7 +172,7 @@ export function coverageSvg(report: CoverageReportLike): string {
   buckets.forEach((b, i) => {
     if (b.absorbRate === null) return;
     parts.push(
-      `<circle cx="${x(i).toFixed(1)}" cy="${yRate(b.absorbRate).toFixed(1)}" r="4" fill="#1d4ed8"><title>${esc(b.weekStart)}: ${pct(b.absorbRate)} absorbed (${b.absorbed} of ${b.signals})</title></circle>`,
+      `<circle cx="${x(i).toFixed(1)}" cy="${yRate(b.absorbRate).toFixed(1)}" r="4" fill="#1d4ed8"><title>${esc(b.weekStart)}: ${pct(b.absorbRate)} absorbed (${b.absorbed} of ${b.signals}, ${b.absorbedDigest} digest-filed)</title></circle>`,
     );
   });
 

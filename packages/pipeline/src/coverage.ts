@@ -40,6 +40,12 @@ export interface CoverageBucket {
   weekStart: string;
   signals: number;
   absorbed: number;
+  /**
+   * Part of `absorbed` that came from a digest-posture Direction filing the
+   * signal rather than a reply answering it. Reported on its own line so a
+   * rising rate cannot hide that a policy is filing, not answering.
+   */
+  absorbedDigest: number;
   /** Absorbed, a reply went out, and the other side never answered. */
   absorbedUnanswered: number;
   absorbRate: number | null;
@@ -58,6 +64,7 @@ export interface CoverageReport {
   totals: {
     signals: number;
     absorbed: number;
+    absorbedDigest: number;
     absorbedUnanswered: number;
     absorbRate: number | null;
     thoughts: number;
@@ -101,6 +108,7 @@ export function weeklyCoverage(
     weekStart: new Date(firstMonday + i * WEEK_MS).toISOString().slice(0, 10),
     signals: 0,
     absorbed: 0,
+    absorbedDigest: 0,
     absorbedUnanswered: 0,
     absorbRate: null,
     thoughts: 0,
@@ -137,6 +145,7 @@ export function weeklyCoverage(
       (signal.disposition === "filed" && postureById.get(signal.directionId ?? "") === "digest");
     if (handled) {
       bucket.absorbed += 1;
+      if (signal.disposition === "filed") bucket.absorbedDigest += 1;
       if (signal.disposition === "absorbed" && signal.awaitingReplyAt && !signal.replyReceivedAt) {
         bucket.absorbedUnanswered += 1;
       }
@@ -166,6 +175,7 @@ export function weeklyCoverage(
 
   const signals = buckets.reduce((sum, b) => sum + b.signals, 0);
   const absorbed = buckets.reduce((sum, b) => sum + b.absorbed, 0);
+  const absorbedDigest = buckets.reduce((sum, b) => sum + b.absorbedDigest, 0);
   const absorbedUnanswered = buckets.reduce((sum, b) => sum + b.absorbedUnanswered, 0);
   const thoughts = buckets.reduce((sum, b) => sum + b.thoughts, 0);
   const absorbRate = signals > 0 ? +(absorbed / signals).toFixed(4) : null;
@@ -177,6 +187,7 @@ export function weeklyCoverage(
     totals: {
       signals,
       absorbed,
+      absorbedDigest,
       absorbedUnanswered,
       absorbRate,
       thoughts,

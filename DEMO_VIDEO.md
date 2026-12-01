@@ -44,7 +44,8 @@ else; this file does not repeat them, so it cannot drift from what gets recorded
 > **Voiceover:** one calm voice, ~140 words per minute, short sentences, a
 > small pause between sections. The narration explains *why* a screen exists
 > before showing what is on it. It never reads UI labels mechanically and
-> never describes something that is not visible.
+> never describes something that is not visible. A beat that has not been
+> recorded yet is not narrated over a slate: it waits until there is footage.
 >
 > **Structure and timing:**
 > 1. 0:00–0:10 — title card over the Queue: "mind — a local attention
@@ -126,10 +127,22 @@ One row per shot in `shots.json`, in order. Edit the shots there, not here.
 | 05-link | Queue → Map | Drag a signal onto its goal |
 | 06-focus | Queue | Focus mode; an urgent signal waits for a break |
 | 07-reply | Queue → Details | A drafted reply; Approve is the only send (hover only) |
+| 07b-gate | Queue | Sends paused: the pause notice, and the draft that reads the same |
 | 08-digest | Digest | Noise waiting; move one back, clear the rest |
 | 09-learnings | Learnings | A proposal from override history, with its evidence |
 | 10-trace | Model Trace | Where every model call went |
+| 10b-kiro | Kiro session | The loop: a spec, a task, the migration guard, the diff — **pending** |
 | 11-close | Queue | The product facts, then the end card |
+
+Two of these beats are newer than the rest. `07b-gate` shows a paused send: the
+narration describes the pause notice and the unchanged draft, and no shot clicks
+Approve, so the video never claims to show a refusal that is not on screen (the
+shot list is checked by `extension/test/demo-shots.test.ts`). `10b-kiro` has no
+recording yet: it carries a `pending` reason in `shots.json`, and
+`scripts/demo-video/lib/lib.mjs` leaves a pending shot out of the cut instead of
+covering it with a slate. The cut is **12 shots** until that clip is recorded;
+record it, delete the `pending` line, and the narration that is already written
+for it joins the script.
 
 ## 4. Voiceover
 
