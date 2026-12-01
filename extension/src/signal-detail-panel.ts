@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { draftHash } from "./draft-hash.js";
-import { channelLabel, formatTimestamp } from "./format.js";
+import { channelLabel, formatTimestamp, type WorkContextLike, workContextLabel } from "./format.js";
 import { htmlBodyFrame } from "./html-frame.js";
 import { jsonToHtml } from "./json-html.js";
 import { extractLink } from "./link-extract.js";
@@ -74,6 +74,16 @@ interface JournalEvent {
   payload: string;
 }
 
+interface LinkSuggestion {
+  thoughtId: string;
+  title: string | null;
+  state: string | null;
+  reason: string | null;
+  key: string | null;
+  workContext: WorkContextLike | null;
+  suggestedAt: string;
+}
+
 interface ExplainResponse {
   signal: Signal;
   direction: Direction | null;
@@ -81,6 +91,8 @@ interface ExplainResponse {
   commitment: unknown;
   actions: Action[];
   events: JournalEvent[];
+  workContext: WorkContextLike | null;
+  linkSuggestion: LinkSuggestion[];
 }
 
 interface DirectionOption {
@@ -156,7 +168,11 @@ export class SignalDetailPanel extends SectionPanel {
     else if (m.command === "markReviewed") this.markReviewed();
     else if (m.command === "clearReviewed") this.clearReviewed();
     else if (m.command === "signalAction" && m.id) this.runSignalAction(m.id);
-    else if (m.command === "toggleRawBody") {
+    else if (m.command === "confirmLinkSuggestion" && m.id) this.confirmLinkSuggestion(m.id);
+    else if (m.command === "dismissLinkSuggestion" && m.id) this.dismissLinkSuggestion(m.id);
+    else if (m.command === "openGoal" && m.id) {
+      void vscode.commands.executeCommand("mind.goal.open", m.id);
+    } else if (m.command === "toggleRawBody") {
       this.showRawBody = !this.showRawBody;
       this.render();
     } else if (m.command === "toggleOriginal") {
@@ -360,6 +376,34 @@ export class SignalDetailPanel extends SectionPanel {
     await openLinkAction(action, signal.htmlBody, signal.body);
   }
 
+  /** Confirm a work-link suggestion: the server re-validates the Goal is open. */
+  private async confirmLinkSuggestion(thoughtId: string): Promise<void> {
+    try {
+      await apiFetch(`/signals/${this.signalId}/link-suggestion`, {
+        method: "POST",
+        body: JSON.stringify({ thoughtId }),
+      });
+      vscode.window.showInformationMessage("mind: linked to goal.");
+    } catch (err) {
+      vscode.window.showErrorMessage(String(err));
+      return;
+    }
+    this.load();
+  }
+
+  private async dismissLinkSuggestion(thoughtId: string): Promise<void> {
+    try {
+      await apiFetch(`/signals/${this.signalId}/link-suggestion`, {
+        method: "DELETE",
+        body: JSON.stringify({ thoughtId }),
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(String(err));
+      return;
+    }
+    this.load();
+  }
+
   private async clearReviewed(): Promise<void> {
     try {
       await apiFetch(`/signals/${this.signalId}/reviewed`, { method: "DELETE" });
@@ -417,6 +461,22 @@ export class SignalDetailPanel extends SectionPanel {
       );
     }
     const showingHtml = ds.preferHtmlBody && hasHtml && !this.showRawBody;
+
+    // CI/build work context and any pending goal-link suggestions
+    // (ci-failure-linking). Confirm/dismiss sit beside the link picker.
+    const workLabel = workContextLabel(d.workContext);
+    const suggestions = (d.linkSuggestion ?? [])
+      .map(
+        (s) => `<div class="card">
+          <div>Possible match: <strong>${esc(s.title ?? s.thoughtId)}</strong>
+            <span class="meta">${esc(s.reason ?? "")}${s.key ? ` · ${esc(s.key)}` : ""}</span></div>
+          <div class="toolbar" style="margin-top: 6px; margin-bottom: 0;">
+            <button data-action="confirmLinkSuggestion" data-id="${esc(s.thoughtId)}">Link to this goal</button>
+            <button data-action="dismissLinkSuggestion" data-id="${esc(s.thoughtId)}">Dismiss</button>
+          </div>
+        </div>`,
+      )
+      .join("");
 
     const actionRows = actions
       .map((a) => {
@@ -493,6 +553,14 @@ export class SignalDetailPanel extends SectionPanel {
         <tr><th>Escalate by</th><td>${esc(formatTimestamp(signal.escalateBy))}</td></tr>
       </table>
 
+      ${
+        workLabel || suggestions
+          ? `<h2>Work</h2>
+             ${workLabel ? `<p class="card">${esc(workLabel)}</p>` : ""}
+             ${suggestions}`
+          : ""
+      }
+
       <h2>Body</h2>
       ${
         signal.transformedSummary
@@ -541,7 +609,8 @@ export class SignalDetailPanel extends SectionPanel {
               <tr><th>Title</th><td>${esc(thought.title)}</td></tr>
               <tr><th>State</th><td>${esc(thought.state)}</td></tr>
               <tr><th>Next action</th><td>${esc(thought.nextAction ?? "—")}</td></tr>
-            </table>`
+            </table>
+            ${thought.state === "goal" ? `<div class="toolbar"><button data-action="openGoal" data-id="${esc(thought.id)}">Open goal</button></div>` : ""}`
           : '<p class="empty">Not linked to a thought.</p>'
       }
 

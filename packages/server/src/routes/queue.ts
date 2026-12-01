@@ -28,6 +28,7 @@ import {
   signals,
   thoughts,
 } from "@mind/core";
+import { extractWorkContext, pendingLinkSuggestions } from "@mind/pipeline";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -82,6 +83,14 @@ export interface QueueItem {
   position: number | null;
   /** Day the operator plans to deal with it (YYYY-MM-DD, their timezone); null means backlog. */
   plannedFor: string | null;
+  /** Repo/branch/workflow/PR context extracted from the signal, or null. Recomputed on demand. */
+  workContext: {
+    repo: string;
+    branch: string | null;
+    pr: number | null;
+    issue: number | null;
+    workflow: string | null;
+  } | null;
 }
 
 const ItemIdSchema = z.string().regex(/^(action|signal):[\w-]+$/);
@@ -227,6 +236,7 @@ function buildItem(db: Db, signal: SignalRow, action: ActionRow | null, now: Dat
     actions: itemActions,
     position: null,
     plannedFor: null,
+    workContext: extractWorkContext(signal.subject, signal.body),
   };
 }
 
@@ -440,6 +450,8 @@ export function queueRouter(db: Db) {
             standard: direction.standard,
           }
         : null,
+      workContext: extractWorkContext(signal.subject, signal.body),
+      linkSuggestion: pendingLinkSuggestions(db, signal.id),
       actions: allActions.map((a) => ({
         id: a.id,
         kind: a.kind,

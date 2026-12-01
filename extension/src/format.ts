@@ -108,6 +108,26 @@ export function duration(ms: number): string {
   return sec > 0 ? `${min} min ${sec} s` : `${min} min`;
 }
 
+/** The work context the server extracts from a signal (ci-failure-linking). */
+export interface WorkContextLike {
+  repo: string;
+  branch: string | null;
+  pr: number | null;
+  issue: number | null;
+  workflow: string | null;
+}
+
+/** "acme/widgets · fix/deploy · Deploy · PR #42" — empty string when there is none. */
+export function workContextLabel(wc: WorkContextLike | null | undefined): string {
+  if (!wc) return "";
+  const parts = [wc.repo];
+  if (wc.branch) parts.push(wc.branch);
+  if (wc.workflow) parts.push(wc.workflow);
+  if (wc.pr !== null) parts.push(`PR #${wc.pr}`);
+  if (wc.issue !== null) parts.push(`issue #${wc.issue}`);
+  return parts.join(" · ");
+}
+
 /** "Now · by 2026/11/14 03:00:00 PM EST" or just "Can wait". */
 export function timingLabel(bucket: TimingBucket, actBy: string | null): string {
   const base = BUCKET_LABEL[bucket];

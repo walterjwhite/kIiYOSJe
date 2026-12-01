@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import type { TimingBucket } from "./format.js";
+import type { TimingBucket, WorkContextLike } from "./format.js";
 import { extractLink } from "./link-extract.js";
 
 /** Shapes returned by GET /queue (see packages/server/src/routes/queue.ts). */
@@ -45,6 +45,8 @@ export interface QueueItem {
   position: number | null;
   /** YYYY-MM-DD the operator plans to deal with it; null means backlog. */
   plannedFor: string | null;
+  /** Repo/branch/workflow/PR context extracted from the signal, or null. */
+  workContext: WorkContextLike | null;
 }
 
 /** Marks the signal reviewed, closes its thought, dismisses any proposed reply. */

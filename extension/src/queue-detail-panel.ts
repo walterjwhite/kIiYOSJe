@@ -1,6 +1,13 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { ago, channelLabel, formatTimestamp, timingLabel } from "./format.js";
+import {
+  ago,
+  channelLabel,
+  formatTimestamp,
+  timingLabel,
+  type WorkContextLike,
+  workContextLabel,
+} from "./format.js";
 import { type QueueItem, runItemAction, steerAction } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { renderEventDetail } from "./signal-detail-panel.js";
@@ -56,6 +63,14 @@ interface Detail {
     sentAt: string | null;
   }>;
   events: Array<{ id: string; at: string; actor: string; kind: string; payload: string }>;
+  workContext: WorkContextLike | null;
+  linkSuggestion: Array<{
+    thoughtId: string;
+    title: string | null;
+    state: string | null;
+    reason: string | null;
+    key: string | null;
+  }>;
 }
 
 /**
@@ -96,6 +111,8 @@ export class QueueDetailPanel extends SectionPanel {
     if (m.command === "refresh") void this.load();
     else if (m.command === "itemAction" && m.act) void this.runAction(m.act);
     else if (m.command === "steer") void this.steer();
+    else if (m.command === "confirmLink" && m.id) void this.confirmLink(m.id);
+    else if (m.command === "dismissLink" && m.id) void this.dismissLink(m.id);
     else if (m.command === "open" && m.id) {
       vscode.commands.executeCommand("mind.signal.open", m.id);
     }
@@ -123,6 +140,35 @@ export class QueueDetailPanel extends SectionPanel {
       QueuePanel.refreshIfOpen();
       await this.load();
     }
+  }
+
+  private async confirmLink(thoughtId: string): Promise<void> {
+    const signalId = this.data?.signal.id;
+    if (!signalId) return;
+    try {
+      await apiFetch(`/signals/${signalId}/link-suggestion`, {
+        method: "POST",
+        body: JSON.stringify({ thoughtId }),
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(String(err));
+    }
+    QueuePanel.refreshIfOpen();
+    await this.load();
+  }
+
+  private async dismissLink(thoughtId: string): Promise<void> {
+    const signalId = this.data?.signal.id;
+    if (!signalId) return;
+    try {
+      await apiFetch(`/signals/${signalId}/link-suggestion`, {
+        method: "DELETE",
+        body: JSON.stringify({ thoughtId }),
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(String(err));
+    }
+    await this.load();
   }
 
   private async runAction(actionId: string): Promise<void> {
@@ -256,7 +302,25 @@ export class QueueDetailPanel extends SectionPanel {
       <div class="card">
         <div><strong>${esc(item.summary)}</strong></div>
         <div class="meta">${esc(channelLabel(item.adapter, item.account))} · from ${esc(signal.sender)} · received ${esc(formatTimestamp(signal.receivedAt))} (${esc(ago(signal.receivedAt))})</div>
+        ${workContextLabel(d.workContext) ? `<div class="meta">Work: ${esc(workContextLabel(d.workContext))}</div>` : ""}
       </div>
+
+      ${
+        (d.linkSuggestion ?? []).length > 0
+          ? `<h2>Possible goal match</h2>${d.linkSuggestion
+              .map(
+                (s) => `<div class="card">
+          <div>Possible match: <strong>${esc(s.title ?? s.thoughtId)}</strong>
+            <span class="meta">${esc(s.reason ?? "")}${s.key ? ` · ${esc(s.key)}` : ""}</span></div>
+          <div class="toolbar" style="margin-top: 6px; margin-bottom: 0;">
+            <button data-action="confirmLink" data-id="${esc(s.thoughtId)}">Link to this goal</button>
+            <button data-action="dismissLink" data-id="${esc(s.thoughtId)}">Dismiss</button>
+          </div>
+        </div>`,
+              )
+              .join("")}`
+          : ""
+      }
 
       <h2>When it needs you</h2>
       <table>

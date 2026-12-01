@@ -50,6 +50,16 @@ versions while the project is `0.x`).
   events, and its Queue order/plan entries, so counts read as if it never
   arrived; the API has no delete-signal route, so this is the demo-side way to
   take one back out. A Thought the signal was filed into is left in place.
+- CI/build-failure signal linking: a deterministic extractor reads repo, branch,
+  workflow, and PR/issue context from notification emails (GitHub, CircleCI,
+  GitHub Actions shapes) with no model call and no stored columns. Signals whose
+  text names a `pr:`/`issue:` key an open Goal already owns auto-link under the
+  existing autolink setting; repo/branch matches and key collisions become
+  one-click confirm/dismiss suggestions (`POST`/`DELETE
+  /signals/:id/link-suggestion`), plus a `POST /signals/:id/link-preview`
+  dry run that reports what would link without writing.
+  `GET /signals/:id`, `/signals/:id/explain`,
+  and the Queue surfaces expose `workContext` and pending `linkSuggestion`s.
 - Android: the app follows the system's light/dark setting. The light theme is
   unchanged; the dark theme uses the editor's dark panel colours, lightens the
   accent and Model Trace's graph edges so they keep their contrast, and sets the

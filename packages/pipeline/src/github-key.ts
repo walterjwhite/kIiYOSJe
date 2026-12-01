@@ -26,7 +26,10 @@ export interface KeyableSignal {
 
 // GitHub owner and repository names: letters, digits, dash, dot, underscore; not
 // starting with a dot, so a path cannot climb out of /repos/{owner}/{repo}.
-const NAME = "[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}";
+// Exported for work-context.ts, which extracts the same `owner/repo` grammar
+// from notification bodies (ci-failure-linking spec).
+export const REPO_NAME = "[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}";
+const NAME = REPO_NAME;
 const ADAPTER_THREAD = new RegExp(`^(${NAME})/(${NAME})#([1-9][0-9]{0,9})$`);
 const MESSAGE_ID = new RegExp(
   `^message-id:(${NAME})/(${NAME})/(pull|issues)/([1-9][0-9]{0,9})(?:/[^@\\s]*)?@github\\.com$`,

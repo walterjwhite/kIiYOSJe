@@ -252,6 +252,18 @@ bounds the rule: `observe` records, `draft` asks in the Queue, `send` acts. Movi
 mail to Trash also needs Settings → Sending → "Allow moving mail to Trash", and
 stops while paused. See `directions/work/github-notifications.yaml`.
 
+CI and build-failure notices (GitHub notification emails, CircleCI, GitHub
+Actions text) get one more deterministic pass after ingest: a pure extractor
+reads the repo slug, branch, workflow, and PR/issue number out of the stored
+subject and body — no model call, nothing stored on the signal. When the text
+names a `pr:`/`issue:` key that an open Goal already owns through its linked
+signals, the signal links to that Goal automatically (the same `autolink`
+setting gates this as the model link). Anything weaker — a repo or branch that
+merely resembles a Goal, or two Goals sharing a key — becomes a suggestion you
+confirm or dismiss with one click on the signal or in the Queue. Work data
+(repo, branch, workflow names) stays in the local database and is never sent
+to a provider.
+
 To delete mail you always delete, such as an advert from one sender, write a
 Direction with `posture: absorb` and an `on_absorb` rule:
 
