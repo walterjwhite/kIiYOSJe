@@ -334,3 +334,20 @@ What the nightly job can and cannot do:
 Not verified here: a full submission cut with real demo data. Treat the first run as a
 shakedown and report what breaks. The video covers the VS Code extension only; the Android
 client is not part of the demo (see the top-level README).
+
+## Branding, and the two beats the script was missing
+
+- **Hide the editor's branding.** The competition rules disqualify footage with
+  third-party trademarks, logos, or branded UI. Record the panel area, not the
+  window: no title bar, no product logo, no activity-bar vendor icons. If the
+  frame cannot be cropped before recording, `settings.defaultMasks` can blank a
+  strip (`mode: "solid"`) on every shot in `shots.json`.
+- **`07b-gate`: a send refused by a gate.** Runs the Queue, then `mind.pause`, and
+  points at the draft and at Approve without clicking it — `demo-shots.test.ts`
+  enforces that no shot clicks Approve or Send. The refusal is the pause flag and
+  the send gates, re-read at send time.
+- **`10b-kiro`: the Kiro loop.** Not a VS Code shot and it has no director steps:
+  it is a clip of a spec, the task it moved, a hook firing, and the resulting
+  diff, recorded by the operator and dropped in as `frames/10b-kiro.mp4` (or
+  `.png`) before pass 1. No hook firing has been captured yet, so the shot names
+  the gap rather than pretending the footage exists.
