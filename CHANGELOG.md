@@ -28,6 +28,12 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Digest date/age filtering: `GET /digest` accepts the same `range`/`since`/`until`
+  window as `/signals`, applied to Filed and New signals; the response reports
+  `filedTotal` so the UI says "showing newest N of M" instead of silently
+  dropping the backlog, and explicit windows can page past the newest-300 cap.
+  The Digest Overview and section pages share a segmented range control
+  (default All). See `.kiro/specs/focus-and-triage` Requirement 5c.
 - Calendar screen: the upcoming schedule as a day-grouped agenda (Today, Work
   week, Week, Multi-week) read from the ledger's event signals via
   `GET /calendar?from=&to=` — deduped across calendars, moved/cancelled events

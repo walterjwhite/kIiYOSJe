@@ -36,6 +36,7 @@ import { apiFetch } from "../src/api-client.js";
 import { CalendarPanel } from "../src/calendar-panel.js";
 import { directorFile, startDirector, stopDirector } from "../src/demo-director.js";
 import { DigestPanel } from "../src/digest-panel.js";
+import { DigestSectionPanel } from "../src/digest-section-panel.js";
 import { formatTimestamp } from "../src/format.js";
 import { GoalDetailPanel } from "../src/goal-detail-panel.js";
 import { LearningsPanel } from "../src/learnings-panel.js";
@@ -1258,6 +1259,47 @@ describe("Map filters", () => {
 });
 
 describe("Digest", () => {
+  it("narrows filed signals to the picked range, shared with the section pages", async () => {
+    const seed = (id: string, daysAgo: number) =>
+      db
+        .insert(signals)
+        .values({
+          id,
+          adapter: "gmail",
+          externalId: id,
+          sender: "news@example.test",
+          recipients: "[]",
+          kind: "email",
+          subject: `Newsletter ${id}`,
+          body: "Body",
+          receivedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+          disposition: "filed",
+          category: "newsletter",
+          dedupeKey: id,
+        })
+        .run();
+    seed("rg-old", 20);
+    seed("rg-new", 1);
+
+    DigestPanel.show();
+    send({ command: "setRange", range: "7d" });
+    await waitFor(() => host.state.html.includes("Newsletter rg-new"), "the ranged digest");
+    expect(host.state.html).not.toContain("Newsletter rg-old");
+    expect(host.state.html).toContain('data-range="7d" class="on"');
+
+    // The selection is shared: a section page opens on the same range.
+    DigestSectionPanel.show("filed");
+    await waitFor(
+      () =>
+        host.state.html.includes("Newsletter rg-new") &&
+        !host.state.html.includes("Newsletter rg-old"),
+      "the filed section on the same range",
+    );
+
+    send({ command: "setRange", range: "all" });
+    await waitFor(() => host.state.html.includes("Newsletter rg-old"), "back to all");
+  });
+
   it("acknowledges one signal at a time, and leaves the rest", async () => {
     for (const id of ["dg-a", "dg-b"]) {
       db.insert(signals)

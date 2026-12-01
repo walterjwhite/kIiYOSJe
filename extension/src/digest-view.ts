@@ -46,6 +46,8 @@ export interface Digest {
   news: DigestItem[];
   adverts: DigestItem[];
   total: number;
+  /** Unread filed signals in the window before the server's list cap. */
+  filedTotal?: number;
   /** Meetings to prepare for, conversations nobody answered, deadlines near or past. */
   timeSensitive: TimeSensitiveView[];
   /** Signals that arrived for goals in Later. */
@@ -88,15 +90,22 @@ function filedRow(item: DigestItem, group: string): string {
  * adverts) survive as the Category column, which is also its filter — so the
  * table does the grouping the headings used to.
  */
-export function filedMailSection(d: Pick<Digest, "forYou" | "news" | "adverts">): string {
+export function filedMailSection(
+  d: Pick<Digest, "forYou" | "news" | "adverts"> & Partial<Pick<Digest, "total" | "filedTotal">>,
+): string {
   const rows = [
     ...d.forYou.map((i) => filedRow(i, "For you")),
     ...d.news.map((i) => filedRow(i, CATEGORY_LABEL[i.category] ?? i.category)),
     ...d.adverts.map((i) => filedRow(i, "Advert")),
   ].join("");
+  const truncated =
+    d.filedTotal !== undefined && d.total !== undefined && d.filedTotal > d.total
+      ? `<p class="sub">Showing newest ${d.total} of ${d.filedTotal} unread filed — narrow the range or page back with an earlier window to reach the rest.</p>`
+      : "";
   return rows === ""
     ? ""
     : `<h2>Filed</h2>
+    ${truncated}
     <p class="sub">Adverts, news, and newsletters that needed nothing from you. "For you" rows match your interests (Settings); muted rows matched a muted topic. Click a row for the signal.</p>
     <table class="sortable">
       <thead><tr><th data-sort="text" data-filter="enum">Category</th><th data-sort="text" data-filter="text">From</th><th data-sort="text" data-filter="text">Subject</th><th data-sort="text" data-filter="text">Summary</th><th data-sort="text" data-filter="text">Matched</th><th data-sort="text" data-filter="date">Received</th><th></th></tr></thead>

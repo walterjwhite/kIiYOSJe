@@ -9,6 +9,13 @@ import {
   unfileDigestSignal,
 } from "./digest-actions.js";
 import {
+  digestQuery,
+  getDigestRange,
+  isDigestRange,
+  rangeButtonsHtml,
+  setDigestRange,
+} from "./digest-range.js";
+import {
   type Digest,
   filedMailSection,
   movedToTrashSection,
@@ -93,9 +100,12 @@ export class DigestSectionPanel extends SectionPanel {
   }
 
   protected onMessage(msg: unknown): void {
-    const m = msg as { command?: string; id?: string };
+    const m = msg as { command?: string; id?: string; range?: string };
     if (m.command === "refresh") void this.load();
-    else if (m.command === "markRead") void this.markRead();
+    else if (m.command === "setRange" && isDigestRange(m.range)) {
+      setDigestRange(m.range);
+      void this.load();
+    } else if (m.command === "markRead") void this.markRead();
     else if (m.command === "dismissAll") void this.dismissAll();
     else if (m.command === "restoreAll") void this.restoreAll();
     else if (m.command === "clearMoved") void this.clearMoved();
@@ -156,7 +166,7 @@ export class DigestSectionPanel extends SectionPanel {
 
   private async load(): Promise<void> {
     try {
-      this.digest = await apiFetch<Digest>("/digest");
+      this.digest = await apiFetch<Digest>(digestQuery());
       this.loadError = undefined;
     } catch (err) {
       this.loadError = String(err);
@@ -226,6 +236,7 @@ export class DigestSectionPanel extends SectionPanel {
     const meta = SECTIONS[this.section];
     const body = `
       <div class="toolbar">
+        ${rangeButtonsHtml()}
         <button data-action="refresh">↺ Refresh</button>
         ${this.bulkButton()}
       </div>
@@ -235,7 +246,7 @@ export class DigestSectionPanel extends SectionPanel {
           : this.sectionHtml()
       }`;
     this.renderPage(
-      JSON.stringify({ s: this.section, d: this.digest, m: this.moved }),
+      JSON.stringify({ s: this.section, r: getDigestRange(), d: this.digest, m: this.moved }),
       "Digest",
       body,
     );
