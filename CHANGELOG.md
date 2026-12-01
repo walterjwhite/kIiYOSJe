@@ -28,6 +28,13 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Paired devices can now do the Queue, Digest and Direction work the VS Code
+  extension does: goal focus/prune/done/delete and Direction create/reload/
+  preview plus signal undo/reprocess map to the `settings` scope, digest
+  read/dismiss/unfile map to `capture`, and digest summarize maps to `render`
+  (#88). `POST /signals` ingress, `POST /signals/:id/acknowledge` (it can move
+  mail to Trash when the operator's switch is on) and `/devices*` stay closed
+  to device tokens.
 - Calendar screen: the upcoming schedule as a day-grouped agenda (Today, Work
   week, Week, Multi-week) read from the ledger's event signals via
   `GET /calendar?from=&to=` — deduped across calendars, moved/cancelled events

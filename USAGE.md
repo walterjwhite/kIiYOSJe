@@ -302,11 +302,13 @@ The device receives its own token exactly once; the server stores only a hash.
 The code works once, accepts five wrong tries, and new phones default to
 `read` + `capture`.
 
-Permissions mean what they say: `read` is every GET, `capture` adds a thought or
-acknowledges a signal, `send` approves or discards a drafted reply, `render` is
-the audio summary, and `settings` changes Directions, admin settings, goal links
-and queue order. Device management itself needs the editor's own token, so a
-lost phone cannot revoke the other clients.
+Permissions mean what they say: `read` is every GET, `capture` adds a thought,
+acknowledges a signal, or works the Digest (mark read, dismiss, unfile),
+`send` approves or discards a drafted reply, `render` is the audio summary and
+the Digest's on-demand summaries, and `settings` changes Directions, admin
+settings, goal links, goal lifecycle and queue order, and re-runs signal
+matching. Device management itself needs the editor's own token, so a lost
+phone cannot revoke the other clients.
 
 The phone must be able to reach the server: start it with `MIND_BIND_HOST=0.0.0.0`
 on a trusted network (the default binds only to `127.0.0.1`). See
