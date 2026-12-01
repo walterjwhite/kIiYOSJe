@@ -109,6 +109,57 @@ describe("deviceAccess", () => {
     expect(deviceAccess("PUT", "/queue/order")).toEqual({ kind: "scope", scope: "settings" });
   });
 
+  it("lets a paired device run the Queue's goal lifecycle under capture", () => {
+    const routes = [
+      ["POST", "/goals/g-1/focus"],
+      ["DELETE", "/goals/g-1/focus"],
+      ["POST", "/goals/g-1/prune"],
+      ["POST", "/goals/g-1/done"],
+      ["DELETE", "/goals/g-1"],
+    ] as const;
+    for (const [method, path] of routes) {
+      expect(deviceAccess(method, path)).toEqual({ kind: "scope", scope: "capture" });
+    }
+  });
+
+  it("lets a paired device do the Digest's housekeeping, and asks render for the summary", () => {
+    expect(deviceAccess("POST", "/digest/read")).toEqual({ kind: "scope", scope: "capture" });
+    expect(deviceAccess("POST", "/digest/dismiss")).toEqual({ kind: "scope", scope: "capture" });
+    expect(deviceAccess("POST", "/digest/sig-1/unfile")).toEqual({
+      kind: "scope",
+      scope: "capture",
+    });
+    expect(deviceAccess("POST", "/digest/summarize")).toEqual({ kind: "scope", scope: "render" });
+  });
+
+  it("lets a paired device author Directions under settings", () => {
+    expect(deviceAccess("POST", "/directions")).toEqual({ kind: "scope", scope: "settings" });
+    expect(deviceAccess("POST", "/directions/reload")).toEqual({
+      kind: "scope",
+      scope: "settings",
+    });
+    expect(deviceAccess("POST", "/directions/preview")).toEqual({
+      kind: "scope",
+      scope: "settings",
+    });
+  });
+
+  it("keeps signal ingress closed while opening acknowledge, undo and reprocess", () => {
+    expect(deviceAccess("POST", "/signals").kind).toBe("deny");
+    expect(deviceAccess("POST", "/signals/sig-1/acknowledge")).toEqual({
+      kind: "scope",
+      scope: "capture",
+    });
+    expect(deviceAccess("POST", "/signals/sig-1/undo")).toEqual({
+      kind: "scope",
+      scope: "capture",
+    });
+    expect(deviceAccess("POST", "/signals/reprocess")).toEqual({
+      kind: "scope",
+      scope: "settings",
+    });
+  });
+
   it("closes anything not deliberately opened, including adapter ingress", () => {
     const denied = deviceAccess("POST", "/signals");
     expect(denied.kind).toBe("deny");
