@@ -1,4 +1,4 @@
-import { ago, channelLabel, timingLabel, type TimingBucket } from "./format.js";
+import { ago, channelLabel, timingLabel, type TimingBucket, workContextLabel } from "./format.js";
 import { planLabel } from "./queue-view.js";
 
 /** The fields of a Queue item that its card displays. */
@@ -11,6 +11,7 @@ export interface SearchableItem {
   readonly plannedFor: string | null;
   readonly receivedAt: string;
   readonly direction: { readonly name: string } | null;
+  readonly workContext?: Parameters<typeof workContextLabel>[0];
   readonly timing: {
     readonly bucket: TimingBucket;
     readonly actBy: string | null;
@@ -33,6 +34,7 @@ export function itemSearchText(item: SearchableItem, today: string): string {
     timingLabel(item.timing.bucket, item.timing.actBy),
     item.timing.reason,
     item.direction?.name,
+    workContextLabel(item.workContext) || undefined,
     item.draftPreview,
     planLabel(item.plannedFor, today),
     ago(item.receivedAt),

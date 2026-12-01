@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { ago, channelLabel, timingLabel } from "./format.js";
+import { ago, channelLabel, timingLabel, workContextLabel } from "./format.js";
 import { GoalDetailPanel } from "./goal-detail-panel.js";
 import { type Goal, goalTree, itemsForGoal, unlinkedItems } from "./goals.js";
 import { type QueueItem, runItemAction } from "./queue-actions.js";
@@ -608,6 +608,7 @@ export class MapPanel extends SectionPanel {
         ${item.draftPreview ? `<div class="draft-preview"><span class="meta">Draft reply:</span> ${esc(item.draftPreview)}</div>` : ""}
         <div class="meta" style="margin-top: 4px;">${esc(item.timing.reason)}</div>
         <div class="meta">${item.direction ? `${esc(item.direction.name)} · ` : ""}received ${esc(ago(item.receivedAt))}</div>
+        ${workContextLabel(item.workContext) ? `<div class="meta">Work: ${esc(workContextLabel(item.workContext))}</div>` : ""}
         <div class="toolbar" style="margin-top: 8px; margin-bottom: 0;">
           ${buttons}
           <button data-action="details" data-item="${esc(item.id)}">Details</button>
