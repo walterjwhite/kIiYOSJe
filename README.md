@@ -414,14 +414,16 @@ npm run demo:summary                         # what happened, and the coverage c
 npm run demo:snapshot                        # save it for demo:serve (commit packages/demo-data/snapshot/)
 npm run demo:restore                         # put the snapshot back (--force replaces an existing demo database)
 npm run demo:reset                           # wipe the demo database
-npm run demo:signal-remove -- --sender live-check@example.test   # delete a bad signal
+npx mind-demo signal-remove --sender live-check@example.test   # delete a bad signal
 ```
 
-`demo:signal-remove` takes a signal id or dedupe key, or `--sender <address>` for
+`mind-demo signal-remove` takes a signal id or dedupe key, or `--sender <address>` for
 every signal from one sender, and deletes the signal with its proposed actions, its
 events, and its Queue order/plan entries — for a probe or a fixture posted into the
 demo by mistake. The API has no delete-signal route, so this is the only way to take
 one back out; a Thought it was filed into is left in place (close that goal separately).
+Any `demo:*` command above builds it; run it directly as
+`npx mind-demo signal-remove …`.
 
 Without a hosted model, use local Ollama (`ollama pull qwen2.5:3b-instruct`, about 2 GB,
 once) and leave out `MIND_DEMO_AI`; expect the seed to take much longer and to classify

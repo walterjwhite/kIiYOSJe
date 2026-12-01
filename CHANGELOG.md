@@ -44,7 +44,7 @@ versions while the project is `0.x`).
 
 ### Added
 
-- `npm run demo:signal-remove` deletes a bad signal from the demo database — a
+- `mind-demo signal-remove` deletes a bad signal from the demo database — a
   probe or fixture posted by mistake — by id, dedupe key, or `--sender <address>`
   for every signal from one sender. It removes the signal with its actions, its
   events, and its Queue order/plan entries, so counts read as if it never

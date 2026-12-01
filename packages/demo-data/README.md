@@ -104,7 +104,7 @@ npm run demo:seed              # reset + seed all four personas (real model call
 npm run demo:seed engineer     # seed only one persona
 npm run demo:summary           # print the aggregate numbers
 npm run demo:reset             # delete the demo database
-npm run demo:signal-remove -- <id | dedupe-key> | --sender <address>
+npx mind-demo signal-remove <id | dedupe-key> | --sender <address>
                                # delete one bad signal, with its actions,
                                # events, and Queue order/plan entries
 
@@ -126,7 +126,7 @@ demo's data dir at `<MIND_DATA_DIR>/demo` (the demo database lands in
 `<MIND_DATA_DIR>/demo/activity`, and its config dir at
 `<MIND_DATA_DIR>/demo/config`, and loads only the directions under
 `directions/demo/`.
-`demo:signal-remove` deletes a signal from that database — the API has no
+`signal-remove` deletes a signal from that database — the API has no
 delete-signal route, so a probe or a broken fixture posted into the demo
 otherwise stays in the Queue and every metric with it.
 `demo:seed`, `demo:reset`, and `demo:summary` resolve the same file:
