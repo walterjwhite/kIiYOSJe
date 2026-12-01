@@ -20,6 +20,12 @@ versions while the project is `0.x`).
   screen's actions shared the top bar with it. A screen's actions now sit in their own
   horizontally scrollable row under the bar, so the title stays on one line, and a
   title too long for the width is ellipsized instead of wrapped.
+- The extension no longer sends its bearer token to a `mind.serverUrl` that
+  came from workspace settings: a committed `.vscode/settings.json` could
+  previously redirect every authenticated request — including the `/health`
+  poll — to an arbitrary host. Workspace-configured non-localhost servers
+  now get requests without the token (they answer 401) plus a one-time
+  warning; loopback, user-settings, and demo-override URLs are unchanged.
 - `mind` now works on a fresh clone: npm skips workspace bins whose target does not
   exist yet, and `dist/` is built after `npm install`, so the bin points at a committed
   launcher (`packages/cli/bin/mind.mjs`) that builds the CLI on first use. Run it as
@@ -60,12 +66,37 @@ versions while the project is `0.x`).
   session, its cached queue and its Keystore key and returns the app to pairing.
   Unpairing does the same. Anything editor-only (proposal Accept/Reject, moving
   mail to Trash, pausing sends, revoking devices) stays read-only or absent.
-- The server's device access table now lets a paired device do the Queue's goal
-  lifecycle (`focus`, `prune`, `done`, `delete`), the Digest's triage (`dismiss`,
-  `read`, `unfile`, and `summarize` under `render`), signal acknowledge/undo,
-  Direction create/reload/preview under `settings`, and resolution restore under
-  `settings`. Resolution keep is `capture`. `POST /signals`, resolution trash and
-  `PUT /admin/sending` remain denied to devices.
+- The device access table also lets a paired device restore a resolved signal from
+  Trash (`settings`) and answer "keep this one" (`capture`); the goal, Digest,
+  Direction, acknowledge and reprocess mappings are recorded under Changed. Signal
+  ingress, moving mail to Trash and `PUT /admin/sending` remain denied to devices.
+- Digest date/age filtering: `GET /digest` accepts the same `range`/`since`/`until`
+  window as `/signals`, applied to Filed and New signals; the response reports
+  `filedTotal` so the UI says "showing newest N of M" instead of silently
+  dropping the backlog, and explicit windows can page past the newest-300 cap.
+  The Digest Overview and section pages share a segmented range control
+  (default All). See `.kiro/specs/focus-and-triage` Requirement 5c.
+- Calendar screen: the upcoming schedule as a day-grouped agenda (Today, Work
+  week, Week, Multi-week) read from the ledger's event signals via
+  `GET /calendar?from=&to=` — deduped across calendars, moved/cancelled events
+  dropped, prep context matched by exact sender, snapshot age shown. Read-only;
+  clicking an event opens its signal. See `.kiro/specs/calendar-view`.
+- Time blocks on a goal: plan spans of time ("Tuesday 9–11 is for the billing
+  migration") from the goal page's Details tab. Blocks are pull-based plan data
+  — nothing reminds you and a missed block changes nothing — and they are
+  deleted when the goal closes. See `.kiro/specs/time-blocks`.
+- Global search across the ledger: migration 0024 builds `search_fts` (FTS5)
+  over signals, goals, directions, questions, actions, and journal notes,
+  kept in sync by SQL triggers and reconciled at startup, `GET /search?q=`
+  returns grouped bm25-ranked hits with snippets, and the extension gains a
+  Search panel plus a search box at the top of the sidebar. Snippets are
+  local-only; the query never leaves the machine.
+- Agents can report work on a goal: `POST /events/agent-activity` with
+  `{ goalId, agent, phase }` (`started`, `heartbeat`, `finished`, `failed`),
+  open to `capture`-scope device tokens. `GET /goals` reports `agentActivity`
+  while the newest report is a fresh `started`/`heartbeat` (60-minute TTL),
+  every report counts as activity so a live agent's goal is not offered back
+  as stale, and the Queue goal card shows an "Agent working" chip.
 - New Direction posture `digest`: decides exactly like `absorb`, but its absorbed
   signals may file to the end-of-day digest when the filing rules pass (passive
   advert/news/newsletter, no commitment or deadline, not held). Authored
@@ -87,6 +118,16 @@ versions while the project is `0.x`).
   traffic a Direction can absorb (expense reports, 1:1s, PR notifications, status
   deadlines) plus an HR-flavoured live signal and an injection attempt. Its four
   Directions live under `directions/demo/manager/`.
+
+### Changed
+
+- Paired devices can now do the editor's everyday work instead of answering 403:
+  the Queue's goal lifecycle (focus/later, prune, done, delete) and one-step
+  signal acknowledge/undo are `capture`; Digest read, dismiss and unfile are
+  `capture`, and regenerating the summary is `render`; creating, reloading and
+  previewing a Direction, and re-matching stored signals, are `settings`. Signal
+  ingress, `/admin/sending`, `/resolutions` and device management stay closed to
+  devices (#88).
 
 ## [0.0.1] - 2026-11-30
 

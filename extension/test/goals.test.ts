@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   canMoveUnder,
+  type Goal,
+  goalFlagChips,
   goalFlags,
   goalTree,
   itemsForGoal,
   sortGoals,
   unlinkedItems,
-  type Goal,
 } from "../src/goals.js";
 
 const NOW = new Date("2026-11-20T12:00:00Z");
@@ -62,6 +63,38 @@ describe("goalFlags", () => {
   it("ignores future dates, missing dates and garbage", () => {
     expect(goalFlags({ escalateBy: "2026-11-21T00:00:00Z", reviewAt: null }, NOW)).toEqual([]);
     expect(goalFlags({ escalateBy: "not a date", reviewAt: "" }, NOW)).toEqual([]);
+  });
+});
+
+describe("goalFlagChips", () => {
+  it("renders the Agent working chip only while agentActivity is present", () => {
+    const idle = goalFlagChips(goal("g"), NOW);
+    expect(idle).not.toContain("Agent working");
+
+    const working = goalFlagChips(
+      goal("g", {
+        agentActivity: { agent: "devin", since: "2026-11-20T11:00:00Z" },
+      }),
+      NOW,
+    );
+    expect(working).toContain('class="flag agent"');
+    expect(working).toContain("Agent working");
+    expect(working).toContain("devin");
+    expect(working).toContain("last reported");
+  });
+
+  it("keeps the overdue and review chips alongside the agent chip", () => {
+    const html = goalFlagChips(
+      goal("g", {
+        escalateBy: "2026-11-19T00:00:00Z",
+        reviewAt: "2026-11-20T12:00:00Z",
+        agentActivity: { agent: "kiro", since: "2026-11-20T11:30:00Z" },
+      }),
+      NOW,
+    );
+    expect(html).toContain("Overdue");
+    expect(html).toContain("Review due");
+    expect(html).toContain("Agent working");
   });
 });
 

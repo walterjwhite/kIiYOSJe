@@ -479,3 +479,112 @@ describe("PATCH /thoughts/:id description", () => {
     );
   });
 });
+
+describe("agent activity", () => {
+  const agentPost = (app: Setup["app"], body: unknown) => post(app, "/events/agent-activity", body);
+
+  it("accepts the four phases for an open goal and appends an agent.goal_activity event", async () => {
+    const { db, app } = setup();
+    addGoal(db, "g");
+    for (const phase of ["started", "heartbeat", "finished", "failed"]) {
+      const res = await agentPost(app, { goalId: "g", agent: "devin", phase });
+      expect(res.status).toBe(201);
+    }
+    const rows = db
+      .select()
+      .from(schema.events)
+      .all()
+      .filter((e) => e.kind === "agent.goal_activity");
+    expect(rows).toHaveLength(4);
+    expect(rows[0]?.actor).toBe("system");
+    expect(JSON.parse(rows[0]?.payload ?? "{}")).toEqual({
+      goalId: "g",
+      agent: "devin",
+      phase: "started",
+    });
+  });
+
+  it("rejects unknown phases, unknown goals, and goals that are not open", async () => {
+    const { db, app } = setup();
+    addGoal(db, "g");
+    db.insert(schema.thoughts).values({ id: "closed", title: "Done", state: "closed" }).run();
+
+    expect((await agentPost(app, { goalId: "g", agent: "devin", phase: "paused" })).status).toBe(
+      400,
+    );
+    expect(
+      (await agentPost(app, { goalId: "nope", agent: "devin", phase: "started" })).status,
+    ).toBe(404);
+    expect(
+      (await agentPost(app, { goalId: "closed", agent: "devin", phase: "started" })).status,
+    ).toBe(404);
+  });
+
+  it("GET /goals reports agentActivity only while the newest report is fresh started/heartbeat", async () => {
+    const { db, app } = setup();
+    addGoal(db, "working");
+    addGoal(db, "done");
+    addGoal(db, "idle");
+
+    await agentPost(app, { goalId: "working", agent: "devin", phase: "started" });
+    await agentPost(app, { goalId: "done", agent: "devin", phase: "started" });
+    // Two route posts can land in the same millisecond; give finished a clearly
+    // later `at` so it is unambiguously the newest event.
+    db.insert(schema.events)
+      .values({
+        id: "fin-1",
+        at: new Date(Date.now() + 1_000).toISOString(),
+        actor: "system",
+        kind: "agent.goal_activity",
+        payload: JSON.stringify({ goalId: "done", agent: "devin", phase: "finished" }),
+      })
+      .run();
+
+    const goals = (await (await app.request("/goals", { headers: headers() })).json()) as {
+      id: string;
+      agentActivity: { agent: string; since: string } | null;
+    }[];
+    const byId = new Map(goals.map((g) => [g.id, g.agentActivity]));
+    expect(byId.get("working")).toMatchObject({ agent: "devin" });
+    expect(byId.get("done")).toBeNull();
+    expect(byId.get("idle")).toBeNull();
+  });
+
+  it("an expired heartbeat yields no agentActivity, and agent activity keeps a goal from going stale", async () => {
+    const { db, app } = setup();
+    schema.writeFocusSettings({ ...schema.DEFAULT_FOCUS_SETTINGS, staleDays: 7 });
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const agentEvent = (id: string, goalId: string, at: string) =>
+      db
+        .insert(schema.events)
+        .values({
+          id,
+          at,
+          actor: "system",
+          kind: "agent.goal_activity",
+          payload: JSON.stringify({ goalId, agent: "devin", phase: "heartbeat" }),
+        })
+        .run();
+
+    // Touched 10 days ago, but an agent heartbeat just now: working, not stale.
+    addGoal(db, "live", { updatedAt: daysAgo(10) });
+    agentEvent("e1", "live", new Date().toISOString());
+    // Touched 10 days ago and its only agent report is 8 days old: expired, stale.
+    const agentOld = daysAgo(8);
+    addGoal(db, "expired", { updatedAt: daysAgo(10) });
+    agentEvent("e2", "expired", agentOld);
+
+    const goals = (await (await app.request("/goals", { headers: headers() })).json()) as {
+      id: string;
+      agentActivity: unknown;
+      stale: boolean;
+      lastActivityAt: string;
+    }[];
+    const byId = new Map(goals.map((g) => [g.id, g]));
+    expect(byId.get("live")?.agentActivity).toMatchObject({ agent: "devin" });
+    expect(byId.get("live")?.stale).toBe(false);
+    expect(byId.get("expired")?.agentActivity).toBeNull();
+    expect(byId.get("expired")?.stale).toBe(true);
+    expect(byId.get("expired")?.lastActivityAt).toBe(agentOld);
+  });
+});

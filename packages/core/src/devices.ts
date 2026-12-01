@@ -127,8 +127,12 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     return { kind: "scope", scope: "read" };
   }
 
-  // Capture: add something of the operator's own, or mark a signal seen.
-  if (m === "POST" && (path === "/thoughts" || path === "/events/notes")) {
+  // Capture: add something of the operator's own, mark a signal seen, or an
+  // agent reporting its activity on a goal.
+  if (
+    m === "POST" &&
+    (path === "/thoughts" || path === "/events/notes" || path === "/events/agent-activity")
+  ) {
     return { kind: "scope", scope: "capture" };
   }
   if (m === "PATCH" && path.startsWith("/thoughts/")) {
@@ -138,20 +142,26 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     return { kind: "scope", scope: "capture" };
   }
 
-  // The Queue's own writes: arranging and completing the operator's goals.
-  // `capture` is the least permission that lets a phone do what the editor
-  // does on its Queue screen; none of these touch sending or the mailbox.
-  if (m === "POST" && /^\/goals\/[^/]+\/(focus|prune|done)$/.test(path)) {
-    return { kind: "scope", scope: "capture" };
-  }
-  if (m === "DELETE" && (/^\/goals\/[^/]+\/focus$/.test(path) || /^\/goals\/[^/]+$/.test(path))) {
-    return { kind: "scope", scope: "capture" };
+  // The Queue's goal lifecycle, which the phone's Queue drives: focus and later,
+  // prune ("still want this?"), done, and delete-after-confirm. A goal is a
+  // thought, so this matches PATCH /thoughts/:id above under the same scope.
+  if (path.startsWith("/goals/")) {
+    if (m === "POST" && /\/(focus|prune|done)$/.test(path)) {
+      return { kind: "scope", scope: "capture" };
+    }
+    // DELETE closes a goal, or takes one out of focus: /goals/:id and
+    // /goals/:id/focus.
+    if (m === "DELETE" && (/^\/goals\/[^/]+$/.test(path) || path.endsWith("/focus"))) {
+      return { kind: "scope", scope: "capture" };
+    }
   }
 
-  // The Digest's triage writes: what to hide, what has been read, and moving a
-  // filed signal into the Queue. Filing decisions are the operator triaging
-  // their own mail, not policy. The summary is a model call, so it asks for
-  // `render` like the spoken brief does.
+  // Digest housekeeping: acknowledge, mark read, unfile (back to the Map), and
+  // dismiss — all "mark a signal seen" from the phone. Regenerating the summary
+  // is the expensive one, so it asks for render, like GET /summary.
+  if (m === "POST" && path === "/digest/summarize") {
+    return { kind: "scope", scope: "render" };
+  }
   if (
     m === "POST" &&
     (path === "/digest/dismiss" ||
@@ -160,14 +170,15 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
   ) {
     return { kind: "scope", scope: "capture" };
   }
-  if (m === "POST" && path === "/digest/summarize") {
-    return { kind: "scope", scope: "render" };
-  }
-
   // One-step acknowledge, and undo (which the route refuses once a reply has
   // gone out), are capture: the phone is marking its own reading, not policy.
   if (m === "POST" && /^\/signals\/[^/]+\/(acknowledge|undo)$/.test(path)) {
     return { kind: "scope", scope: "capture" };
+  }
+
+  // Re-matching stored signals after the Directions change is policy work.
+  if (m === "POST" && path === "/signals/reprocess") {
+    return { kind: "scope", scope: "settings" };
   }
 
   // Authoring a Direction, reloading the set, or a dry run are policy work and

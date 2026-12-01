@@ -26,6 +26,12 @@ import {
 import { acknowledgeSignal, type QueueItem } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { localDate } from "./queue-view.js";
+import {
+  blockInputToIso,
+  blockRangeError,
+  formatBlockRange,
+  type TimeBlock,
+} from "./time-blocks.js";
 import { editableField, esc, SectionPanel } from "./webview-base.js";
 
 interface LinkedSignal {
@@ -173,6 +179,21 @@ const SCRIPT = `
   if (move) move.addEventListener('click', function () {
     post({ command: 'moveSignals', ids: pickedIds() });
   });
+
+  // Time blocks form: three inputs, so the shared data-value-from path (one
+  // field) cannot carry them — gather them here instead.
+  var blockAdd = document.getElementById('block-add');
+  if (blockAdd) blockAdd.addEventListener('click', function () {
+    var s = document.getElementById('block-start');
+    var e = document.getElementById('block-end');
+    var n = document.getElementById('block-note');
+    post({
+      command: 'addBlock',
+      startsAt: s ? s.value : '',
+      endsAt: e ? e.value : '',
+      note: n ? n.value : ''
+    });
+  });
 })();
 `;
 
@@ -190,6 +211,7 @@ export class GoalDetailPanel extends SectionPanel {
   private charter: Charter | undefined;
   private questions: Question[] = [];
   private convo: ConversationView | undefined;
+  private blocks: TimeBlock[] = [];
   /** A suggestion or ask is running; the buttons wait. */
   private questionsBusy = false;
   private tab: Tab = "details";
@@ -244,6 +266,9 @@ export class GoalDetailPanel extends SectionPanel {
       ids?: unknown;
       status?: string;
       state?: string;
+      startsAt?: string;
+      endsAt?: string;
+      note?: string;
     };
     if (m.command === "refresh") void this.load();
     else if (
@@ -302,6 +327,11 @@ export class GoalDetailPanel extends SectionPanel {
     else if (m.command === "acceptCharter") void this.acceptCharter();
     else if (m.command === "abandonCharter") void this.abandonCharter();
     else if (m.command === "previewCharter") void this.previewCharter();
+    else if (m.command === "addBlock" && typeof m.startsAt === "string") {
+      void this.addBlock(m.startsAt, m.endsAt ?? "", m.note ?? "");
+    } else if (m.command === "deleteBlock" && m.id) {
+      void this.deleteBlock(m.id);
+    }
   }
 
   private async load(): Promise<void> {
@@ -322,6 +352,10 @@ export class GoalDetailPanel extends SectionPanel {
       this.convo = convo;
       this.error = undefined;
       if (this.goal) this.panel.title = `${this.goal.title.slice(0, 40)} — Goal`;
+      // Blocks live under the goal; a gone goal has no endpoint to ask.
+      this.blocks = this.goal
+        ? await apiFetch<TimeBlock[]>(`/thoughts/${encodeURIComponent(this.goalId)}/blocks`)
+        : [];
     } catch (err) {
       this.error = String(err);
     }
@@ -647,6 +681,49 @@ export class GoalDetailPanel extends SectionPanel {
     await this.load();
   }
 
+  /**
+   * Adds a planned block of time. The inputs arrive as datetime-local values
+   * ("YYYY-MM-DDTHH:mm", this computer's zone); they go to the server as UTC.
+   */
+  private async addBlock(startsLocal: string, endsLocal: string, note: string): Promise<void> {
+    const startsAt = blockInputToIso(startsLocal);
+    const endsAt = blockInputToIso(endsLocal);
+    if (startsAt === null || endsAt === null) {
+      vscode.window.showErrorMessage("mind: enter both a start and an end time.");
+      return;
+    }
+    const rangeError = blockRangeError(startsAt, endsAt);
+    if (rangeError !== undefined) {
+      vscode.window.showErrorMessage(`mind: ${rangeError}`);
+      return;
+    }
+    try {
+      await apiFetch(`/thoughts/${encodeURIComponent(this.goalId)}/blocks`, {
+        method: "POST",
+        body: JSON.stringify({
+          startsAt,
+          endsAt,
+          ...(note.trim() ? { note: note.trim() } : {}),
+        }),
+      });
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not add the time block. ${String(err)}`);
+    }
+    await this.load();
+  }
+
+  private async deleteBlock(blockId: string): Promise<void> {
+    try {
+      await apiFetch(
+        `/thoughts/${encodeURIComponent(this.goalId)}/blocks/${encodeURIComponent(blockId)}`,
+        { method: "DELETE" },
+      );
+    } catch (err) {
+      vscode.window.showErrorMessage(`mind: could not delete the time block. ${String(err)}`);
+    }
+    await this.load();
+  }
+
   /** Saves the description from the inline editor. The draft is dropped once it is saved. */
   private async saveDescription(text: string): Promise<void> {
     this.descriptionDraft = null;
@@ -869,6 +946,28 @@ export class GoalDetailPanel extends SectionPanel {
       <h2>Description</h2>
       ${markdownField("description", this.descriptionDraft ?? goal.body ?? "", goal.body ?? "", bundle)}
       </div>
+      </div>
+      <h2>Time blocks</h2>
+      <p class="sub">Time you plan to spend on this goal. Nothing reminds you, and a missed block changes nothing.</p>
+      ${
+        this.blocks.length
+          ? this.blocks
+              .map(
+                (b) => `<div class="card">
+          <div class="toolbar" style="justify-content: space-between;">
+            <span>${esc(formatBlockRange(b.startsAt, b.endsAt))}${b.note ? ` · ${esc(b.note)}` : ""}</span>
+            <button data-action="deleteBlock" data-id="${esc(b.id)}" title="Remove this planned block">Delete</button>
+          </div>
+        </div>`,
+              )
+              .join("")
+          : '<p class="empty">No time blocked yet.</p>'
+      }
+      <div class="toolbar">
+        <input type="datetime-local" id="block-start" aria-label="Block start">
+        <input type="datetime-local" id="block-end" aria-label="Block end">
+        <input type="text" id="block-note" placeholder="Note (optional)" style="flex: 1; min-width: 160px;">
+        <button id="block-add" title="Plan this span of time for the goal">Add</button>
       </div>`;
 
     // The row carries the open action so its cells can offer the shared

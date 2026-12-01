@@ -115,7 +115,7 @@ export interface MeetingSignal {
   readonly subject: string | null;
   readonly body: string;
   /** The calendar adapter's key for the event: account, calendar, event id, and start. */
-  readonly externalId?: string;
+  readonly externalId?: string | null;
   /** `<account>:<calendarId>`: the calendar the event came from. */
   readonly threadId?: string | null;
 }

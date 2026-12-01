@@ -9,11 +9,19 @@
  *               dated, free text, never tied to a signal/direction/thought.
  */
 
-import { Hono } from "hono";
-import { desc, sql } from "drizzle-orm";
 import { zValidator } from "@hono/zod-validator";
-import { events, newId, CreateJournalNoteRequestSchema } from "@mind/core";
 import type { Db } from "@mind/core";
+import {
+  AGENT_ACTIVITY_KIND,
+  AGENT_PHASES,
+  CreateJournalNoteRequestSchema,
+  events,
+  newId,
+  thoughts,
+} from "@mind/core";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { z } from "zod";
 
 const RANGE_DAYS: Record<string, number | null> = {
   today: 0,
@@ -99,6 +107,37 @@ export function eventsRouter(db: Db) {
       })
       .run();
 
+    return c.json({ id, at }, 201);
+  });
+
+  // POST /events/agent-activity — an agent reports started/heartbeat/finished/failed
+  // on a goal. One append-only event row; display and staleness data only, it
+  // never implies permission to act. See `.kiro/specs/focus-and-triage` req 5b.
+  const AgentActivitySchema = z.object({
+    goalId: z.string().min(1).max(120),
+    agent: z.string().min(1).max(120),
+    phase: z.enum(AGENT_PHASES),
+  });
+  app.post("/agent-activity", zValidator("json", AgentActivitySchema), (c) => {
+    const { goalId, agent, phase } = c.req.valid("json");
+    const goal = db
+      .select({ id: thoughts.id })
+      .from(thoughts)
+      .where(and(eq(thoughts.id, goalId), eq(thoughts.state, "goal")))
+      .get();
+    if (!goal) return c.json({ error: "No such open goal" }, 404);
+
+    const id = newId();
+    const at = new Date().toISOString();
+    db.insert(events)
+      .values({
+        id,
+        at,
+        actor: "system",
+        kind: AGENT_ACTIVITY_KIND,
+        payload: JSON.stringify({ goalId, agent, phase }),
+      })
+      .run();
     return c.json({ id, at }, 201);
   });
 

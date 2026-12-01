@@ -1,4 +1,5 @@
 export * from "./adapter-packs.js";
+export * from "./agent-activity.js";
 export * from "./audio-settings.js";
 export * from "./autolink-settings.js";
 export * from "./clarify-settings.js";
@@ -22,6 +23,7 @@ export * from "./orphan-thoughts.js";
 export * from "./resilience-settings.js";
 export * from "./safe-error.js";
 export * from "./schemas.js";
+export * from "./search.js";
 export * from "./secret-files.js";
 export * from "./sending-settings.js";
 export * from "./sensitive-settings.js";

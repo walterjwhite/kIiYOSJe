@@ -147,6 +147,39 @@ signals appear in Map like any other unlinked signal. The `interruptions` and
 3. The suggestion SHALL be advisory only: it SHALL open the sender's page only when the
    operator asks, SHALL send nothing, and SHALL NOT change filing, muting, or autonomy.
 
+## Requirement 5b — Agent activity on a Goal
+
+1. `POST /events/agent-activity` SHALL accept `{ goalId, agent, phase }` for the phases
+   `started`, `heartbeat`, `finished`, and `failed`, SHALL reject unknown phases and
+   unknown or non-goal `goalId`s, and SHALL append one `agent.goal_activity` event with
+   `actor: "system"`. The route SHALL require the `capture` device scope.
+2. `GET /goals` SHALL report `agentActivity: { agent, since }` per goal only while the
+   goal's newest agent event is `started` or `heartbeat` and younger than the TTL
+   (60 minutes); `finished`, `failed`, and older reports SHALL read as no activity.
+3. Every agent event, of any phase, SHALL count as activity for `lastActivityAt` and
+   `isStale`: a goal with a live agent SHALL NOT be offered back as stale. Agent
+   activity SHALL NOT resurface a Later goal and SHALL NOT imply permission to send,
+   approve, or act.
+4. The Queue goal card SHALL show an "Agent working" chip naming the agent and how long
+   ago it reported, only while `agentActivity` is present.
+
+## Requirement 5c — Digest date/age filtering
+
+1. `GET /digest` SHALL accept `range=1h|4h|12h|today|7d|30d|all` and explicit
+   `since`/`until` ISO bounds with the same semantics as `GET /signals`
+   (`signal-window.ts`). With no parameters the response SHALL be unchanged:
+   every unread filed signal, however old.
+2. The window SHALL apply to every signal-derived section — Filed (`forYou`,
+   `news`, `adverts`) and New signals — filtering on `receivedAt`. Time-sensitive
+   items, sender suggestions, and the Removed list are not windowed.
+3. The response SHALL report `filedTotal`: unread filed signals in the window
+   before the list cap, so the UI can say "showing newest N of M" instead of
+   silently dropping the oldest backlog. `since`/`until` windows SHALL be able
+   to reach items older than the newest-300 cap.
+4. The Digest Overview and every per-section page SHALL offer the same
+   segmented range control as Signals, sharing one selection
+   (`digest-range.ts`), defaulting to All.
+
 ## Requirement 7 — Time-sensitive items in the digest
 
 1. The digest SHALL list, above everything else and most pressing first (overdue, then now,

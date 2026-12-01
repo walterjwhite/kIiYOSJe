@@ -81,6 +81,8 @@ type Digest = {
   news: { id: string }[];
   adverts: { id: string }[];
   total: number;
+  /** Unread filed signals in the requested window, before the list cap. */
+  filedTotal?: number;
   suggestions: { id: string; sender: string; count: number; unsubscribeUrl: string | null }[];
   newSignals: {
     id: string;
@@ -89,8 +91,10 @@ type Digest = {
     sender: string;
     subject: string | null;
   }[];
+  timeSensitive: { id: string }[];
 };
-const read = async (app: S["app"]) => (await (await app.request("/digest")).json()) as Digest;
+const read = async (app: S["app"], query = "") =>
+  (await (await app.request(`/digest${query}`)).json()) as Digest;
 
 describe("/digest", () => {
   it("requires the token when mounted in the app", async () => {
@@ -226,6 +230,114 @@ describe("/digest newSignals", () => {
     goal(db, "touched", { updatedAt: now() });
     linked(db, "s2", "touched", { receivedAt: old() });
     expect((await read(app)).newSignals).toEqual([]);
+  });
+});
+
+describe("/digest range", () => {
+  const HOUR = 3_600_000;
+  const DAY = 86_400_000;
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+  function meetingSignal(db: S["db"], id: string) {
+    const start = new Date(Date.now() + 2 * HOUR);
+    db.insert(schema.signals)
+      .values({
+        id,
+        adapter: "calendar",
+        externalId: id,
+        sender: "cal",
+        recipients: "[]",
+        kind: "event",
+        subject: `Meeting ${id}`,
+        body: `Event: Meeting ${id}\nStarts: ${start.toISOString()}\nEnds: ${new Date(start.getTime() + HOUR).toISOString()}`,
+        receivedAt: ago(DAY),
+        disposition: "absorbed",
+        dedupeKey: id,
+      })
+      .run();
+  }
+
+  it("with no range behaves exactly as before: every unread filed signal, however old", async () => {
+    const { db, app } = setup();
+    filed(db, "old", { receivedAt: ago(40 * DAY) });
+    filed(db, "new", { receivedAt: ago(HOUR) });
+    const d = await read(app);
+    expect(d.news.map((i) => i.id).sort()).toEqual(["new", "old"]);
+    expect(d.filedTotal).toBe(2);
+  });
+
+  it("range=7d keeps only filed signals received in the window, across every group", async () => {
+    const { db, app } = setup();
+    filed(db, "recent", { receivedAt: ago(2 * DAY) });
+    filed(db, "ancient", { receivedAt: ago(20 * DAY) });
+    filed(db, "ad", { category: "advert", receivedAt: ago(DAY) });
+    const d = await read(app, "?range=7d");
+    expect(d.news.map((i) => i.id)).toEqual(["recent"]);
+    expect(d.adverts.map((i) => i.id)).toEqual(["ad"]);
+    expect(d.filedTotal).toBe(2);
+  });
+
+  it("applies the same window to newSignals", async () => {
+    const { db, app } = setup();
+    db.insert(schema.thoughts)
+      .values({ id: "g1", title: "Goal g1", body: "", state: "goal", updatedAt: ago(10 * DAY) })
+      .run();
+    for (const [id, at] of [
+      ["s-recent", ago(DAY)],
+      ["s-old", ago(20 * DAY)],
+    ] as const) {
+      db.insert(schema.signals)
+        .values({
+          id,
+          adapter: "t",
+          externalId: id,
+          sender: "pat@example.test",
+          recipients: "[]",
+          kind: "email",
+          subject: `Subject ${id}`,
+          body: "b",
+          receivedAt: at,
+          disposition: "escalated",
+          thoughtId: "g1",
+          dedupeKey: id,
+        })
+        .run();
+    }
+    const d = await read(app, "?range=7d");
+    expect(d.newSignals.map((s) => s.id)).toEqual(["s-recent"]);
+  });
+
+  it("since/until override range and can page past the newest-300 cap", async () => {
+    const { db, app } = setup();
+    // 305 unread filed signals, oldest first: the unwindowed list shows only
+    // the newest 300. An explicit window reaches the five oldest.
+    for (let i = 0; i < 305; i++) {
+      filed(db, `f${String(i).padStart(3, "0")}`, {
+        receivedAt: new Date(Date.now() - (305 - i) * DAY).toISOString(),
+      });
+    }
+    const all = await read(app);
+    expect(all.total).toBe(300);
+    expect(all.filedTotal).toBe(305);
+
+    // f004 arrived 301 days ago, f005 exactly 300 — until is inclusive, so cut
+    // an hour inside f005's slot to keep the boundary strictly between them.
+    const boundary = new Date(Date.now() - 300 * DAY - HOUR).toISOString();
+    const older = await read(
+      app,
+      `?since=${encodeURIComponent(ago(310 * DAY))}&until=${encodeURIComponent(boundary)}`,
+    );
+    expect(older.total).toBe(5);
+    expect(older.news.map((i) => i.id).sort()).toEqual(["f000", "f001", "f002", "f003", "f004"]);
+  });
+
+  it("leaves time-sensitive items alone: the window does not hide them", async () => {
+    const { db, app } = setup();
+    meetingSignal(db, "m1");
+    filed(db, "old", { receivedAt: ago(40 * DAY) });
+    const d = await read(app, "?range=1h");
+    expect(d.news).toEqual([]);
+    expect(d.timeSensitive.map((i) => i.id)).toContain("meeting:m1");
   });
 });
 

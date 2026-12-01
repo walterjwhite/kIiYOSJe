@@ -9,6 +9,7 @@ import {
   canMoveUnder,
   focusView,
   type Goal,
+  goalFlagChips,
   goalFlags,
   goalTree,
   itemsForGoal,
@@ -59,6 +60,7 @@ const QUEUE_STYLE = `
   .flag { font-size: 0.85em; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; }
   .flag.overdue { color: var(--mind-red); }
   .flag.review { color: var(--mind-yellow); }
+  .flag.agent { color: var(--mind-purple); }
   #transcript { white-space: pre-wrap; margin: 6px 0; padding: 8px 10px; background: var(--mind-row-alt); border-radius: 4px; }
   #audio-box audio { width: 100%; max-width: 480px; }
 `;
@@ -520,9 +522,7 @@ export class QueuePanel extends SectionPanel {
 
   private renderGoal(goal: Goal, depth: number, now: Date, showWhy = false): string {
     const linked = itemsForGoal(this.items, goal.id).length;
-    const flags = goalFlags(goal, now)
-      .map((f) => `<span class="flag ${f}">${f === "overdue" ? "Overdue" : "Review due"}</span>`)
-      .join(" ");
+    const flags = goalFlagChips(goal, now);
     // "A new signal arrived" is said by the section heading and the Digest, not per card.
     const why = (goal.resurfaced ?? []).filter((r) => r !== "new_signal");
     // Sub-goals are siblings in the DOM (indented), not nested, so a drop on a

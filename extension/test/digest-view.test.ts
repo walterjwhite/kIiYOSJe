@@ -83,6 +83,30 @@ describe("filedMailSection", () => {
   });
 });
 
+describe("filedMailSection truncation", () => {
+  it("says when the list cap hides older unread filed signals", () => {
+    const html = filedMailSection({
+      forYou: [],
+      news: [filed({ id: "n1" })],
+      adverts: [],
+      total: 1,
+      filedTotal: 305,
+    });
+    expect(html).toContain("newest 1 of 305");
+  });
+
+  it("says nothing when everything in the window is shown", () => {
+    const html = filedMailSection({
+      forYou: [],
+      news: [filed({ id: "n1" })],
+      adverts: [],
+      total: 1,
+      filedTotal: 1,
+    });
+    expect(html).not.toContain("of 1");
+  });
+});
+
 describe("newSignalsSection", () => {
   it("renders nothing when there are no goal signals", () => {
     expect(newSignalsSection([])).toBe("");

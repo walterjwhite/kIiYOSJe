@@ -27,7 +27,11 @@ export class NavProvider implements vscode.WebviewViewProvider {
     });
     view.onDidDispose(unregister);
     view.webview.onDidReceiveMessage((message: unknown) => {
-      const m = message as { command?: unknown; id?: unknown };
+      const m = message as { command?: unknown; id?: unknown; q?: unknown };
+      if (m.command === "search") {
+        void vscode.commands.executeCommand("mind.search", typeof m.q === "string" ? m.q : "");
+        return;
+      }
       if (m.command !== "open") return;
       const command = navCommandFor(m.id);
       if (command) void vscode.commands.executeCommand(command);

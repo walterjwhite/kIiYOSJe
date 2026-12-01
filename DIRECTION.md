@@ -47,7 +47,10 @@ Restraint is the strategy, not a limitation:
 - **No connector for its own sake.** Five sources done properly beat twenty
   stubs. Teams was removed rather than worked around, and a new source has to
   earn its place by carrying something the others cannot.
-- **No embeddings or memory graph** while retention-plus-FTS5 is unproven.
+- **No embeddings or memory graph.** FTS5 now exists for operator recall
+  (migration 0024, `search_fts`, `GET /search`, the Search panel), which is
+  what the retention-plus-FTS5 deferral was waiting on. Agent-side retrieval
+  over the same corpus stays a non-goal.
 
 ### 2.1 Planned, deliberately not first
 
@@ -76,12 +79,12 @@ code, same as the rest of the ledger.
 These are the specific ways this project differentiates itself from the prior
 art in `references.md`, in order of how much they are worth.
 
-| #   | Move                                                                                                                         | Why it is the wedge                                                                                                                                                                | State                                                                                          |
-| --- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 1   | **Publish a curve that can fail** — absorb rate per week vs Directions in force, answered-but-unanswered reported separately | Nobody else reports a metric that can go down. `GET /metrics/coverage`, `mind coverage`, and the `handled` half of the brief                                                       | **Shipped** (needs a live week to be credible)                                                 |
-| 2   | **Policy is code** — Directions are YAML in git; a rule can be dry-run before it is enabled                                  | Diffable, revertible, portable, and reviewable in a pull request. Prior art keeps rules  in a database or a vendor UI                                                              | **Shipped**: `POST /directions/preview`, `mind preview`                                        |
-| 3   | **One ledger across channels a mail app cannot follow** — mail + calendar + PRs + SMS                                        | Inbox Zero structurally cannot enter Google Messages; a PR review request is invisible to every mail tool, and a call is invisible to all of them. Calls are the next entry (§2.1) | **Shipped**: `github` adapter added; SMS via the Matrix bridge; several calendars per instance |
-| 4   | **Uncertainty as a first-class state** — `disputed` Thoughts carry the blocker instead of producing a plausible wrong draft  | Competitors resolve ambiguity silently. "I don't know, and here is what would settle it" is the trust posture the send gates already imply                                         | **Shipped**: `decide()` `disputed` path, `thoughts.disputedReason`                             |
+| #   | Move                                                                                                                         | Why it is the wedge                                                                                                                                                                | State                                                                                                          |
+| --- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 1   | **Publish a curve that can fail** — absorb rate per week vs Directions in force, answered-but-unanswered reported separately | Nobody else reports a metric that can go down. `GET /metrics/coverage`, `mind coverage`, and the `handled` half of the brief                                                       | **Shipped** (needs a live week to be credible)                                                                 |
+| 2   | **Policy is code** — Directions are YAML in git; a rule can be dry-run before it is enabled                                  | Diffable, revertible, portable, and reviewable in a pull request. Prior art keeps rules  in a database or a vendor UI                                                              | **Shipped**: `POST /directions/preview`, `mind preview`                                                        |
+| 3   | **One ledger across channels a mail app cannot follow** — mail + calendar + PRs + SMS                                        | Inbox Zero structurally cannot enter Google Messages; a PR review request is invisible to every mail tool, and a call is invisible to all of them. Calls are the next entry (§2.1) | **Shipped**: `github` adapter added; SMS via the Matrix bridge; several calendars per instance                 |
+| 4   | **Uncertainty as a first-class state** — `disputed` Thoughts carry the blocker instead of producing a plausible wrong draft  | Competitors resolve ambiguity silently. "I don't know, and here is what would settle it" is the trust posture the send gates already imply                                         | **Shipped**: `decide()` `disputed` path, `thoughts.disputedReason`                                             |
 | 5   | **A reproducible eval** — fixture stream + recorded model output → absorb/override report in CI                              | No prior art in this space has an evaluation story. It is also how moves 1 and 2 get checked before real traffic                                                                   | **Shipped**: `packages/pipeline/eval`, run in CI with recorded model output; one live run so far (`STATUS.md`) |
 
 Two supporting mechanisms, borrowed and now load-bearing:
@@ -138,8 +141,9 @@ send time. `STATUS.md` says which of these have run against real accounts.
 the shape of the metric, so the sooner the per-operator curve exists the less
 retrofitting the reporting needs; call handling adds a channel but not a shape.
 
-**Deferred:** FTS5 retrieval, multi-user, call handling, second model provider
-verification, and a knowledge base for recalling information while actioning
+**Deferred:** multi-user, call handling, second model provider
+verification, agent-side FTS5 retrieval (operator recall shipped; agents
+asking the index questions is still out), and a knowledge base for recalling information while actioning
 signals (likely a separate product that ingests an export from `mind`; see
 `.kiro/specs/knowledge-base/HANDOFF.md`). The Android client now exists (`android/`) and device pairing
 covers remote access with per-device credentials, but neither has been verified

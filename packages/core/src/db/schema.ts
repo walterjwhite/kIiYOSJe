@@ -186,6 +186,30 @@ export const goalQuestions = sqliteTable(
   (t) => [index("goal_questions_thought_id_idx").on(t.thoughtId)],
 );
 
+// ── time_blocks (migration 0023) ─────────────────────────────────────────────
+// Operator-planned calendar time against one open goal: "Tuesday 9–11 is for
+// the billing migration". Concrete UTC ISO datetimes, no recurrence. Blocks
+// are plan data, never signals, and nothing reminds or notifies about them —
+// a missed block does not resurface the goal (spec: .kiro/specs/time-blocks).
+// They belong to open goals only: the goal close paths delete them, and the
+// FK cascade covers a hard delete.
+
+export const timeBlocks = sqliteTable(
+  "time_blocks",
+  {
+    id: text("id").primaryKey(),
+    thoughtId: text("thought_id")
+      .notNull()
+      .references(() => thoughts.id, { onDelete: "cascade" }),
+    startsAt: text("starts_at").notNull(),
+    endsAt: text("ends_at").notNull(),
+    note: text("note"),
+    createdAt: text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+    updatedAt: text("updated_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+  },
+  (t) => [index("time_blocks_thought_id_idx").on(t.thoughtId)],
+);
+
 // ── goal_conversations (migration 0018) ─────────────────────────────────────
 // One conversation per Ask that was sent: the thread, the person asked, and who is
 // driving it. `state` is auto (the agent replies, within limits), manual (the operator

@@ -16,21 +16,31 @@
  * `@mind/core` focus.ts; this file only reads and writes. Nothing here notifies.
  */
 
+import { zValidator } from "@hono/zod-validator";
+import {
+  AGENT_ACTIVITY_KIND,
+  actions,
+  agentStateFor,
+  agentStates,
+  canFocus,
+  type Db,
+  events,
+  focusSettings,
+  type GoalAgentState,
+  type GoalFacts,
+  isStale,
+  lastActivityAt,
+  newId,
+  resurfaceReasons,
+  signals,
+  thoughts,
+  timeBlocks,
+} from "@mind/core";
+import { acknowledgeSignal } from "@mind/pipeline";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { zValidator } from "@hono/zod-validator";
-import { actions, events, focusSettings, newId, signals, thoughts } from "@mind/core";
-import { acknowledgeSignal } from "@mind/pipeline";
 import { buildQueue } from "./queue.js";
-import {
-  canFocus,
-  isStale,
-  lastActivityAt,
-  resurfaceReasons,
-  type Db,
-  type GoalFacts,
-} from "@mind/core";
 
 const PruneSchema = z.object({ choice: z.enum(["keep", "later", "drop"]) });
 const DoneSchema = z.object({
@@ -52,14 +62,27 @@ function lastSignals(db: Db, goalIds: string[]): Map<string, string> {
   return out;
 }
 
-function facts(db: Db): { rows: (typeof thoughts.$inferSelect)[]; facts: GoalFacts[] } {
+function facts(db: Db): {
+  rows: (typeof thoughts.$inferSelect)[];
+  facts: GoalFacts[];
+  agent: Map<string, GoalAgentState>;
+} {
   const rows = db.select().from(thoughts).where(eq(thoughts.state, "goal")).all();
   const last = lastSignals(
     db,
     rows.map((r) => r.id),
   );
+  const agent = agentStates(
+    db
+      .select({ at: events.at, payload: events.payload })
+      .from(events)
+      .where(eq(events.kind, AGENT_ACTIVITY_KIND))
+      .all(),
+    new Date(),
+  );
   return {
     rows,
+    agent,
     facts: rows.map((r) => ({
       id: r.id,
       focusedAt: r.focusedAt,
@@ -67,6 +90,7 @@ function facts(db: Db): { rows: (typeof thoughts.$inferSelect)[]; facts: GoalFac
       reviewAt: r.reviewAt,
       escalateBy: r.escalateBy,
       lastSignalAt: last.get(r.id) ?? null,
+      lastAgentAt: agentStateFor(agent, r.id).lastAgentAt,
     })),
   };
 }
@@ -83,7 +107,7 @@ export function goalsRouter(db: Db) {
   app.get("/", (c) => {
     const settings = focusSettings();
     const now = new Date();
-    const { rows, facts: gf } = facts(db);
+    const { rows, facts: gf, agent } = facts(db);
     const byId = new Map(gf.map((f) => [f.id, f]));
     return c.json(
       rows.map((r) => {
@@ -102,6 +126,9 @@ export function goalsRouter(db: Db) {
           resurfaced: focused ? [] : resurfaceReasons(f, now, settings.deadlineDays),
           stale: isStale(f, now, settings.staleDays),
           lastActivityAt: lastActivityAt(f),
+          // Non-null only while the newest agent event is a fresh
+          // started/heartbeat — the Queue's "Agent working" chip.
+          agentActivity: agentStateFor(agent, r.id).activity,
         };
       }),
     );
@@ -169,7 +196,9 @@ export function goalsRouter(db: Db) {
     } else if (choice === "later") {
       db.update(thoughts).set({ focusedAt: null, updatedAt: now }).where(eq(thoughts.id, id)).run();
     } else {
-      // Dropping closes the goal. Its linked signals stay where they are.
+      // Dropping closes the goal. Its linked signals stay where they are,
+      // and its planned time blocks go with it (spec: time-blocks).
+      db.delete(timeBlocks).where(eq(timeBlocks.thoughtId, id)).run();
       db.update(thoughts)
         .set({ state: "closed", focusedAt: null, updatedAt: now })
         .where(eq(thoughts.id, id))
@@ -223,6 +252,8 @@ export function goalsRouter(db: Db) {
         .set({ state: "closed", focusedAt: null, updatedAt: now })
         .where(inArray(thoughts.id, closing))
         .run();
+      // Planned time blocks belong to open goals only; they never write back.
+      tx.delete(timeBlocks).where(inArray(timeBlocks.thoughtId, closing)).run();
     });
     record(db, "goal.done", {
       goalId: id,

@@ -22,17 +22,21 @@ import {
   goalQuestions,
   signals,
   thoughts,
+  timeBlocks,
 } from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../../packages/server/src/app.js";
 import { installAdapterFromFolder } from "../src/adapters-install.js";
 import { apiFetch } from "../src/api-client.js";
+import { CalendarPanel } from "../src/calendar-panel.js";
 import { directorFile, startDirector, stopDirector } from "../src/demo-director.js";
 import { DigestPanel } from "../src/digest-panel.js";
+import { DigestSectionPanel } from "../src/digest-section-panel.js";
 import { formatTimestamp } from "../src/format.js";
 import { GoalDetailPanel } from "../src/goal-detail-panel.js";
 import { LearningsPanel } from "../src/learnings-panel.js";
@@ -1255,6 +1259,47 @@ describe("Map filters", () => {
 });
 
 describe("Digest", () => {
+  it("narrows filed signals to the picked range, shared with the section pages", async () => {
+    const seed = (id: string, daysAgo: number) =>
+      db
+        .insert(signals)
+        .values({
+          id,
+          adapter: "gmail",
+          externalId: id,
+          sender: "news@example.test",
+          recipients: "[]",
+          kind: "email",
+          subject: `Newsletter ${id}`,
+          body: "Body",
+          receivedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+          disposition: "filed",
+          category: "newsletter",
+          dedupeKey: id,
+        })
+        .run();
+    seed("rg-old", 20);
+    seed("rg-new", 1);
+
+    DigestPanel.show();
+    send({ command: "setRange", range: "7d" });
+    await waitFor(() => host.state.html.includes("Newsletter rg-new"), "the ranged digest");
+    expect(host.state.html).not.toContain("Newsletter rg-old");
+    expect(host.state.html).toContain('data-range="7d" class="on"');
+
+    // The selection is shared: a section page opens on the same range.
+    DigestSectionPanel.show("filed");
+    await waitFor(
+      () =>
+        host.state.html.includes("Newsletter rg-new") &&
+        !host.state.html.includes("Newsletter rg-old"),
+      "the filed section on the same range",
+    );
+
+    send({ command: "setRange", range: "all" });
+    await waitFor(() => host.state.html.includes("Newsletter rg-old"), "back to all");
+  });
+
   it("acknowledges one signal at a time, and leaves the rest", async () => {
     for (const id of ["dg-a", "dg-b"]) {
       db.insert(signals)
@@ -1875,6 +1920,97 @@ describe("goal details: description and dates", () => {
           .find((t) => t.id === "date-goal")?.reviewAt === null,
       "the cleared date",
     );
+  });
+});
+
+describe("calendar", () => {
+  it("renders the day-grouped agenda and opens an event's signal", async () => {
+    const start = new Date(Date.now() + 3_600_000).toISOString();
+    const end = new Date(Date.now() + 7_200_000).toISOString();
+    db.insert(signals)
+      .values({
+        id: "cal-ev-1",
+        adapter: "calendar",
+        externalId: "calendar:default:primary:evt1",
+        threadId: "default:primary",
+        sender: "boss@example.com",
+        recipients: "[]",
+        kind: "event",
+        subject: "Vendor sync",
+        body: `Event: Vendor sync\nStarts: ${start}\nEnds: ${end}\nLocation: Room 4`,
+        receivedAt: new Date().toISOString(),
+        dedupeKey: "cal-ev-1",
+      })
+      .run();
+
+    CalendarPanel.show();
+    // Multi-week always contains "an hour from now", whatever day this runs on.
+    send({ command: "setRange", range: "multweek" });
+    await waitFor(() => host.state.html.includes("Vendor sync"), "the event row");
+    expect(host.state.html).toContain("Room 4");
+    expect(host.state.html).toContain("no calendar poll yet");
+
+    send({ command: "open", id: "cal-ev-1" });
+    await waitFor(() => host.state.commands.includes("mind.signal.open"), "the open command");
+  });
+
+  it("says plainly when no calendar adapter has reported", async () => {
+    // The shared db still holds the event from the test above; clear events.
+    db.delete(signals).where(eq(signals.kind, "event")).run();
+    CalendarPanel.show();
+    send({ command: "setRange", range: "today" });
+    await waitFor(
+      () => host.state.html.includes("No calendar adapter has reported yet"),
+      "the empty state",
+    );
+  });
+});
+
+describe("goal details: time blocks", () => {
+  it("lists, adds, and deletes a planned block on the Details tab", async () => {
+    db.insert(thoughts).values({ id: "tb-goal", title: "Billing migration", state: "goal" }).run();
+    GoalDetailPanel.show("tb-goal");
+    await waitFor(() => host.state.html.includes("Time blocks"), "the section");
+    expect(host.state.html).toContain("No time blocked yet.");
+
+    // The form posts datetime-local values; the panel stores UTC ISO.
+    send({
+      command: "addBlock",
+      startsAt: "2026-12-01T09:00",
+      endsAt: "2026-12-01T11:00",
+      note: "billing migration",
+    });
+    await waitFor(
+      () =>
+        db
+          .select()
+          .from(timeBlocks)
+          .all()
+          .some((b) => b.thoughtId === "tb-goal" && b.note === "billing migration"),
+      "the stored block",
+    );
+    await waitFor(() => host.state.html.includes("billing migration"), "the listed block");
+
+    const block = db
+      .select()
+      .from(timeBlocks)
+      .all()
+      .find((b) => b.thoughtId === "tb-goal");
+    send({ command: "deleteBlock", id: block?.id });
+    await waitFor(() => db.select().from(timeBlocks).all().length === 0, "the deleted block");
+    await waitFor(() => host.state.html.includes("No time blocked yet."), "the empty list");
+  });
+
+  it("refuses a block whose end is not after its start", async () => {
+    db.insert(thoughts).values({ id: "tb-bad", title: "Bad range", state: "goal" }).run();
+    GoalDetailPanel.show("tb-bad");
+    await waitFor(() => host.state.html.includes("Time blocks"), "the section");
+    const before = host.state.errors.length;
+
+    send({ command: "addBlock", startsAt: "2026-12-01T11:00", endsAt: "2026-12-01T09:00" });
+    await waitFor(() => host.state.errors.length > before, "the range error");
+    expect(host.state.errors.at(-1)).toContain("end must be after");
+    expect(db.select().from(timeBlocks).all()).toHaveLength(0);
   });
 });
 

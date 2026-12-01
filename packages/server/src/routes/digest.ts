@@ -30,9 +30,10 @@ import {
   thoughts,
 } from "@mind/core";
 import { buildDigest, senderFatigue, summarizeForDigest } from "@mind/pipeline";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { type SignalWindow, signalWindow } from "../signal-window.js";
 import { timeSensitiveItems } from "../time-sensitive-query.js";
 
 /** Most items one request lists or summarizes. */
@@ -54,14 +55,29 @@ const DismissSchema = z.object({
   ids: z.array(z.string().min(1).max(120)).min(1).max(DISMISS_LIMIT),
 });
 
-function unread(db: Db) {
+/** Conditions shared by the filed list and its uncapped count. */
+function unreadConditions(window: SignalWindow | null) {
+  const conditions = [eq(signals.disposition, "filed"), isNull(signals.reviewedAt)] as const;
+  return and(
+    ...conditions,
+    ...(window?.since ? [gte(signals.receivedAt, window.since)] : []),
+    ...(window?.until ? [lte(signals.receivedAt, window.until)] : []),
+  );
+}
+
+function unread(db: Db, window: SignalWindow | null = null) {
   return db
     .select()
     .from(signals)
-    .where(and(eq(signals.disposition, "filed"), isNull(signals.reviewedAt)))
+    .where(unreadConditions(window))
     .orderBy(desc(signals.receivedAt))
     .limit(LIST_LIMIT)
     .all();
+}
+
+/** How many unread filed signals the window holds, ignoring the list cap. */
+function unreadTotal(db: Db, window: SignalWindow | null): number {
+  return db.select({ n: count() }).from(signals).where(unreadConditions(window)).get()?.n ?? 0;
 }
 
 const toDigestSignal = (r: typeof signals.$inferSelect) => ({
@@ -96,7 +112,7 @@ const GOAL_SIGNAL_LIMIT = 100;
  * rule `resurfaceReasons` uses for `new_signal`, per signal rather than only the
  * newest. Only goals currently resurfacing for that reason are listed.
  */
-function newGoalSignals(db: Db, now: Date): GoalSignal[] {
+function newGoalSignals(db: Db, now: Date, window: SignalWindow | null = null): GoalSignal[] {
   const goalRows = db.select().from(thoughts).where(eq(thoughts.state, "goal")).all();
   const later = goalRows.filter((g) => g.focusedAt === null);
   if (later.length === 0) return [];
@@ -135,7 +151,13 @@ function newGoalSignals(db: Db, now: Date): GoalSignal[] {
   const rows = db
     .select()
     .from(signals)
-    .where(inArray(signals.thoughtId, [...look.keys()]))
+    .where(
+      and(
+        inArray(signals.thoughtId, [...look.keys()]),
+        ...(window?.since ? [gte(signals.receivedAt, window.since)] : []),
+        ...(window?.until ? [lte(signals.receivedAt, window.until)] : []),
+      ),
+    )
     .orderBy(desc(signals.receivedAt))
     .limit(500)
     .all();
@@ -170,12 +192,25 @@ export function digestRouter(db: Db, deps: DigestDeps = { summarize: summarizeFo
   const app = new Hono();
   const clock = deps.now ?? (() => new Date());
 
+  // GET /digest?range=1h|4h|12h|today|7d|30d|all&since=<ISO>&until=<ISO> — the
+  // same window semantics as GET /signals. No parameters means no window: the
+  // digest shows every unread filed signal, exactly as before. The window
+  // applies to the signal-derived sections (Filed and New signals);
+  // time-sensitive items and moved mail are not signals and are unaffected.
   app.get("/", (c) => {
     const prefs = digestPreferences();
+    const window = signalWindow({
+      range: c.req.query("range"),
+      since: c.req.query("since"),
+      until: c.req.query("until"),
+    });
     return c.json({
-      ...buildDigest(unread(db).map(toDigestSignal), prefs),
+      ...buildDigest(unread(db, window).map(toDigestSignal), prefs),
+      // Unread filed signals in the window before the list cap, so the UI can
+      // say "showing newest 300 of N" instead of silently dropping the backlog.
+      filedTotal: unreadTotal(db, window),
       timeSensitive: timeSensitiveItems(db, clock(), deps.calendar?.() ?? null),
-      newSignals: newGoalSignals(db, clock()),
+      newSignals: newGoalSignals(db, clock(), window),
       // Advisory only: senders the operator keeps pulling out of the digest.
       suggestions: senderFatigue(db, prefs, clock()),
     });
