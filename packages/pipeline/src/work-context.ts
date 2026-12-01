@@ -52,7 +52,9 @@ const REPO_RES: readonly RegExp[] = [
 
 // A bare token must not be a path segment of a longer URL or dotted name:
 // "example.com/acme" and ".hidden/widgets" are not repo slugs.
-const BARE_REPO = new RegExp(`(?<![A-Za-z0-9_./-])(${REPO_NAME})/(${REPO_NAME})(?![A-Za-z0-9_/~-])`);
+const BARE_REPO = new RegExp(
+  `(?<![A-Za-z0-9_./-])(${REPO_NAME})/(${REPO_NAME})(?![A-Za-z0-9_/~-])`,
+);
 
 // A bare `owner/repo` token is weak evidence on its own ("yes/no", "and/or"
 // parse under the grammar). It only counts when the message otherwise looks
@@ -79,10 +81,7 @@ const PR_RES = [
   /\/pulls?\/([1-9][0-9]{0,9})(?![0-9])/i,
   /\b(?:pull\s+request|pr)\s*#\s*([1-9][0-9]{0,9})\b/i,
 ];
-const ISSUE_RES = [
-  /\/issues?\/([1-9][0-9]{0,9})(?![0-9])/i,
-  /\bissue\s*#\s*([1-9][0-9]{0,9})\b/i,
-];
+const ISSUE_RES = [/\/issues?\/([1-9][0-9]{0,9})(?![0-9])/i, /\bissue\s*#\s*([1-9][0-9]{0,9})\b/i];
 
 function firstNumber(res: readonly RegExp[], text: string): number | null {
   for (const re of res) {
@@ -123,7 +122,10 @@ const WORKFLOW_RES = [
 function extractWorkflow(text: string): string | null {
   for (const re of WORKFLOW_RES) {
     const raw = re.exec(text)?.[1];
-    const workflow = raw?.replace(/\s+/g, " ").trim().replace(/[.,;]+$/, "");
+    const workflow = raw
+      ?.replace(/\s+/g, " ")
+      .trim()
+      .replace(/[.,;]+$/, "");
     if (workflow) return workflow.slice(0, 80);
   }
   return null;

@@ -147,9 +147,17 @@ const AUTOLINK: AutolinkSettings = { enabled: true, threshold: 0.8 };
 const NO_AUTOLINK: AutolinkSettings = { enabled: false, threshold: 0.8 };
 
 const eventsOf = (db: Db, kind: string) =>
-  db.select().from(events).all().filter((e) => e.kind === kind);
+  db
+    .select()
+    .from(events)
+    .all()
+    .filter((e) => e.kind === kind);
 const thoughtOf = (db: Db, id: string) =>
-  db.select().from(signals).all().find((s) => s.id === id)?.thoughtId;
+  db
+    .select()
+    .from(signals)
+    .all()
+    .find((s) => s.id === id)?.thoughtId;
 
 describe("linkWorkSignal", () => {
   it("auto-links a CI failure to the Goal owning the same pr: key", () => {
@@ -334,7 +342,11 @@ describe("link suggestions", () => {
 
     const pending = pendingLinkSuggestions(db, "ci-1");
     expect(pending).toHaveLength(1);
-    expect(pending[0]).toMatchObject({ thoughtId: "g1", title: "Fix acme/widgets deploys", state: "goal" });
+    expect(pending[0]).toMatchObject({
+      thoughtId: "g1",
+      title: "Fix acme/widgets deploys",
+      state: "goal",
+    });
   });
 
   it("confirm writes signal.thought_linked with actor user and clears the suggestion", () => {
@@ -450,9 +462,15 @@ describe("ingest work-context linking", () => {
     addGoal(db, "g1", { title: "Ship widgets deploy" });
     addKeyOwner(db, "g1");
 
-    const result = await ingest(db, ciSignal, new AdapterRegistry(), { classifierOutput: classifier });
+    const result = await ingest(db, ciSignal, new AdapterRegistry(), {
+      classifierOutput: classifier,
+    });
 
-    const row = db.select().from(signals).all().find((s) => s.id === result.signalId)!;
+    const row = db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === result.signalId)!;
     expect(row.thoughtId).toBe("g1");
     const ev = eventsOf(db, "signal.thought_linked").at(-1)!;
     expect(JSON.parse(ev.payload)).toMatchObject({
@@ -469,9 +487,15 @@ describe("ingest work-context linking", () => {
     addGoal(db, "g1");
     addKeyOwner(db, "g1");
 
-    const result = await ingest(db, ciSignal, new AdapterRegistry(), { classifierOutput: classifier });
+    const result = await ingest(db, ciSignal, new AdapterRegistry(), {
+      classifierOutput: classifier,
+    });
 
-    const row = db.select().from(signals).all().find((s) => s.id === result.signalId)!;
+    const row = db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === result.signalId)!;
     expect(row.thoughtId).not.toBe("g1");
     expect(eventsOf(db, "signal.thought_linked")).toHaveLength(0);
     expect(eventsOf(db, "signal.link_suggested").length).toBeGreaterThan(0);

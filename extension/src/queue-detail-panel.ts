@@ -1,6 +1,13 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
-import { ago, channelLabel, formatTimestamp, timingLabel, workContextLabel, type WorkContextLike } from "./format.js";
+import {
+  ago,
+  channelLabel,
+  formatTimestamp,
+  timingLabel,
+  type WorkContextLike,
+  workContextLabel,
+} from "./format.js";
 import { type QueueItem, runItemAction, steerAction } from "./queue-actions.js";
 import { QueuePanel } from "./queue-panel.js";
 import { renderEventDetail } from "./signal-detail-panel.js";

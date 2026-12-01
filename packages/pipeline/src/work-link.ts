@@ -348,27 +348,29 @@ interface SuggestionEvent {
 }
 
 function signalEvents(db: Db, signalId: string): SuggestionEvent[] {
-  return db
-    .select({ at: events.at, kind: events.kind, payload: events.payload })
-    .from(events)
-    .where(
-      and(
-        sql`${events.kind} in ('signal.link_suggested', 'signal.thought_linked', 'signal.link_dismissed')`,
-        sql`json_extract(${events.payload}, '$.signalId') = ${signalId}`,
-      ),
-    )
-    // `at` has millisecond precision; rowid keeps same-instant events in
-    // write order so a suggestion can never sort after its own resolution.
-    .orderBy(asc(events.at), sql`rowid`)
-    .all()
-    .flatMap((e) => {
-      try {
-        const p = JSON.parse(e.payload) as Record<string, unknown>;
-        return [{ at: e.at, kind: e.kind, payload: p }];
-      } catch {
-        return [];
-      }
-    });
+  return (
+    db
+      .select({ at: events.at, kind: events.kind, payload: events.payload })
+      .from(events)
+      .where(
+        and(
+          sql`${events.kind} in ('signal.link_suggested', 'signal.thought_linked', 'signal.link_dismissed')`,
+          sql`json_extract(${events.payload}, '$.signalId') = ${signalId}`,
+        ),
+      )
+      // `at` has millisecond precision; rowid keeps same-instant events in
+      // write order so a suggestion can never sort after its own resolution.
+      .orderBy(asc(events.at), sql`rowid`)
+      .all()
+      .flatMap((e) => {
+        try {
+          const p = JSON.parse(e.payload) as Record<string, unknown>;
+          return [{ at: e.at, kind: e.kind, payload: p }];
+        } catch {
+          return [];
+        }
+      })
+  );
 }
 
 /**
@@ -404,10 +406,7 @@ export function pendingLinkSuggestions(db: Db, signalId: string): PendingLinkSug
   }
   if (pending.size === 0) return [];
 
-  const goals = new Map<
-    string,
-    { title: string; state: string } | undefined
-  >(
+  const goals = new Map<string, { title: string; state: string } | undefined>(
     db
       .select({ id: thoughts.id, title: thoughts.title, state: thoughts.state })
       .from(thoughts)
@@ -432,11 +431,7 @@ export type ConfirmResult =
  * same `signal.thought_linked` event a manual link writes, with
  * `actor: "user"`.
  */
-export function confirmLinkSuggestion(
-  db: Db,
-  signalId: string,
-  thoughtId: string,
-): ConfirmResult {
+export function confirmLinkSuggestion(db: Db, signalId: string, thoughtId: string): ConfirmResult {
   const pending = pendingLinkSuggestions(db, signalId);
   const suggestion = pending.find((s) => s.thoughtId === thoughtId);
   if (!suggestion) {
@@ -481,11 +476,7 @@ export function confirmLinkSuggestion(
  * `thoughtId` is omitted. Writes `signal.link_dismissed` so Learnings can
  * see the operator declined the match.
  */
-export function dismissLinkSuggestions(
-  db: Db,
-  signalId: string,
-  thoughtId?: string,
-): void {
+export function dismissLinkSuggestions(db: Db, signalId: string, thoughtId?: string): void {
   db.insert(events)
     .values({
       id: newId(),

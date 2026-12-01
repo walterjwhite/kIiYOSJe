@@ -1,12 +1,7 @@
 import * as vscode from "vscode";
 import { apiFetch } from "./api-client.js";
 import { draftHash } from "./draft-hash.js";
-import {
-  channelLabel,
-  formatTimestamp,
-  workContextLabel,
-  type WorkContextLike,
-} from "./format.js";
+import { channelLabel, formatTimestamp, type WorkContextLike, workContextLabel } from "./format.js";
 import { htmlBodyFrame } from "./html-frame.js";
 import { jsonToHtml } from "./json-html.js";
 import { extractLink } from "./link-extract.js";
@@ -177,8 +172,7 @@ export class SignalDetailPanel extends SectionPanel {
     else if (m.command === "dismissLinkSuggestion" && m.id) this.dismissLinkSuggestion(m.id);
     else if (m.command === "openGoal" && m.id) {
       void vscode.commands.executeCommand("mind.goal.open", m.id);
-    }
-    else if (m.command === "toggleRawBody") {
+    } else if (m.command === "toggleRawBody") {
       this.showRawBody = !this.showRawBody;
       this.render();
     } else if (m.command === "toggleOriginal") {

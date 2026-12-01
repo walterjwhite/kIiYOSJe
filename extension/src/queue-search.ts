@@ -1,4 +1,4 @@
-import { ago, channelLabel, timingLabel, type TimingBucket, workContextLabel } from "./format.js";
+import { ago, channelLabel, type TimingBucket, timingLabel, workContextLabel } from "./format.js";
 import { planLabel } from "./queue-view.js";
 
 /** The fields of a Queue item that its card displays. */

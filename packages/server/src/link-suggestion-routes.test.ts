@@ -116,7 +116,11 @@ describe("POST /signals/:id/link-suggestion", () => {
     });
     expect(res.status).toBe(200);
 
-    const row = db.select().from(signals).all().find((s) => s.id === id)!;
+    const row = db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === id)!;
     expect(row.thoughtId).toBe("g1");
     const detail = (await (await call(`/signals/${id}`)).json()) as {
       linkSuggestion: unknown[];
@@ -135,7 +139,11 @@ describe("POST /signals/:id/link-suggestion", () => {
       body: JSON.stringify({ thoughtId: "g1" }),
     });
     expect(res.status).toBe(409);
-    const row = db.select().from(signals).all().find((s) => s.id === id)!;
+    const row = db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === id)!;
     expect(row.thoughtId).toBeNull();
   });
 
@@ -177,7 +185,11 @@ describe("POST /signals/:id/link-preview", () => {
     // Dry run wrote nothing: the signal is still unlinked and the only
     // pending suggestion is the one seed() already recorded — the preview
     // added none.
-    const row = db.select().from(signals).all().find((s) => s.id === id)!;
+    const row = db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === id)!;
     expect(row.thoughtId).toBeNull();
     const detail = (await (await call(`/signals/${id}`)).json()) as {
       linkSuggestion: Array<{ thoughtId: string }>;
@@ -232,7 +244,11 @@ describe("POST /signals/:id/link-preview", () => {
     };
     expect(body).toMatchObject({ kind: "linked", thoughtId: "g1", key: "pr:acme/widgets#7" });
 
-    const row = db.select().from(signals).all().find((s) => s.id === "ci")!;
+    const row = db
+      .select()
+      .from(signals)
+      .all()
+      .find((s) => s.id === "ci")!;
     expect(row.thoughtId).toBeNull();
   });
 

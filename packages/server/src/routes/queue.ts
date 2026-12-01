@@ -16,7 +16,6 @@
 
 import { zValidator } from "@hono/zod-validator";
 import type { Db, SignalAction } from "@mind/core";
-import { extractWorkContext, pendingLinkSuggestions } from "@mind/pipeline";
 import {
   actions,
   directions,
@@ -29,6 +28,7 @@ import {
   signals,
   thoughts,
 } from "@mind/core";
+import { extractWorkContext, pendingLinkSuggestions } from "@mind/pipeline";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
