@@ -472,7 +472,7 @@ window.MOCK_STATE = {
       id: "s-5",
       channel: "email",
       direction: "in",
-      from: "vendor-rep4@fourthco.com",
+      from: "vendor-rep4@fourthco.example",
       to: "me",
       timestamp: hoursAgo(0.4),
       summary: "We'd like to discuss a change in payment terms.",
