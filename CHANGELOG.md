@@ -7,6 +7,15 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Fixed
+
+- The `07b-gate` beat in the demo shot list highlighted an Approve control on the
+  Queue, where there is none, and never opened the draft its narration describes.
+  It now opens the drafted reply from Map the way `07-reply` does, pauses sends
+  with that draft on screen, and only hovers Approve. The beat still needs a
+  recording; the cut leaves pending shots out instead of narrating a screen
+  nobody filmed.
+
 ## [0.0.3] - 2026-12-02
 
 ### Added

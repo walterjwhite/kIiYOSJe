@@ -29,7 +29,7 @@ this file is the detail.
 
 Four stills from the demo recording (30 November 2026, synthetic data, cropped to
 the panel). The recording itself is `out/demo.mp4`, attached to the
-[v0.0.2 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v.0.0.2)
+[v0.0.3 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.3)
 rather than tracked here.
 
 ![The Queue: three handled without reaching you today, one due for review, two goals](docs/images/queue.png)

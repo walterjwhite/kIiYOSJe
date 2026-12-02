@@ -111,8 +111,9 @@ default — described in `privacy-data.md`. Tests never call a real provider.
   Directions are adopted, and its Digest is empty because no demo Direction uses
   the `digest` posture. The other panels are not checked by CI.
 - **The video.** `out/demo.mp4` and `out/captions.srt` are attached to the
-  [v0.0.2 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v.0.0.2),
-  not tracked in git: `out/` is ignored build output. That cut is 3:09 over 10
+  [v0.0.3 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.3)
+  (the same files as `v.0.0.2`), not tracked in git: `out/` is ignored build
+  output. That cut is 3:09 over 10
   shots, recorded 2026-11-30. `shots.json` has since been renamed and reordered to
   13 shots, so the published cut is older than the current shot list, and neither
   the paused-send beat (`07b-gate`, which shows the pause and the unchanged draft

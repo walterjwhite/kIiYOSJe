@@ -1,8 +1,8 @@
 # Stills
 
 Four frames cut from the demo recording attached to the
-[v0.0.2 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v.0.0.2)
-(`out/demo.mp4`, recorded 2026-11-30, git-ignored). The source clips are the
+[v0.0.3 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.3)
+(the same `out/demo.mp4` as `v.0.0.2`, recorded 2026-11-30, git-ignored). The source clips are the
 masked captures in `scripts/demo-video/frames/masked/`; the crop removes the
 editor chrome, so nothing but the panel is in the picture.
 
