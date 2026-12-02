@@ -109,8 +109,6 @@ jobs:
     name: Demo serves from a clean clone
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      MIND_DATA_DIR: ${{ runner.temp }}/mind-demo-data
     steps:
       - uses: actions/checkout@v7
         with:
@@ -127,6 +125,10 @@ jobs:
       # printed: a restored snapshot has to be populated, and the no-snapshot
       # path has to say so instead of starting something that looks seeded.
       - name: Start the demo server
+        # The runner context is not available in a job-level `env:`; putting it
+        # there makes GitHub reject the whole workflow before any job starts.
+        env:
+          MIND_DATA_DIR: ${{ runner.temp }}/mind-demo-data
         run: |
           setsid npm run demo:serve > "$RUNNER_TEMP/demo.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/demo.pid"
@@ -143,6 +145,8 @@ jobs:
           cat "$RUNNER_TEMP/demo.log"
           exit 1
       - name: /queue matches the startup state
+        env:
+          MIND_DATA_DIR: ${{ runner.temp }}/mind-demo-data
         run: |
           token=$(cat "$MIND_DATA_DIR/demo/config/token")
           curl -fsS -H "Authorization: Bearer $token" http://127.0.0.1:8787/queue \
