@@ -8,22 +8,37 @@ leaves you only the decisions that are really yours.
 
 ## Judge path
 
-Node **24** is required. `.nvmrc` names it and `.npmrc` sets `engine-strict`, so
-an older Node fails `npm install` instead of printing a warning and carrying on.
+**Judges: start here.** Three commands, no API key, no model, about five minutes:
 
 ```bash
-nvm use                              # Node 24
+nvm install 24 && nvm use            # Node 24 is required (.nvmrc)
 npm install
-export CEREBRAS_API_KEY=…            # ~2 minutes; Ollama instead, see below
-MIND_DEMO_AI=cerebras npm run demo:seed
 npm run demo:serve                   # http://127.0.0.1:8787
 ```
+
+`demo:serve` restores the committed snapshot on first run, so the Queue is populated
+before any model is configured. (CI runs this same command on a clean checkout and
+checks that `/queue` is populated.) `.npmrc` sets `engine-strict`, so an older Node
+fails `npm install` with a clear error instead of half-working; `nvm install 24`
+is the fix.
 
 Then install the extension ([§3](#3-install-the-vs-code-extension), a few minutes)
 and click, in this order: **Queue** (your goals, and what arrived for each),
 **Analytics** (the coverage curve), **Directions** (open one, press **Preview**),
 **Signals**, **Model Trace** (every model call). That is the product; the rest of
 this file is the detail.
+
+**The result, in one line:** 21% answered against a 60% bar, a published miss with
+its diagnosis in [RESULTS.md](RESULTS.md). The claim is falsifiable and the page
+says where it failed.
+
+_Optional: re-seed the demo._ Needs a provider; see "To change a persona or a
+Direction and re-seed" below:
+
+```bash
+export CEREBRAS_API_KEY=…            # ~2 minutes; Ollama instead, see below
+MIND_DEMO_AI=cerebras npm run demo:seed
+```
 
 ### What it looks like
 
@@ -240,8 +255,9 @@ answer, not a guess.
 
 Measured on the reference laptop:
 
-- `npm run demo:seed` — about 6–7 minutes for the full 30-signal seed on
-  `qwen2.5:3b-instruct`
+- `npm run demo:seed` — about 6–7 minutes for a 30-signal seed on
+  `qwen2.5:3b-instruct`; the default seed is larger (it includes the adoption
+  replay, see "Demo data") and takes well over ten minutes there
 - `npm test` — about 20 seconds (1,600+ tests)
 - `bash scripts/build-server.sh` — a few minutes including `npm install`
 
