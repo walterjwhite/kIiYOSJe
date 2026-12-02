@@ -24,8 +24,10 @@ is the fix.
 
 Then install the extension ([§3](#3-install-the-vs-code-extension), a few minutes)
 and click, in this order: **Queue** (your goals, and what arrived for each),
-**Analytics** (the coverage curve), **Directions** (open one, press **Preview**),
-**Signals**, **Model Trace** (every model call). That is the product; the rest of
+**Map** (the 34 signals no Direction claimed but the catch-all), **Digest** (the three
+newsletters the `digest`-posture Direction filed), **Analytics** (the coverage curve),
+**Directions** (open one, press **Preview**), **Signals**, **Model Trace** (every
+model call). That is the product; the rest of
 this file is the detail.
 
 **The result, in one line:** 21% answered against a 60% bar, a published miss with
