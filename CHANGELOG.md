@@ -15,6 +15,10 @@ versions while the project is `0.x`).
   with that draft on screen, and only hovers Approve. The beat still needs a
   recording; the cut leaves pending shots out instead of narrating a screen
   nobody filmed.
+- The demo-video recorder marked a take as real footage even when ffmpeg had
+  written no file (a missing `x11grab` device, for example), so pass 1 could
+  inherit provenance for a clip that did not exist. A take with no output now
+  fails the run and says why.
 
 ## [0.0.3] - 2026-12-02
 

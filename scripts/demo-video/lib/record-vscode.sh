@@ -339,6 +339,17 @@ stop_recording() {
   REC_PID=""
 }
 
+# Stops the recorder and keeps the clip, or fails the take. A recorder that
+# dies before its first frame (a missing ffmpeg device, an unwritable path)
+# leaves no file; marking provenance anyway would claim a clip that does not
+# exist and hide the failure from pass 1's audit.
+finish_recording() {
+  local out="$1" id="$2"
+  stop_recording
+  [[ -s "$out" ]] || reject_take "$out" "the recorder wrote no $id clip (see $WORK/recorder.log)"
+  mark_clip "$id"
+}
+
 # Every clip this script keeps is real-desktop footage; mark it so a later
 # sample run can never pick it up silently (provenance.mjs, issue #47).
 mark_clip() {
@@ -484,8 +495,7 @@ while IFS=$'\t' read -r id seconds how what; do
     wait_ack "$SEQ" || reject_take "$out" "the demo director did not start $id within ${ACK_WAIT}s"
     stage_later "$what"
     hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
-    stop_recording
-    mark_clip "$id"
+    finish_recording "$out" "$id"
     echo "rec    $id ${seconds}s (director)"
     continue
   fi
@@ -498,8 +508,7 @@ while IFS=$'\t' read -r id seconds how what; do
     focus
     start_recording "$out" "$GEOM"
     hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
-    stop_recording
-    mark_clip "$id"
+    finish_recording "$out" "$id"
     echo "rec    $id ${seconds}s"
     continue
   fi
@@ -514,8 +523,7 @@ while IFS=$'\t' read -r id seconds how what; do
   sleep "$PRE_ROLL"
   keys_enter
   hold_watch "$hold" || reject_take "$out" "the VS Code window left the screen during $id"
-  stop_recording
-  mark_clip "$id"
+  finish_recording "$out" "$id"
   echo "rec    $id ${seconds}s"
 done <<<"$PLAN"
 
