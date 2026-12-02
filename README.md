@@ -36,7 +36,7 @@ _Optional: re-seed the demo._ Needs a provider; see "To change a persona or a
 Direction and re-seed" below:
 
 ```bash
-export CEREBRAS_API_KEY=…            # ~2 minutes; Ollama instead, see below
+export CEREBRAS_API_KEY=…            # ~10 minutes; Ollama instead, see below
 MIND_DEMO_AI=cerebras npm run demo:seed
 ```
 

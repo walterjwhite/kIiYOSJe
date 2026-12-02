@@ -11,11 +11,15 @@ versions while the project is `0.x`).
 
 ### Added
 
-- The submission video is re-cut from the current shot list and recorded against
-  this seed, so it no longer shows the old empty Digest. Twelve of the thirteen
-  shots are real captures of the VS Code extension against the demo server,
-  including the paused-send beat that never clicks Approve; `10b-kiro` stays out
-  of the cut because no Kiro IDE session was available to film it.
+- The submission video is re-cut to 3:45 from the current shot list and recorded
+  against this seed, so it no longer shows the old empty Digest. Twelve of the
+  thirteen shots are real captures of the VS Code extension against the demo
+  server, including the paused-send beat that never clicks Approve; `10b-kiro`
+  stays out of the cut because no Kiro IDE session was available to film it.
+  Every clip passed the email and OCR gate.
+- The `06-focus` shot allows `card-like number` in its `checkAllow` list. The only
+  match is OCR noise from blurred synthetic text (`3036711729 4545`); the demo
+  data contains no card number.
 - The demo seed has newsletter traffic: three `news@platformweekly.example.com`
   signals in the PM persona and a `digest`-posture `platform-newsletters`
   Direction, so `demo:serve` opens a Digest with three filed items instead of an

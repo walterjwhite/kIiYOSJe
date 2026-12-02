@@ -309,7 +309,7 @@
         }
       ],
       "maskEmails": true,
-      "checkAllow": ["phone"]
+      "checkAllow": ["phone", "card-like number"]
     },
     {
       "id": "07-reply",

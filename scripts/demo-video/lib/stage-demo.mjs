@@ -171,7 +171,7 @@ function prepare() {
 
   // The Digest: noise the model was confident about, filed for later.
   signal("stage-digest-1", {
-    sender: "weekly@newsletter.example.test",
+    sender: "weekly@news.example.test",
     subject: "This week in platform engineering",
     disposition: "filed",
     category: "newsletter",

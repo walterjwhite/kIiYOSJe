@@ -29,10 +29,10 @@ requests one by one, and what "reviewed" means for them are in
 
 The demo is a real server on your machine with synthetic data and no accounts. It
 opens populated from a clean clone: `packages/demo-data/snapshot/` holds one real
-seed (111 signals, 83 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02), and
+seed (114 signals, 80 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02), and
 `npm run demo:serve` restores it on first run with no model and no key. Re-seeding
-is optional and needs a provider (about two minutes hosted, six or more on a local
-3B model); the commands are in [README.md](README.md#judge-path). The screens
+is optional and needs a provider (about ten minutes hosted, longer on a local
+model); the commands are in [README.md](README.md#judge-path). The screens
 below are the ones the video walks, and four of them are stills in
 [README.md](README.md#what-it-looks-like):
 
@@ -110,15 +110,16 @@ default — described in [`.kiro/steering/privacy-data.md`](.kiro/steering/priva
   real seed, not a curated one: its coverage curve falls rather than rises as
   Directions are adopted, and its Digest holds only the three newsletters the
   `digest`-posture Direction filed. The other panels are not checked by CI.
-- **The video.** `out/demo.mp4` and `out/captions.srt` are attached to the
-  [v0.0.4 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.4)
-  (the same files as `v.0.0.2`), not tracked in git: `out/` is ignored build
-  output. That cut is 3:09 over 10
-  shots, recorded 2026-11-30. `shots.json` has since been renamed and reordered to
-  13 shots, so the published cut is older than the current shot list, and neither
-  the paused-send beat (`07b-gate`, which shows the pause and the unchanged draft
-  and never clicks Approve, so no refusal is filmed) nor the Kiro loop
-  (`10b-kiro`, still without a recording) is in it. The two moments a reader
+- **The video.** `out/demo.mp4`, `out/captions.srt` and `out/manifest.json` are
+  attached to the
+  [v0.0.4 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.4),
+  not tracked in git: `out/` is ignored build output. That cut is 3:45 over 12 of
+  the 13 shots, recorded 2026-12-02 against the committed seed, and every clip
+  passed the email and OCR gate. The paused-send beat (`07b-gate`) is in it: it
+  pauses sends with the unchanged draft on screen and never clicks Approve, so no
+  refusal is filmed. The Kiro loop (`10b-kiro`) is not: no Kiro IDE session was
+  available on the recording machine, and the cut leaves the shot out rather than
+  narrating a screen nobody recorded. The two moments a reader
   cannot get from this README — the migration guard refusing an edited migration,
   and an approval refused with `action.send_refused` — are covered by tests, not
   by footage: `scripts/check-migrations.mjs` and
