@@ -100,7 +100,7 @@ terms are listed row by row in [DISCLOSURES.md](DISCLOSURES.md). Most are
 read-only (GitHub, Jira, calendar); sending exists only for Gmail, Outlook, and
 the Google Messages bridge, and only after approval. The single runtime egress
 path outside those adapters is the configured model provider — local Ollama by
-default — described in `privacy-data.md`. Tests never call a real provider.
+default — described in [`.kiro/steering/privacy-data.md`](.kiro/steering/privacy-data.md). Tests never call a real provider.
 
 ## 7. What is unverified
 
