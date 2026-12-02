@@ -88,7 +88,7 @@ PY
 done
 
 echo "== names ($NAMES)"
-HITS=$(git grep -InEi "$NAMES" -- . ':!package-lock.json' ':!CHANGELOG.md' | grep -viE "$NAME_OK" | cut -c1-140 || true)
+HITS=$(git grep -InEi "$NAMES" -- . ':!package-lock.json' ':!CHANGELOG.md' ':!scripts/submission-audit.sh' | grep -viE "$NAME_OK" | cut -c1-140 || true)
 if [ -n "$HITS" ]; then warn "personal-name matches (decide whether each belongs):"; echo "$HITS" | sed 's/^/        /'; else ok "none"; fi
 echo
 if [ "$FAILS" -gt 0 ]; then echo "$FAILS FAIL"; exit 1; fi
