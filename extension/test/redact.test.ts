@@ -67,7 +67,7 @@ describe("Redactor", () => {
   });
 
   it("replaces account and device labels", () => {
-    const out = r().value({ account: "work@corp.com", deviceName: "Walter's Pixel" }) as Record<
+    const out = r().value({ account: "work@corp.com", deviceName: "Op's Pixel" }) as Record<
       string,
       string
     >;
@@ -86,7 +86,7 @@ describe("Redactor", () => {
   });
 
   it("replaces the home directory in a path", () => {
-    const out = r().value({ dir: "/home/walter/projects/mind/learnings" }) as { dir: string };
+    const out = r().value({ dir: "/home/op/projects/mind/learnings" }) as { dir: string };
     expect(out.dir).toBe("~/projects/mind/learnings");
   });
 });
