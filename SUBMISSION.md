@@ -111,7 +111,7 @@ default — described in `privacy-data.md`. Tests never call a real provider.
   Directions are adopted, and its Digest holds only the three newsletters the
   `digest`-posture Direction filed. The other panels are not checked by CI.
 - **The video.** `out/demo.mp4` and `out/captions.srt` are attached to the
-  [v0.0.3 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.3)
+  [v0.0.4 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.4)
   (the same files as `v.0.0.2`), not tracked in git: `out/` is ignored build
   output. That cut is 3:09 over 10
   shots, recorded 2026-11-30. `shots.json` has since been renamed and reordered to

@@ -2,7 +2,7 @@
   "name": "mind-vscode",
   "displayName": "mind",
   "description": "Local attention manager — Queue, Digest, Signals, Directions, Learnings, Analytics, Journal, Devices",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "mind-local",
   "license": "BSD-3-Clause",
   "private": true,

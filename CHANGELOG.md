@@ -7,8 +7,15 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-02
+
 ### Added
 
+- The submission video is re-cut from the current shot list and recorded against
+  this seed, so it no longer shows the old empty Digest. Twelve of the thirteen
+  shots are real captures of the VS Code extension against the demo server,
+  including the paused-send beat that never clicks Approve; `10b-kiro` stays out
+  of the cut because no Kiro IDE session was available to film it.
 - The demo seed has newsletter traffic: three `news@platformweekly.example.com`
   signals in the PM persona and a `digest`-posture `platform-newsletters`
   Direction, so `demo:serve` opens a Digest with three filed items instead of an
@@ -30,6 +37,9 @@ versions while the project is `0.x`).
 - The demo-video Nix shell shipped nixpkgs `ffmpeg`, which is built with
   `--disable-libxcb` and therefore has no `x11grab` device, so the documented X11
   recording path could not record at all. The shell now uses `ffmpeg-full`.
+- Five shots disabled email masking, so the 0.2 s email gate found 652 addresses
+  on screen (Map, the reply draft, Digest and Model Trace). Every shot now masks
+  emails; the gate passes with those regions blurred.
 - The paused-send beat's clip could not pass the email gate: the rule sampled a
   frame every 0.5 s and missed four `@demo.corp` addresses while the Map list was
   on screen for the first three seconds. The shot now masks emails and the shot

@@ -17,7 +17,7 @@
     "emailSampleSeconds": 0.2,
     "defaultMasks": [],
     "shortPauseSeconds": 0.5,
-    "longPauseSeconds": 1.0,
+    "longPauseSeconds": 1,
     "pauseSplitSeconds": 0.6
   },
   "fps": 30,
@@ -52,7 +52,7 @@
           "seconds": 4
         }
       ],
-      "maskEmails": false,
+      "maskEmails": true,
       "checkAllow": ["phone"]
     },
     {
@@ -120,7 +120,7 @@
           "seconds": 3
         }
       ],
-      "maskEmails": false,
+      "maskEmails": true,
       "checkAllow": ["phone"]
     },
     {
@@ -169,7 +169,7 @@
           "seconds": 3
         }
       ],
-      "maskEmails": false
+      "maskEmails": true
     },
     {
       "id": "05-link",
@@ -229,7 +229,7 @@
           }
         }
       ],
-      "maskEmails": false,
+      "maskEmails": true,
       "checkAllow": ["phone"]
     },
     {
@@ -308,7 +308,7 @@
           "seconds": 2
         }
       ],
-      "maskEmails": false,
+      "maskEmails": true,
       "checkAllow": ["phone"]
     },
     {
@@ -362,7 +362,7 @@
           "seconds": 2.5
         }
       ],
-      "maskEmails": false,
+      "maskEmails": true,
       "checkAllow": ["phone"]
     },
     {
@@ -437,12 +437,12 @@
       "duration": "auto",
       "open": "mind: Open Digest",
       "caption": "The Digest keeps the noise out of the Queue",
-      "narration": "Newsletters, adverts, and news that the model is sure about never reach the Queue. They wait in the Digest, sorted by what you said you care about, until you have a minute. Move one back to Map, or clear them all in one click.",
+      "narration": "Newsletters, adverts, and news that the model is sure about never reach the Queue. They wait in the Digest until you have a minute. Move one back to Map, or mark it read.",
       "steps": [
         {
           "at": 0,
           "do": "command",
-          "command": "mind.digest"
+          "command": "mind.digest.filed"
         },
         {
           "at": 1.5,
@@ -453,12 +453,7 @@
           "seconds": 2.5
         },
         {
-          "at": 5,
-          "do": "command",
-          "command": "mind.digest.filed"
-        },
-        {
-          "at": 6.2,
+          "at": 4.5,
           "do": "hover",
           "target": {
             "selector": "[data-action=\"unfile\"]"
@@ -466,27 +461,27 @@
           "seconds": 1.5
         },
         {
-          "at": 8.5,
+          "at": 6.5,
           "do": "click",
           "target": {
             "selector": "[data-action=\"unfile\"]"
           }
         },
         {
-          "at": 9.5,
+          "at": 8,
           "do": "command",
-          "command": "mind.digest"
+          "command": "mind.digest.filed"
         },
         {
-          "at": 10.8,
+          "at": 9.5,
           "do": "hover",
           "target": {
             "selector": "[data-action=\"markRead\"]"
           },
-          "seconds": 2.5
+          "seconds": 3
         }
       ],
-      "maskEmails": false
+      "maskEmails": true
     },
     {
       "id": "09-learnings",
@@ -549,7 +544,7 @@
           "seconds": 2
         }
       ],
-      "maskEmails": false,
+      "maskEmails": true,
       "checkAllow": ["phone"]
     },
     {
@@ -591,7 +586,7 @@
           "what": "call-done"
         }
       ],
-      "maskEmails": false,
+      "maskEmails": true,
       "checkAllow": ["phone"]
     },
     {
@@ -600,7 +595,7 @@
       "pending": "not recorded yet: a Kiro session editing an applied migration, migration-guard refusing it, the new migration in the diff, and the task list moving. The narration is written for that clip and is left out of the cut until the clip exists.",
       "caption": "The Kiro loop: a spec, a task, a hook, the diff",
       "narration": "The build itself is in the repository: a spec under dot kiro specs, its task list, and a hook that fires when a file is edited. Here an edit to an applied migration stops at the migration guard, and the diff shows the new migration that was written instead. The task list moves with it.",
-      "maskEmails": false
+      "maskEmails": true
     },
     {
       "id": "11-close",
@@ -615,7 +610,7 @@
           "command": "mind.queue"
         }
       ],
-      "maskEmails": false
+      "maskEmails": true
     }
   ]
 }
