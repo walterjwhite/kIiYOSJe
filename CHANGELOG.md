@@ -7,8 +7,36 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Added
+
+- CI checks that the spec index is current (`node scripts/spec-index.mjs
+  --check`), so `.kiro/specs/README.md` cannot claim a task is open after the
+  checkbox was ticked. The page is regenerated to 276 checked and 104 open, and
+  its closing sentence is now derived from the task lists instead of written by
+  hand.
+- CI starts the demo from a fresh checkout (`npm run demo:serve`) and checks
+  `/queue` against the startup state the server printed: a restored snapshot has
+  to be populated, and a checkout with no snapshot has to say it started empty.
+
 ### Changed
 
+- **No seeded demo database is committed, and the docs no longer say one is.**
+  The README, `SUBMISSION.md` and `DEMO_VIDEO.md` claimed `npm run demo:serve`
+  restored a committed snapshot with no model; `packages/demo-data/snapshot/`
+  never held one, so a clean clone opened empty. The pages now say the first run
+  needs one seed against a model (about two minutes hosted, six or more locally),
+  keep the snapshot as the thing that removes that step once it exists, and give
+  the two-command path that produces it.
+- The published result is framed by the **answered rate** — absorbed minus
+  digest-filed — rather than by absorbed alone, and `RESULTS.md` says in its first
+  paragraph that the bar was missed at 21% against 60%. For the recorded window
+  nothing was filed, so the number is unchanged; the framing only makes it harder
+  to clear, because a filing no longer counts as an answer.
+- The top-level README no longer presents the Android client as a client you can
+  use: it has never run on a device, so it is now disclosed in `SUBMISSION.md` and
+  `STATUS.md` rather than in the front page's product description.
+- `.npmrc` sets `engine-strict=true`, so `npm install` fails on Node < 24 instead
+  of warning and carrying on, and the README opens with `nvm use`.
 - `mind coverage` prints a **Digest-filed** column and a line under the table:
   the part of `absorbed` that a `digest`-posture Direction filed instead of a
   reply answering it. Filed and answered signals were one number, so a Direction
@@ -26,6 +54,11 @@ versions while the project is `0.x`).
 
 ### Fixed
 
+- `.kiro/specs/README.md` listed `ci-failure-linking` as "not started, 0 checked,
+  7 open" after #97 landed it with 6 of its 7 tasks checked, and its closing
+  sentence still called two unstarted specs "not landed". The page is
+  regenerated from the task lists, and the README's "How Kiro was used" now says
+  one spec has not started (`guidance-prompt`), not two.
 - The Android client's status was described three ways: the README said it had
   "only been run on one Pixel 6" and was "not actively developed", while
   `STATUS.md`, `DEMO_VIDEO.md` and `android/README.md` said it had never run on a

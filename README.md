@@ -6,19 +6,54 @@ built to fail visibly.** It reads mail, calendar, GitHub pull requests and issue
 Jira (read-only) and SMS into one ledger, answers what your rules can answer, and
 leaves you only the decisions that are really yours.
 
+## Judge path
+
+Node **24** is required. `.nvmrc` names it and `.npmrc` sets `engine-strict`, so
+an older Node fails `npm install` instead of printing a warning and carrying on.
+
 ```bash
+nvm use                              # Node 24
 npm install
-npm run demo:serve        # seeded demo database, no accounts and no model needed
+export CEREBRAS_API_KEY=…            # ~2 minutes; Ollama instead, see below
+MIND_DEMO_AI=cerebras npm run demo:seed
+npm run demo:serve                   # http://127.0.0.1:8787
 ```
+
+Then install the extension ([§3](#3-install-the-vs-code-extension), a few minutes)
+and click, in this order: **Queue** (your goals, and what arrived for each),
+**Analytics** (the coverage curve), **Directions** (open one, press **Preview**),
+**Signals**, **Model Trace** (every model call). That is the product; the rest of
+this file is the detail.
+
+**The seed is the one step that needs a model, and there is no way around it.** No
+seeded database is committed to this repository (the `.gitignore` exception for
+`packages/demo-data/snapshot/demo.db` exists so one _can_ be committed; it never
+was), and `demo:seed` refuses to start with no provider configured. A seed against
+a provider that is configured but unreachable is worse than a refusal: the calls
+fail, each signal is left deferred for retry, and the demo opens nearly empty —
+one run here produced 110 deferred signals, one escalated, and no drafts. Two
+options that work:
+
+- **Hosted (about two minutes).** `CEREBRAS_API_KEY=… MIND_DEMO_AI=cerebras npm
+  run demo:seed`. The demo's signals are synthetic, but this does send them to a
+  cloud provider, which is why it is opt-in.
+- **Local, free, slower.** `ollama serve` and `ollama pull qwen2.5:3b-instruct`
+  (~2 GB), then `npm run demo:seed` with no `MIND_DEMO_AI`: 6–7 minutes or more
+  on a laptop CPU, and it misses more of the hard cases ([BENCHMARKS.md](BENCHMARKS.md)).
+
+Once seeded, `npm run demo:snapshot` saves `packages/demo-data/snapshot/` and
+`demo:serve` restores it on first run with every timestamp moved forward by whole
+weeks — that is the path to a demo that opens populated with no model, and it is
+the one thing this repository still owes a clean clone. `npm run demo:summary`
+says what the seed actually decided.
 
 The server prints its URL and where it wrote the API token; if port 8787 is
 taken, `MIND_PORT=…` moves it. The `mind …` commands below run as `npx mind …`
 from the repo root — the command builds the CLI on first use.
 
-Then install the VS Code extension ([§3](#3-install-the-vs-code-extension)) and open the
-Queue and Analytics. To write your own Directions against a live model, use a model at
-least the size of `qwen3:8b` (see [STATUS.md](STATUS.md#live-evaluation): the 3B default
-misses the hard cases) or a hosted provider.
+To write your own Directions against a live model, use a model at least the size
+of `qwen3:8b` (see [STATUS.md](STATUS.md#live-evaluation): the 3B default misses
+the hard cases) or a hosted provider.
 
 What to look at, in order: the [Queue](USAGE.md#queue) (what needs you), the
 [Analytics coverage curve](USAGE.md#analytics) (the claim, week by week), a
@@ -33,8 +68,12 @@ over stored signals that writes nothing), then [Signals](USAGE.md#signals) and
 - **A spec set the design, and the tasks say what shipped.** `focus-and-triage`
   has 23 completed tasks and 3 open ones, and each open one says why (a real
   calendar has not been read through the meeting rule). `.kiro/specs/README.md`
-  indexes all 30 specs with their task counts, and marks the four that are not
-  built — two adapter packs, and two specs whose implementation has not landed.
+  indexes all 30 specs with their task counts, and marks the three that are not
+  built — two adapter packs, which ship as external packs, and `guidance-prompt`,
+  which has not started. `ci-failure-linking` landed on 2026-12-01 (#97), and its
+  one open task records what is left. CI runs
+  `node scripts/spec-index.mjs --check`, so the index cannot drift from the
+  checkboxes again.
 - **A hook, not a habit, holds the immutable rule.** `migration-guard` fires on
   any edit under `packages/core/migrations/` and runs
   `node scripts/check-migrations.mjs`, which fails when an applied file changed.
@@ -70,8 +109,12 @@ The claim is falsifiable: absorb rate has to rise as Directions are added. `mind
 --svg > coverage.svg` draws that curve, and `mind coverage --markdown` prints it as a
 table you can paste into a pull request or a write-up. The eval numbers, including the
 misses, are in [STATUS.md](STATUS.md#live-evaluation) and [BENCHMARKS.md](BENCHMARKS.md).
-The first real-data read is in [RESULTS.md](RESULTS.md) — published even though the
-bar was not met.
+
+The **result is in [RESULTS.md](RESULTS.md), and it is a miss**: 21% against the 60%
+bar set in [DIRECTION.md](DIRECTION.md) §4, with the curve falling as Directions were
+added (46% → 16% → 13%). That page leads with _answered versus filed_ signals, the
+diagnosis of the fall, and what a replay can and cannot say — including why the
+posture change is not a redefinition of the metric.
 
 ### Sharing policy across a team
 
@@ -93,17 +136,13 @@ inbox is not the fix.
 mind runs on your machine, ingests your accounts, and drafts or sends replies only
 within the limits you set. See [STATUS.md](STATUS.md) for what is built and verified,
 [PLAN.md](PLAN.md) for the design, and [DIRECTION.md](DIRECTION.md) for what the
-project is betting on. The server is the one source of truth; the VS Code extension
-is the only supported client; an experimental Android client lives in [`android/`](android/).
-It reached parity with the extension on 2026-11-30 (#80) and CI lints, unit-tests
-and builds it, but it has never been run on a device ([android/README.md](android/README.md))
-and it is not part of the demo.
+project is betting on. The server is the one source of truth and the VS Code
+extension is the supported client.
 
 mind is built for people whose attention is the scarce resource — software
 engineers and office workers whose day is email, chat, calendars, and code
 review. The Queue, where signals are approved, edited, or discarded, lives
-in the VS Code extension because that is where the work already happens;
-the experimental Android app (see above) only covers approvals away from a desk, not real triage. The
+in the VS Code extension because that is where the work already happens. The
 project is deliberately single-operator today — one person's Directions,
 learnings, and absorb-rate curve. Multi-user (several operators over one
 instance, each with their own policy) is the planned next phase; see
@@ -175,6 +214,7 @@ Measured on the reference laptop:
 
 ## Contents
 
+- [Judge path](#judge-path)
 - [Requirements](#requirements) (including [Hardware for the demo](#hardware-for-the-demo))
 - [1. Install, build, and start](#1-install-build-and-start)
 - [2. Run it in the foreground (optional)](#2-run-it-in-the-foreground-optional)
@@ -359,8 +399,7 @@ themselves carry no instructions.
   six-digit code and QR code for a name and permissions (`read`, `capture`,
   `send`, `render`, `settings`) you choose, with a countdown before it
   rotates; enter it on the phone. Each device gets its own credential; revoking
-  one, or changing its permissions, takes effect on its next request. The experimental Android client in [`android/`](android/) has never been run
-  on a device; CI still builds its debug APK as an `android-debug-apk` artifact.
+  one, or changing its permissions, takes effect on its next request.
 - **Settings** — in tabs, with a filter box that searches every tab and
   highlights matches. Goals & learning: automatic goal linking, the learning
   loop window, questions and conversations. Channels: adapters, including installed
@@ -429,20 +468,24 @@ server and does nothing on its own; see "Demo data" for a server with no account
 
 ## Demo data
 
-To try it without connecting real accounts, with no model and no setup beyond Node:
+To try it without connecting real accounts, on its own database and config:
 
 ```bash
 npm install
-npm run demo:serve    # restores the committed snapshot on first run, then starts the server
+npm run demo:seed     # once: needs a reachable model, see "Judge path" above
+npm run demo:serve    # then the server, with no accounts and no model call
 ```
 
-`demo:serve` opens on a seeded demo database instead of an empty one: if there is no
-demo database yet and `packages/demo-data/snapshot/` holds a snapshot, it restores it and
-moves every timestamp forward by whole weeks, so the Queue, Digest and Analytics look as
-they did the day it was made. An existing demo database is never replaced
-(`MIND_DEMO_NO_SNAPSHOT=1` skips the restore). The snapshot is the output of a real seed
-against a real model — `packages/demo-data/snapshot/snapshot.json` records which one — not
-a hand-written fixture.
+**No snapshot is committed here**, so a fresh clone starts with an empty demo
+database and `demo:serve` says so (`demo: no snapshot found, starting empty`).
+Seeding it needs a model for the reasons above. If a snapshot _is_ present under
+`packages/demo-data/snapshot/` — which is what `npm run demo:snapshot` writes —
+`demo:serve` restores it on first run and moves every timestamp forward by whole
+weeks, so the Queue, Digest and Analytics look as they did the day it was made.
+An existing demo database is never replaced (`MIND_DEMO_NO_SNAPSHOT=1` skips the
+restore). A snapshot is the output of a seed, not a hand-written fixture, and
+`packages/demo-data/snapshot/snapshot.json` records the provider and model that
+answered.
 
 To make (or refresh) the snapshot, seed against a model and save the result:
 
@@ -521,8 +564,10 @@ See `packages/demo-data/README.md` for details.
 ## Configuration
 
 Everything lives under `~/.config/kIiYOSJe/mind` (mode 600) and
-`~/.data/kIiYOSJe/mind`. `MIND_CONFIG_DIR` and `MIND_DATA_DIR` relocate those
-directories; `MIND_DB_PATH` relocates the database alone, which is how
+`~/.data/kIiYOSJe/mind`. The `kIiYOSJe` in those paths and in the Pages URL is
+the repository's earlier handle, kept as the folder name so an existing install
+keeps its database and token; the product is `mind`, and `MIND_CONFIG_DIR` and
+`MIND_DATA_DIR` relocate those directories; `MIND_DB_PATH` relocates the database alone, which is how
 `demo:serve` points the server at `demo.db`. `MIND_ADAPTERS=none` registers no
 live source, which is how `demo:serve` keeps real mail and calendar events out
 of the demo database; the server applies the same lock whenever `MIND_DB_PATH`

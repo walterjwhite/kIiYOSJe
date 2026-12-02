@@ -22,7 +22,7 @@ const outFile = join(specsDir, "README.md");
 const NOTES = {
   "bitbucket-adapter": "decided: external adapter pack, not built here",
   "jenkins-adapter": "decided: external adapter pack, not built here",
-  "ci-failure-linking": "specified; implementation open in a pull request",
+  "ci-failure-linking": "landed in #97; the open task records what is left",
   "guidance-prompt": "not started; needs an issue with `human-approved-scope`",
   "knowledge-base": "separate extension; actions tasks S5+ not built",
   "steering-updates": "no task list; steering edits are tracked by commit",
@@ -73,10 +73,12 @@ const lines = [
       (row.note ? ` — ${row.note}` : ""),
   ),
   "",
-  `${empty.length} specs have no checked task, and each is a disclosed gap rather than an`,
-  "omission: `bitbucket-adapter` and `jenkins-adapter` record the decision to ship as",
-  "external adapter packs, and `ci-failure-linking` and `guidance-prompt` are specified",
-  "but not landed.",
+  empty.length === 0
+    ? "Every spec has at least one checked task."
+    : `${empty.length} spec${empty.length === 1 ? " has" : "s have"} no checked task, and each is a` +
+      " disclosed gap rather than an omission: " +
+      empty.map((row) => `\`${row.name}\`${row.note ? ` (${row.note})` : ""}`).join(", ") +
+      ".",
   "",
 ];
 

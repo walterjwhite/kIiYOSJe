@@ -4,7 +4,7 @@ The build record: one folder per spec, with requirements, design where it was
 needed, and a task list. Checked boxes are shipped code; an unchecked box is
 either deferred with a reason in the list or not started.
 
-30 specs, 270 tasks checked, 110 open. Regenerate this
+30 specs, 276 tasks checked, 104 open. Regenerate this
 page with `node scripts/spec-index.mjs`.
 
 - `adapter-packs` — in progress, 10 checked, 2 open
@@ -13,7 +13,7 @@ page with `node scripts/spec-index.mjs`.
 - `bitbucket-adapter` — not started, 0 checked, 6 open — decided: external adapter pack, not built here
 - `build-vs-buy` — in progress, 13 checked, 5 open
 - `calendar-view` — complete, 5 checked, 0 open
-- `ci-failure-linking` — not started, 0 checked, 7 open — specified; implementation open in a pull request
+- `ci-failure-linking` — in progress, 6 checked, 1 open — landed in #97; the open task records what is left
 - `clarifications` — in progress, 9 checked, 2 open
 - `conversations` — in progress, 12 checked, 1 open
 - `eval-harness` — in progress, 10 checked, 3 open
@@ -38,7 +38,4 @@ page with `node scripts/spec-index.mjs`.
 - `time-blocks` — complete, 7 checked, 0 open
 - `ux-improvements` — in progress, 10 checked, 1 open
 
-4 specs have no checked task, and each is a disclosed gap rather than an
-omission: `bitbucket-adapter` and `jenkins-adapter` record the decision to ship as
-external adapter packs, and `ci-failure-linking` and `guidance-prompt` are specified
-but not landed.
+3 specs have no checked task, and each is a disclosed gap rather than an omission: `bitbucket-adapter` (decided: external adapter pack, not built here), `guidance-prompt` (not started; needs an issue with `human-approved-scope`), `jenkins-adapter` (decided: external adapter pack, not built here).

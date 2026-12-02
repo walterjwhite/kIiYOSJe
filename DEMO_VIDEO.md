@@ -91,11 +91,14 @@ real model output.
 
 ```bash
 npm install
-npm run demo:serve        # restores the committed snapshot on first run; server on 127.0.0.1:8787
+npm run demo:seed         # once: needs a model; see README "Judge path"
+npm run demo:serve        # server on 127.0.0.1:8787
 ```
 
-The snapshot is a real seed against a real model, saved once, so recording needs no model and
-no wait. To refresh it (for example after changing a persona or a Direction):
+**No snapshot is committed to this repository**, so the first recording session has
+to seed once. After that a snapshot is a real seed against a real model, saved
+once, so later recordings need no model and no wait. To make or refresh it (for
+example after changing a persona or a Direction):
 
 ```bash
 export CEREBRAS_API_KEY=...

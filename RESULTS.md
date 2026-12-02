@@ -6,20 +6,44 @@ senders, subjects, or message text. The committed demo database is synthetic;
 this is real usage data, aggregated. The observe week began 2026-11-23; every
 active Direction is `autonomy: observe` and sending is disabled.
 
-## The curve
+**The result is a miss, and it is published as one: 21% answered against a 60%
+target**, with the curve falling as Directions were added (46% → 16% → 13%).
+Nothing below revises that number. What follows also says which number is the
+headline from now on, and why the change of metric is not a way to raise it.
 
-| Week of    | Directions in force | Signals | Absorbed | Absorb rate | Unanswered | Signals ÷ Thoughts |
-| ---------- | ------------------: | ------: | -------: | ----------: | ---------: | -----------------: |
-| 2026-11-16 |                   3 |      52 |       24 |         46% |          0 |               0.95 |
-| 2026-11-23 |                   4 |     236 |       38 |         16% |          0 |               0.87 |
-| 2026-11-30 |                   4 |      30 |        4 |         13% |          0 |               1.07 |
+## The headline: answered, not absorbed
 
-Absorb rate over the window: **21%** (66 of 318 signals matched by an explicit
-Direction; target 60%). Absorbed but unanswered: 0. Signals ÷ Thoughts: 0.90.
-236 signals matched no authored Direction (the catch-all) and are left out of
-the rate. 5 week(s) in the window had no signals and are not listed.
+A Direction can do two very different things to a signal: **answer** it (a reply
+goes out, or the rule settles it) or **file** it (the notification is put in the
+Digest as noise). Both used to land in one `Absorbed` count, which meant a
+Direction that stuffed notifications into the Digest scored the same as one that
+answered a person. It does not any more: `mind coverage` has a **Digest-filed**
+column, and the primary number is the **answered rate** — absorbed minus
+digest-filed, over signals matched by an explicit Direction.
 
-![Absorb rate vs Directions in force](docs/coverage.svg)
+| Week of    | Directions in force | Signals | Absorbed | of which Digest-filed | **Answered** | **Answered rate** | Unanswered | Signals ÷ Thoughts |
+| ---------- | ------------------: | ------: | -------: | --------------------: | -----------: | ----------------: | ---------: | -----------------: |
+| 2026-11-16 |                   3 |      52 |       24 |                     0 |       **24** |           **46%** |          0 |               0.95 |
+| 2026-11-23 |                   4 |     236 |       38 |                     0 |       **38** |           **16%** |          0 |               0.87 |
+| 2026-11-30 |                   4 |      30 |        4 |                     0 |        **4** |           **13%** |          0 |               1.07 |
+
+Over the window: **66 answered of 318 signals matched by an explicit Direction —
+21%** (target 60%). Absorbed but unanswered: 0. Digest-filed: 0. Signals ÷
+Thoughts: 0.90. 236 signals matched no authored Direction (the catch-all) and are
+left out of the rate. 5 week(s) in the window had no signals and are not listed.
+
+![Answered rate vs Directions in force](docs/coverage.svg)
+
+Two things are worth being precise about:
+
+- **For this window, answered equals absorbed, because nothing was filed.** No
+  Direction in force before 2026-12-01 used `posture: digest`, so the new column
+  reads 0 and the answered rate is the same 21%. The column is a split of a count
+  that already existed, not a new measurement.
+- **The split can only lower the headline.** A filing was already inside
+  `Absorbed`; showing it separately removes it from the answered count and can
+  never add to it. That is the opposite of moving the goalposts: the same
+  Direction set now has to answer _more_ signals to clear 60%.
 
 Absorb rate counts signals matched by an **explicit** Direction only — the
 catch-all is excluded, because "the catch-all matched everything" is not
@@ -44,14 +68,14 @@ From `DIRECTION.md` §4:
 > or above 60% on at least one real channel, with an override rate under 20%, and
 > a published curve — even if the curve is flat.
 
-**The bar was not met.** Explicit-Direction absorb rate is 21% against a 60%
-target, and the curve is falling (46% → 16% → 13%) as Directions grew from 3 to
-4 — the failure shape `DIRECTION.md` names ("absorb rate flat or falling as
-Directions grow"). What the data suggests: volume is dominated by two channels
-that the current Direction set does not cover — 182 GitHub-notification signals
-absorbed nothing, and 236 signals fell to the catch-all entirely. The written
-Directions cover calendar well (93%) but not the notification firehose, which
-is where the signals actually are.
+**The bar was not met.** Answered rate is 21% against a 60% target, and the curve
+is falling (46% → 16% → 13%) as Directions grew from 3 to 4 — the failure shape
+`DIRECTION.md` names ("absorb rate flat or falling as Directions grow"). What the
+data suggests: volume is dominated by two channels that the current Direction set
+does not cover — 182 GitHub-notification signals absorbed nothing, and 236
+signals fell to the catch-all entirely. The written Directions cover calendar
+well (93%) but not the notification firehose, which is where the signals actually
+are.
 
 Everything above is the curve as recorded for the window, and it is not edited.
 
@@ -79,34 +103,17 @@ which is what the Direction's own comment says a notification is: a pointer to
 work, not a message to answer. The `resolve` rules that move closed pull
 requests and issues to Trash keep working.
 
+**This is the change that could read as moving the goalposts, so it is stated
+plainly:** from 2026-12-01 that Direction's matches count as absorbed, and
+absorbed is _not_ the headline any more. Under the answered rate, those 182
+matches count for nothing until something is answered. If the next series rises,
+it is because the answered count rose, not because a filing was renamed.
+
 The curve above stays the published record for the window before this change. The
 next `mind coverage 8 --markdown` run after 2026-12-01 measures the effect, and it
 is meant to be read beside this table, not in place of it. If it still does not
 move, the remaining explanation is the 236 catch-all signals, which no Direction
 covers yet.
-
-## The split: answered, filed, dropped (2026-12-01)
-
-`mind coverage` reported one absorbed number, and a digest-posture Direction that
-files a notification counts as absorbed, so a filing was indistinguishable from a
-reply that answered the sender. From today the command has a **Digest-filed**
-column beside the ones it already had:
-
-| Column         | What it counts                                                                |
-| -------------- | ----------------------------------------------------------------------------- |
-| `Absorbed`     | Signals an explicit Direction handled, filed or answered.                     |
-| `Digest-filed` | The part of `Absorbed` filed by a `digest`-posture Direction, never answered. |
-| `Unanswered`   | Absorbed, a reply went out, and nobody wrote back.                            |
-
-The line under the table says how many of the absorbed were filed and how many
-were answered, and the SVG tooltip on each week gives the same split
-(`packages/pipeline/src/coverage.ts`, `packages/cli/src/coverage-format.ts`).
-
-The numbers above stand. The column divides the count that is already in
-`absorbed` — it does not recompute the rate — and no Direction in force before
-2026-12-01 used `posture: digest` (`work/github-notifications` is the only one,
-flipped that day), so it reads 0 for those weeks. The new column is not a way to
-restate an old window.
 
 ## The second series (published when it closes, 2026-12-13)
 
@@ -116,7 +123,7 @@ not an edit to it:
 
 | Series                   | Window              | `work/github-notifications` | Status                                           |
 | ------------------------ | ------------------- | --------------------------- | ------------------------------------------------ |
-| Original (observe week)  | 2026-11-16 to 11-30 | `posture: surface`          | published above, 21% against 60%                 |
+| Original (observe week)  | 2026-11-16 to 11-30 | `posture: surface`          | published above, 21% answered against 60%        |
 | After the posture change | from 2026-12-07     | `posture: digest`           | **not published yet**: the week has not finished |
 
 There is no post-change row here today because the change landed on 2026-12-01 and
@@ -149,14 +156,18 @@ decide and thoughts under the current Direction; the signal rows themselves are
 still the ones collected under the old posture. Any number produced this way is a
 **replay** — it answers "what would today's Direction set have done with these
 signals", not "what did a week under the change do" — and it is labelled a replay
-wherever it is quoted. No replay number is quoted here, because the stored
-signals are in the operator's live database and the committed demo database is
-synthetic.
+wherever it is quoted.
+
+**The replay has not been run for this page.** It needs the operator's live
+database, and this write-up was prepared from aggregate exports, so there is no
+number to quote: the stored signals are in `~/.data/kIiYOSJe/mind/mind.db`, and
+the committed demo database is synthetic. It is the operator's next action, not a
+result in hand, and no claim here rests on it.
 
 ## What would make this goalpost-moving, and what rules it out
 
 The order is: the bar was missed on 2026-11-30 at 21%, the posture was fixed on
-2026-12-01, and the metric grew a column the same day. Four things keep that from
+2026-12-01, and the metric grew a column the same day. Five things keep that from
 being a moving target, and each is checkable in the repository:
 
 - **The bar predates the run.** `DIRECTION.md` §4 sets 60% on an explicit-Direction
@@ -169,6 +180,10 @@ being a moving target, and each is checkable in the repository:
   Digest-filed signals were already inside `Absorbed`; showing them separately can
   reduce the answered share and can never increase it. The change makes the
   headline harder to claim, not easier.
+- **The headline is the answered rate, and a filing is not an answer.** From
+  2026-12-01 the number to beat 60% is absorbed minus digest-filed, so the
+  posture change cannot lift it by itself: `work/github-notifications` has to
+  answer something.
 
 ## Not yet answered
 
