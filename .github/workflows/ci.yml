@@ -54,6 +54,8 @@ jobs:
         run: npm run license:check
       - name: Secret scan
         run: node scripts/check-secrets.mjs --all
+      - name: Spec index matches the task lists
+        run: node scripts/spec-index.mjs --check
       - name: Applied migrations unchanged
         if: github.event_name == 'pull_request'
         env:
@@ -103,6 +105,66 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  demo:
+    name: Demo serves from a clean clone
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MIND_DATA_DIR: ${{ runner.temp }}/mind-demo-data
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npx tsc --build
+      # `npm run demo:serve` is the documented first command. It must start on a
+      # checkout that has never been seeded, and /queue must agree with what it
+      # printed: a restored snapshot has to be populated, and the no-snapshot
+      # path has to say so instead of starting something that looks seeded.
+      - name: Start the demo server
+        run: |
+          setsid npm run demo:serve > "$RUNNER_TEMP/demo.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/demo.pid"
+          token_file="$MIND_DATA_DIR/demo/config/token"
+          for _ in $(seq 1 120); do
+            if [ -s "$token_file" ] && \
+               curl -fsS -H "Authorization: Bearer $(cat "$token_file")" \
+                 http://127.0.0.1:8787/health > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "the demo server did not answer within 120s"
+          cat "$RUNNER_TEMP/demo.log"
+          exit 1
+      - name: /queue matches the startup state
+        run: |
+          token=$(cat "$MIND_DATA_DIR/demo/config/token")
+          curl -fsS -H "Authorization: Bearer $token" http://127.0.0.1:8787/queue \
+            > "$RUNNER_TEMP/queue.json"
+          count=$(node -e 'const q = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(String(Array.isArray(q) ? q.length : -1))' "$RUNNER_TEMP/queue.json")
+          echo "queue items: $count"
+          if grep -q "demo: restored the snapshot" "$RUNNER_TEMP/demo.log"; then
+            [ "$count" -gt 0 ] || { echo "a snapshot restored but the Queue is empty"; exit 1; }
+          else
+            grep -q "demo: no snapshot found, starting empty" "$RUNNER_TEMP/demo.log" || {
+              echo "demo:serve neither restored a snapshot nor said it started empty"
+              cat "$RUNNER_TEMP/demo.log"
+              exit 1
+            }
+          fi
+      - name: Stop the demo server
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/demo.pid" ]; then
+            kill -- -"$(cat "$RUNNER_TEMP/demo.pid")" 2> /dev/null || true
+          fi
+
   android:
     name: Build Android client
     runs-on: ubuntu-latest
@@ -141,7 +203,7 @@ jobs:
   ci-pass:
     name: ci-pass
     if: always()
-    needs: [verify, build, android]
+    needs: [verify, build, demo, android]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs succeeded
