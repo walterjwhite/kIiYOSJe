@@ -95,15 +95,15 @@ npm run demo:seed         # once: needs a model; see README "Judge path"
 npm run demo:serve        # server on 127.0.0.1:8787
 ```
 
-**No snapshot is committed to this repository**, so the first recording session has
-to seed once. After that a snapshot is a real seed against a real model, saved
-once, so later recordings need no model and no wait. To make or refresh it (for
-example after changing a persona or a Direction):
+A snapshot of a real seed is committed under `packages/demo-data/snapshot/`, so
+`demo:serve` restores it and a recording session needs no model and no wait.
+Seeding is only needed to change a persona or a Direction. To make or refresh the
+snapshot:
 
 ```bash
 export CEREBRAS_API_KEY=...
 MIND_DEMO_AI=cerebras npm run demo:seed   # a few minutes; replays three earlier weeks too
-npm run demo:summary                      # check the coverage curve rose before you record it
+npm run demo:summary                      # look at the coverage curve before you record it
 npm run demo:snapshot                     # then commit packages/demo-data/snapshot/
 ```
 

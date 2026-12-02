@@ -54,14 +54,21 @@ instead of the Queue. Nothing is pushed._
 _Model Trace, on local Ollama: 16 signals, 5 answered by a model and 11 by a rule
 or without one, 15 calls, 0 failures, 6.8 s average — and where each call went._
 
-**The seed is the one step that needs a model, and there is no way around it.** No
-seeded database is committed to this repository (the `.gitignore` exception for
-`packages/demo-data/snapshot/demo.db` exists so one _can_ be committed; it never
-was), and `demo:seed` refuses to start with no provider configured. A seed against
-a provider that is configured but unreachable is worse than a refusal: the calls
-fail, each signal is left deferred for retry, and the demo opens nearly empty —
-one run here produced 110 deferred signals, one escalated, and no drafts. Two
-options that work:
+**The demo runs from a committed seed.** `packages/demo-data/snapshot/` holds one,
+and `npm run demo:serve` restores it on first run with every timestamp moved
+forward by whole weeks — the Queue is populated (39 items, 21 of them
+time-sensitive) with no model and no key. The snapshot is a real seed, not a
+hand-written fixture: 111 signals and 83 Thoughts from Cerebras `qwen-3.8-27b` on
+2026-12-02. In it the coverage curve goes 57% → 17% → 30% → 16% as Directions are
+adopted, and the Digest is empty because no demo Direction uses the `digest`
+posture. That is what the seed decided; `npm run demo:summary` prints the same
+numbers.
+
+To change a persona or a Direction and re-seed, configure a provider: `demo:seed`
+refuses to start with no provider configured, and a seed against one that is
+configured but unreachable is worse than a refusal — the calls fail, each signal
+is left deferred for retry, and the demo opens nearly empty. Two options that
+work:
 
 - **Hosted (about two minutes).** `CEREBRAS_API_KEY=… MIND_DEMO_AI=cerebras npm
   run demo:seed`. The demo's signals are synthetic, but this does send them to a
@@ -70,11 +77,8 @@ options that work:
   (~2 GB), then `npm run demo:seed` with no `MIND_DEMO_AI`: 6–7 minutes or more
   on a laptop CPU, and it misses more of the hard cases ([BENCHMARKS.md](BENCHMARKS.md)).
 
-Once seeded, `npm run demo:snapshot` saves `packages/demo-data/snapshot/` and
-`demo:serve` restores it on first run with every timestamp moved forward by whole
-weeks — that is the path to a demo that opens populated with no model, and it is
-the one thing this repository still owes a clean clone. `npm run demo:summary`
-says what the seed actually decided.
+Then `npm run demo:summary` says what the seed decided, and `npm run demo:snapshot`
+replaces the committed snapshot.
 
 The server prints its URL and where it wrote the API token; if port 8787 is
 taken, `MIND_PORT=…` moves it. The `mind …` commands below run as `npx mind …`
@@ -505,16 +509,13 @@ npm run demo:seed     # once: needs a reachable model, see "Judge path" above
 npm run demo:serve    # then the server, with no accounts and no model call
 ```
 
-**No snapshot is committed here**, so a fresh clone starts with an empty demo
-database and `demo:serve` says so (`demo: no snapshot found, starting empty`).
-Seeding it needs a model for the reasons above. If a snapshot _is_ present under
-`packages/demo-data/snapshot/` — which is what `npm run demo:snapshot` writes —
+**A committed snapshot opens the demo.** `packages/demo-data/snapshot/` holds a
+real seed (111 signals, 83 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02), and
 `demo:serve` restores it on first run and moves every timestamp forward by whole
-weeks, so the Queue, Digest and Analytics look as they did the day it was made.
-An existing demo database is never replaced (`MIND_DEMO_NO_SNAPSHOT=1` skips the
-restore). A snapshot is the output of a seed, not a hand-written fixture, and
-`packages/demo-data/snapshot/snapshot.json` records the provider and model that
-answered.
+weeks, so the Queue and Analytics look as they did the day it was made — no model
+and no key. An existing demo database is never replaced
+(`MIND_DEMO_NO_SNAPSHOT=1` skips the restore) and `npm run demo:reset` removes it.
+`snapshot.json` records the provider and model that answered.
 
 To make (or refresh) the snapshot, seed against a model and save the result:
 

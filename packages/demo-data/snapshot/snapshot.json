@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "createdAt": "2026-12-02T10:58:00.606Z",
+  "signals": 111,
+  "thoughts": 83,
+  "provider": "cerebras",
+  "model": "qwen-3.8-27b"
+}

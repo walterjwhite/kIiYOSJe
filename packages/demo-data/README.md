@@ -17,6 +17,10 @@ directions outside `directions/demo/`.
 
 ## Requirements
 
+A snapshot of a real seed is committed under `snapshot/`, so `demo:serve`
+restores it and the demo as shipped needs no model; the seeding instructions
+below are for replacing it.
+
 An AI provider must be configured before seeding — otherwise `classify()`/
 `draft()` fall back to a zero-confidence stub and every signal just
 escalates, which proves nothing. The demo uses its own config: `demo/ai.yml`

@@ -7,8 +7,16 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-02
+
 ### Added
 
+- A committed demo snapshot at `packages/demo-data/snapshot/`: `npm run
+  demo:serve` on a fresh clone now opens a seeded Queue in seconds, with every
+  timestamp moved forward by whole weeks, instead of needing a model call for
+  every signal. It is a real seed — 111 signals and 83 Thoughts from Cerebras
+  `qwen-3.8-27b` on 2026-12-02 — not a hand-written fixture, and `snapshot.json`
+  records the provider and model that answered.
 - CI checks that the spec index is current (`node scripts/spec-index.mjs
   --check`), so `.kiro/specs/README.md` cannot claim a task is open after the
   checkbox was ticked. The page is regenerated to 276 checked and 104 open, and
@@ -19,18 +27,17 @@ versions while the project is `0.x`).
   single frames of the same 2026-11-30 footage as the `v0.0.2` release video,
   cropped to the panel.
 - CI starts the demo from a fresh checkout (`npm run demo:serve`) and checks
-  `/queue` against the startup state the server printed: a restored snapshot has
-  to be populated, and a checkout with no snapshot has to say it started empty.
+  `/queue` against the startup state the server printed: the committed snapshot
+  has to restore a populated Queue, and a checkout with no snapshot has to say it
+  started empty.
 
 ### Changed
 
-- **No seeded demo database is committed, and the docs no longer say one is.**
-  The README, `SUBMISSION.md` and `DEMO_VIDEO.md` claimed `npm run demo:serve`
-  restored a committed snapshot with no model; `packages/demo-data/snapshot/`
-  never held one, so a clean clone opened empty. The pages now say the first run
-  needs one seed against a model (about two minutes hosted, six or more locally),
-  keep the snapshot as the thing that removes that step once it exists, and give
-  the two-command path that produces it.
+- **The demo opens populated on a clean clone, and the docs say how.** The
+  README, `SUBMISSION.md` and `DEMO_VIDEO.md` said `demo:serve` restored a
+  committed snapshot when none was committed; they now describe the snapshot that
+  is committed, when it was seeded and with what, and keep the seed command for
+  changing a persona or a Direction.
 - The published result is framed by the **answered rate** — absorbed minus
   digest-filed — rather than by absorbed alone, and `RESULTS.md` says in its first
   paragraph that the bar was missed at 21% against 60%. For the recorded window
@@ -41,6 +48,23 @@ versions while the project is `0.x`).
   `STATUS.md` rather than in the front page's product description.
 - `.npmrc` sets `engine-strict=true`, so `npm install` fails on Node < 24 instead
   of warning and carrying on, and the README opens with `nvm use`.
+
+### Fixed
+
+- The release version skipped a beat: `v0.0.2` was published from a tag named
+  `v.0.0.2`, which does not match `release.yml`'s tag filter, so the release
+  workflow never ran for it. Both packages are now `0.0.3`, this entry exists,
+  and the tag is `v0.0.3`.
+- `.kiro/specs/README.md` listed `ci-failure-linking` as "not started, 0 checked,
+  7 open" after #97 landed it with 6 of its 7 tasks checked, and its closing
+  sentence still called two unstarted specs "not landed". The page is
+  regenerated from the task lists, and the README's "How Kiro was used" now says
+  one spec has not started (`guidance-prompt`), not two.
+
+## [0.0.2] - 2026-12-01
+
+### Changed
+
 - `mind coverage` prints a **Digest-filed** column and a line under the table:
   the part of `absorbed` that a `digest`-posture Direction filed instead of a
   reply answering it. Filed and answered signals were one number, so a Direction
@@ -58,11 +82,6 @@ versions while the project is `0.x`).
 
 ### Fixed
 
-- `.kiro/specs/README.md` listed `ci-failure-linking` as "not started, 0 checked,
-  7 open" after #97 landed it with 6 of its 7 tasks checked, and its closing
-  sentence still called two unstarted specs "not landed". The page is
-  regenerated from the task lists, and the README's "How Kiro was used" now says
-  one spec has not started (`guidance-prompt`), not two.
 - The Android client's status was described three ways: the README said it had
   "only been run on one Pixel 6" and was "not actively developed", while
   `STATUS.md`, `DEMO_VIDEO.md` and `android/README.md` said it had never run on a
