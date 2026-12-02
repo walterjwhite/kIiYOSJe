@@ -69,12 +69,12 @@ takes about four times as many model calls as before; `--no-adoption` (or
 
 ## Personas
 
-| Persona                              | Directions it exercises                                                                                                                                                                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Software Engineer** (`engineer`)   | Answerable technical questions, CI noise filed as evidence rather than replied to, a paging alert against an `escalateOn` guard.                                                                                                                  |
-| **Project Manager** (`pm`)           | Scheduling and status requests drafted for approval; a deliberately loosely-authored `vendor-noise` direction expected to accumulate overrides.                                                                                                   |
-| **DevSecOps Engineer** (`devsecops`) | A `posture: escalate` direction for genuine security incidents; `posture: absorb, autonomy: send` directions with `escalateOn` guards on dependency and scanner alerts.                                                                           |
-| **Engineering Manager** (`manager`)  | Approval traffic a Direction can absorb — expense reports, 1:1 scheduling, PR notifications, status deadlines — next to a skip-level request, an HR-flavoured question that must stay a Thought, and a live injection attempt the tripwire holds. |
+| Persona                              | Directions it exercises                                                                                                                                                                                                                                   |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Software Engineer** (`engineer`)   | Answerable technical questions, CI noise filed as evidence rather than replied to, a paging alert against an `escalateOn` guard.                                                                                                                          |
+| **Project Manager** (`pm`)           | Scheduling and status requests drafted for approval; a deliberately loosely-authored `vendor-noise` direction expected to accumulate overrides; a `digest`-posture `platform-newsletters` direction that files newsletter traffic instead of drafting it. |
+| **DevSecOps Engineer** (`devsecops`) | A `posture: escalate` direction for genuine security incidents; `posture: absorb, autonomy: send` directions with `escalateOn` guards on dependency and scanner alerts.                                                                                   |
+| **Engineering Manager** (`manager`)  | Approval traffic a Direction can absorb — expense reports, 1:1 scheduling, PR notifications, status deadlines — next to a skip-level request, an HR-flavoured question that must stay a Thought, and a live injection attempt the tripwire holds.         |
 
 Each persona file (`src/personas/*.ts`) splits its signals into two eras:
 

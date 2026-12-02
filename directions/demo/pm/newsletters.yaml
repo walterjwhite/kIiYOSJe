@@ -1,0 +1,16 @@
+# A newsletter is a pointer, not a message to answer. `digest` decides exactly
+# like `absorb`, but an absorb it is confident about may file: the item waits in
+# the digest instead of becoming a Thought, and a filing still counts as absorbed
+# in the coverage curve.
+name: platform-newsletters
+scope:
+  kind: person
+  value: "news@platformweekly.example.com"
+posture: digest
+autonomy: observe
+confidenceMin: 0.6
+standard: |
+  A weekly roundup of articles and release notes. Absorb it unless it names a
+  deadline or asks for a reply, and let the digest hold it.
+responsePrompt: |
+  There is nothing to send. Summarise the roundup in one line.

@@ -56,12 +56,12 @@ or without one, 15 calls, 0 failures, 6.8 s average — and where each call went
 
 **The demo runs from a committed seed.** `packages/demo-data/snapshot/` holds one,
 and `npm run demo:serve` restores it on first run with every timestamp moved
-forward by whole weeks — the Queue is populated (39 items, 21 of them
-time-sensitive) with no model and no key. The snapshot is a real seed, not a
-hand-written fixture: 111 signals and 83 Thoughts from Cerebras `qwen-3.8-27b` on
-2026-12-02. In it the coverage curve goes 57% → 17% → 30% → 16% as Directions are
-adopted, and the Digest is empty because no demo Direction uses the `digest`
-posture. That is what the seed decided; `npm run demo:summary` prints the same
+forward by whole weeks — the Queue is populated (39 items, 20 of them
+time-sensitive) with no model and no key, and the Digest holds the three
+newsletters a `digest`-posture Direction filed. The snapshot is a real seed, not
+a hand-written fixture: 114 signals and 80 Thoughts from Cerebras `qwen-3.8-27b` on
+2026-12-02. In it the coverage curve goes 63% → 25% → 32% → 25% as Directions are
+adopted. That is what the seed decided; `npm run demo:summary` prints the same
 numbers.
 
 To change a persona or a Direction and re-seed, configure a provider: `demo:seed`
@@ -510,7 +510,7 @@ npm run demo:serve    # then the server, with no accounts and no model call
 ```
 
 **A committed snapshot opens the demo.** `packages/demo-data/snapshot/` holds a
-real seed (111 signals, 83 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02), and
+real seed (114 signals, 80 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02), and
 `demo:serve` restores it on first run and moves every timestamp forward by whole
 weeks, so the Queue and Analytics look as they did the day it was made — no model
 and no key. An existing demo database is never replaced

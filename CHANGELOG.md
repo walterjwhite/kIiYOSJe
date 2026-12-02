@@ -7,6 +7,14 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Added
+
+- The demo seed has newsletter traffic: three `news@platformweekly.example.com`
+  signals in the PM persona and a `digest`-posture `platform-newsletters`
+  Direction, so `demo:serve` opens a Digest with three filed items instead of an
+  empty one. Nothing else about the demo changed; the seed is re-recorded to
+  114 signals and 80 Thoughts (Cerebras `qwen-3.8-27b`, 2026-12-02).
+
 ### Fixed
 
 - The `07b-gate` beat in the demo shot list highlighted an Approve control on the

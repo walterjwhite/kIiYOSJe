@@ -105,11 +105,11 @@ default — described in `privacy-data.md`. Tests never call a real provider.
 ## 7. What is unverified
 
 - **The demo from a clean clone.** `npm run demo:serve` restores the committed
-  snapshot (111 signals, 83 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02) in about
+  snapshot (114 signals, 80 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02) in about
   5 s, and CI checks that `/queue` is populated after the restore. That is one
   real seed, not a curated one: its coverage curve falls rather than rises as
-  Directions are adopted, and its Digest is empty because no demo Direction uses
-  the `digest` posture. The other panels are not checked by CI.
+  Directions are adopted, and its Digest holds only the three newsletters the
+  `digest`-posture Direction filed. The other panels are not checked by CI.
 - **The video.** `out/demo.mp4` and `out/captions.srt` are attached to the
   [v0.0.3 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.3)
   (the same files as `v.0.0.2`), not tracked in git: `out/` is ignored build
