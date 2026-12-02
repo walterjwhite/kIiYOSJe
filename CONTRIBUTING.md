@@ -16,6 +16,15 @@ npm run format     # Biome formatter
 npm run license:check
 ```
 
+### In a browser (GitHub Codespaces)
+
+**Code → Codespaces → Create codespace on main**. `.devcontainer/` describes the
+environment: Node 24, JDK 21 and the Android SDK, with `npm ci` already run by
+`postCreateCommand`. The commands above work unchanged, and the same container
+opens locally through *Dev Containers: Reopen in Container*. What it cannot do
+(no emulator, no USB device, no local model) is listed in
+[.devcontainer/README.md](.devcontainer/README.md).
+
 ## Process
 
 1. Find or open an issue using a template. For a vulnerability, see `SECURITY.md`.

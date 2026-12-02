@@ -203,6 +203,11 @@ instance, each with their own policy) is the planned next phase; see
   no API key) — or an OpenAI/Anthropic/Google/Copilot API key, any
   OpenAI-compatible endpoint, or the Kiro/Copilot CLI over ACP
 
+**In a browser:** the repo ships a dev container, so **Code → Codespaces** opens a
+workspace with Node 24, JDK 21 and the Android SDK installed and `npm ci` already
+run. See [.devcontainer/README.md](.devcontainer/README.md) for what it includes
+and what it cannot do.
+
 No C toolchain is needed: `better-sqlite3` and the other native dependencies
 ship prebuilt binaries, and `scripts/build-server.sh` falls back to
 `npm install --ignore-scripts` automatically when `npm install` cannot
