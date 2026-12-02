@@ -33,7 +33,8 @@ this repository, so the first run needs one seed against a model — about two
 minutes on a hosted provider, six or more on a local 3B model — and
 `npm run demo:serve` says so instead of pretending otherwise. That gap, and the
 commands that close it, are in [README.md](README.md#judge-path). The screens
-below are the ones the video walks:
+below are the ones the video walks, and four of them are stills in
+[README.md](README.md#what-it-looks-like):
 
 - **Queue** — open goals, not mail, with what arrived for each.
 - **Map** — signals that matched no rule, with a timing and a drag onto a goal.
@@ -107,18 +108,24 @@ default — described in `privacy-data.md`. Tests never call a real provider.
   starts empty: no snapshot is committed, and producing one needs a model. CI
   checks the empty path answers `/queue` and says it is empty; it cannot check a
   populated Queue, because CI has no model either.
-- **The video.** No `.mp4`, `.srt` or screenshot is tracked in this repository.
-  The paused-send beat (07b-gate) shows the pause and the unchanged draft and does
-  not click Approve, so no refusal is filmed; the Kiro-loop beat (10b-kiro) is
-  written but has no recording, and `scripts/demo-video/lib/lib.mjs` leaves a shot
-  with no recording out of the cut rather than narrating a slate, so the cut is 12
-  shots until that clip exists. The two moments a reader cannot get from this
-  README — the migration guard refusing an edited migration, and an approval
-  refused with `action.send_refused` — are covered by tests, not by footage:
-  `scripts/check-migrations.mjs` and `packages/server/src/action-send-routes.test.ts`.
-- **A screenshot tour.** None is committed; the repository's only image is the
-  coverage chart. The Queue, Preview, Analytics and Model Trace panels have been
-  exercised in a test harness, not captured here.
+- **The video.** `out/demo.mp4` and `out/captions.srt` are attached to the
+  [v0.0.2 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v.0.0.2),
+  not tracked in git: `out/` is ignored build output. That cut is 3:09 over 10
+  shots, recorded 2026-11-30. `shots.json` has since been renamed and reordered to
+  13 shots, so the published cut is older than the current shot list, and neither
+  the paused-send beat (`07b-gate`, which shows the pause and the unchanged draft
+  and never clicks Approve, so no refusal is filmed) nor the Kiro loop
+  (`10b-kiro`, still without a recording) is in it. The two moments a reader
+  cannot get from this README — the migration guard refusing an edited migration,
+  and an approval refused with `action.send_refused` — are covered by tests, not
+  by footage: `scripts/check-migrations.mjs` and
+  `packages/server/src/action-send-routes.test.ts`.
+- **A screenshot tour.** Four single frames of that 2026-11-30 recording are in
+  [docs/images/](docs/images) and shown in
+  [README.md](README.md#what-it-looks-like): Queue, Map with a drafted reply,
+  Digest, and Model Trace. They are that build's panels, so they are as old as
+  the video, and four screens are not a tour: no Android client, no Direction
+  Preview, no Analytics.
 - **Live accounts.** Gmail, Calendar, and GitHub have run in observe-only mode
   against the operator's accounts (details in [STATUS.md](STATUS.md)); Outlook,
   Jira, and Google Messages are tested against fixtures only.

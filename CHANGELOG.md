@@ -14,6 +14,10 @@ versions while the project is `0.x`).
   checkbox was ticked. The page is regenerated to 276 checked and 104 open, and
   its closing sentence is now derived from the task lists instead of written by
   hand.
+- Four stills from the demo recording — Queue, Map with a drafted reply, Digest and
+  Model Trace — in `docs/images/`, shown under the README's judge path. They are
+  single frames of the same 2026-11-30 footage as the `v0.0.2` release video,
+  cropped to the panel.
 - CI starts the demo from a fresh checkout (`npm run demo:serve`) and checks
   `/queue` against the startup state the server printed: a restored snapshot has
   to be populated, and a checkout with no snapshot has to say it started empty.

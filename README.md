@@ -25,6 +25,35 @@ and click, in this order: **Queue** (your goals, and what arrived for each),
 **Signals**, **Model Trace** (every model call). That is the product; the rest of
 this file is the detail.
 
+### What it looks like
+
+Four stills from the demo recording (30 November 2026, synthetic data, cropped to
+the panel). The recording itself is `out/demo.mp4`, attached to the
+[v0.0.2 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v.0.0.2)
+rather than tracked here.
+
+![The Queue: three handled without reaching you today, one due for review, two goals](docs/images/queue.png)
+
+_Queue. The strip counts what mind handled today. Under it are goals, not mail:
+`Q4 vendor review` needs you because its review date arrived, and `Ship the 2.4
+release` carries two linked signals._
+
+![The Map: four signals each with a timing, one expanded to a drafted reply and Approve & send](docs/images/map-approve.png)
+
+_Map. Each signal says when it needs you — `Now`, `This week`, `Can wait`. The
+expanded one has a drafted reply, and `Approve & send` is the only control that
+sends it._
+
+![The Digest: filed News and Advert signals with their subjects](docs/images/digest.png)
+
+_Digest. Adverts, news and newsletters that needed nothing were filed here
+instead of the Queue. Nothing is pushed._
+
+![Model Trace: 16 signals, 15 model calls, 0 failures, 6.8 s average, and the flow graph](docs/images/model-trace.png)
+
+_Model Trace, on local Ollama: 16 signals, 5 answered by a model and 11 by a rule
+or without one, 15 calls, 0 failures, 6.8 s average — and where each call went._
+
 **The seed is the one step that needs a model, and there is no way around it.** No
 seeded database is committed to this repository (the `.gitignore` exception for
 `packages/demo-data/snapshot/demo.db` exists so one _can_ be committed; it never
@@ -214,7 +243,7 @@ Measured on the reference laptop:
 
 ## Contents
 
-- [Judge path](#judge-path)
+- [Judge path](#judge-path) (including [What it looks like](#what-it-looks-like))
 - [Requirements](#requirements) (including [Hardware for the demo](#hardware-for-the-demo))
 - [1. Install, build, and start](#1-install-build-and-start)
 - [2. Run it in the foreground (optional)](#2-run-it-in-the-foreground-optional)
