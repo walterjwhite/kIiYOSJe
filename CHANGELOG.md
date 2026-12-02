@@ -19,6 +19,13 @@ versions while the project is `0.x`).
   written no file (a missing `x11grab` device, for example), so pass 1 could
   inherit provenance for a clip that did not exist. A take with no output now
   fails the run and says why.
+- The demo-video Nix shell shipped nixpkgs `ffmpeg`, which is built with
+  `--disable-libxcb` and therefore has no `x11grab` device, so the documented X11
+  recording path could not record at all. The shell now uses `ffmpeg-full`.
+- The paused-send beat's clip could not pass the email gate: the rule sampled a
+  frame every 0.5 s and missed four `@demo.corp` addresses while the Map list was
+  on screen for the first three seconds. The shot now masks emails and the shot
+  list samples every 0.2 s, and the take passes `mask.mjs --check` clean.
 
 ## [0.0.3] - 2026-12-02
 

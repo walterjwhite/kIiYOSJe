@@ -10,7 +10,11 @@
 { pkgs ? import <nixpkgs> { } }:
 pkgs.mkShell {
   packages = with pkgs; [
-    ffmpeg
+    # ffmpeg-full, not ffmpeg: nixpkgs' default ffmpeg is built with
+    # --disable-libxcb, so it has no x11grab device and record-vscode.sh's X11
+    # backend cannot record. ffmpeg-full enables libxcb (and shape/shm/xfixes
+    # for -draw_mouse).
+    ffmpeg-full
     chromium
     tesseract
     espeak-ng

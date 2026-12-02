@@ -14,6 +14,7 @@
       "sample": "",
       "sentenceSilence": 0.5
     },
+    "emailSampleSeconds": 0.2,
     "defaultMasks": [],
     "shortPauseSeconds": 0.5,
     "longPauseSeconds": 1.0,
@@ -428,7 +429,7 @@
           "seconds": 3
         }
       ],
-      "maskEmails": false,
+      "maskEmails": true,
       "checkAllow": ["phone"]
     },
     {
