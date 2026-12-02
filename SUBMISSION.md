@@ -28,11 +28,11 @@ requests one by one, and what "reviewed" means for them are in
 ## 3. What it does
 
 The demo is a real server on your machine with synthetic data and no accounts. It
-does **not** open populated from a clean clone: no seeded database is committed to
-this repository, so the first run needs one seed against a model — about two
-minutes on a hosted provider, six or more on a local 3B model — and
-`npm run demo:serve` says so instead of pretending otherwise. That gap, and the
-commands that close it, are in [README.md](README.md#judge-path). The screens
+opens populated from a clean clone: `packages/demo-data/snapshot/` holds one real
+seed (111 signals, 83 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02), and
+`npm run demo:serve` restores it on first run with no model and no key. Re-seeding
+is optional and needs a provider (about two minutes hosted, six or more on a local
+3B model); the commands are in [README.md](README.md#judge-path). The screens
 below are the ones the video walks, and four of them are stills in
 [README.md](README.md#what-it-looks-like):
 
