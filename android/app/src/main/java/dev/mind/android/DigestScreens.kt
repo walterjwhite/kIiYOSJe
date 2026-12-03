@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,6 +22,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+
+/** The same ranges the extension's Digest and Signals screens offer. */
+private val DIGEST_RANGES = listOf(
+    "1h" to "Last hour",
+    "4h" to "Last 4 hours",
+    "12h" to "Last 12 hours",
+    "today" to "Today",
+    "7d" to "7 days",
+    "30d" to "30 days",
+    "all" to "All",
+)
 
 /** The five destinations the sidebar's Digest group has. */
 private enum class DigestSection(val area: Area) {
@@ -54,6 +66,8 @@ fun DigestScreen(
     val scope = rememberCoroutineScope()
     var notice by remember { mutableStateOf<String?>(null) }
     var openSignal by rememberSaveable { mutableStateOf<String?>(null) }
+    var range by rememberSaveable { mutableStateOf("all") }
+    var showRanges by remember { mutableStateOf(false) }
 
     if (openSignal != null) {
         SignalDetailScreen(
@@ -67,7 +81,9 @@ fun DigestScreen(
         return
     }
 
-    val digest = remoteState(onRejected) { client.digest() }
+    // key(range) reloads the payload when the picker changes the window; the
+    // window narrows the signal-derived sections server-side, same as the editor.
+    val digest = key(range) { remoteState(onRejected) { client.digest(range) } }
     val moves = remoteState(onRejected) { client.resolutions() }
     val display = remoteState(onRejected) { client.display() }
     val shown = display.value ?: DisplaySettings(true, false, false, false)
@@ -94,6 +110,9 @@ fun DigestScreen(
         onRefresh = { digest.refresh(); moves.refresh(); display.refresh() },
         onResume = { digest.refresh() },
         actions = {
+            TextButton(onClick = { showRanges = true }) {
+                Text(DIGEST_RANGES.firstOrNull { it.first == range }?.second ?: range)
+            }
             if (section == DigestSection.Overview) {
                 TextButton(
                     enabled = grants.canRender,
@@ -222,6 +241,15 @@ fun DigestScreen(
                 }
             }
         }
+    }
+
+    if (showRanges) {
+        PickerDialog(
+            title = "Range",
+            options = DIGEST_RANGES,
+            onPick = { range = it; showRanges = false },
+            onDismiss = { showRanges = false },
+        )
     }
 }
 

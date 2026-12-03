@@ -125,7 +125,8 @@ class MindClient(private val baseUrl: String, private val token: String) {
 
     // ── Digest and resolutions ────────────────────────────────────────────────
 
-    suspend fun digest(): DigestPayload = Payloads.digest(request("GET", "/digest"))
+    suspend fun digest(range: String = "all"): DigestPayload =
+        Payloads.digest(request("GET", "/digest?range=${encode(range)}"))
 
     suspend fun dismissDigest(ids: List<String>) {
         request("POST", "/digest/dismiss", JSONObject().put("ids", ids.toJsonArray()).toString())
