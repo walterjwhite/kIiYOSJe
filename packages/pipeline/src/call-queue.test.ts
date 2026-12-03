@@ -124,6 +124,45 @@ describe("CallQueue", () => {
     expect(queue.state().pausedForMs).toBe(10_000);
   });
 
+  it("holds only the paused provider's calls, not other providers'", async () => {
+    vi.useFakeTimers();
+    const queue = new CallQueue({ maxConcurrent: 2, maxPerMinute: 0 });
+    queue.pauseForProvider("groq", 5_000);
+    const started: string[] = [];
+    const runs = [
+      queue.run("background", async () => void started.push("groq"), "groq"),
+      queue.run("background", async () => void started.push("google"), "google"),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started).toEqual(["google"]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(started).toEqual(["google", "groq"]);
+    await Promise.all(runs);
+  });
+
+  it("applies the provider's own requests-per-minute on top of the global one", async () => {
+    vi.useFakeTimers();
+    const queue = new CallQueue({
+      maxConcurrent: 4,
+      maxPerMinute: 0,
+      providerRate: (provider) => (provider === "groq" ? 2 : undefined),
+    });
+    const started: string[] = [];
+    const runs = [
+      queue.run("background", async () => void started.push("g1"), "groq"),
+      queue.run("background", async () => void started.push("g2"), "groq"),
+      queue.run("background", async () => void started.push("g3"), "groq"),
+      queue.run("background", async () => void started.push("c1"), "cerebras"),
+      queue.run("background", async () => void started.push("c2"), "cerebras"),
+      queue.run("background", async () => void started.push("c3"), "cerebras"),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started.sort()).toEqual(["c1", "c2", "c3", "g1", "g2"]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(started).toContain("g3");
+    await Promise.all(runs);
+  });
+
   it("refuses a call when that priority's queue is full", async () => {
     const queue = new CallQueue(
       { maxConcurrent: 1, maxPerMinute: 0 },

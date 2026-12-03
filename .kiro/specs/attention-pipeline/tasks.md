@@ -15,6 +15,7 @@
   - [x] 3.3 Structured classifier output parsed with zod
   - [x] 3.4 Deadline grounding against `receivedAt`
   - [x] 3.5 Prompt-injection guard around treated-as-data bodies
+  - [x] 3.6 Adaptive provider rate limits (#102): static per-provider rpm/day table, `x-ratelimit-*` header capture on `ModelTrace.rateLimit`, per-provider queue windows and pauses; `resilience.yml` stays the ceiling
 - [x] 4. Decide and record
   - [x] 4.1 Postures: absorb, draft, surface, escalate
   - [x] 4.2 Five independent send gates, re-checked at send time
@@ -38,4 +39,3 @@
   - [x] 9.2 Applied to classify, draft, transform and link; `contextTokens` setting
   - [x] 9.3 Regression test against a stub that refuses over 4096 tokens
   - [ ] 9.4 Measure latency and quality at 4096 and 8192 on the operator's hardware
-

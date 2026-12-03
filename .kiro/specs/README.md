@@ -4,12 +4,12 @@ The build record: one folder per spec, with requirements, design where it was
 needed, and a task list. Checked boxes are shipped code; an unchecked box is
 either deferred with a reason in the list or not started.
 
-30 specs, 276 tasks checked, 104 open. Regenerate this
+30 specs, 277 tasks checked, 104 open. Regenerate this
 page with `node scripts/spec-index.mjs`.
 
 - `adapter-packs` — in progress, 10 checked, 2 open
 - `adapters-onboarding` — in progress, 5 checked, 4 open
-- `attention-pipeline` — in progress, 32 checked, 6 open
+- `attention-pipeline` — in progress, 33 checked, 6 open
 - `bitbucket-adapter` — not started, 0 checked, 6 open — decided: external adapter pack, not built here
 - `build-vs-buy` — in progress, 13 checked, 5 open
 - `calendar-view` — complete, 5 checked, 0 open
