@@ -182,7 +182,7 @@ export function resume(): void {
  *   {
  *     "provider": "ollama" | "openai" | "anthropic" | "google"
  *               | "openai-compatible" | "copilot" | "groq" | "cerebras"
- *               | "kiro" | "copilot-cli",
+ *               | "deepseek" | "kiro" | "copilot-cli",
  *     "classifyModel": "qwen2.5:3b-instruct",
  *     "draftModel": "qwen2.5:3b-instruct",
  *     "baseURL": "http://localhost:11434/v1",   // only meaningful for ollama
@@ -202,9 +202,10 @@ export function resume(): void {
  *   copilot    →  GITHUB_COPILOT_TOKEN
  *   groq       →  GROQ_API_KEY
  *   cerebras   →  CEREBRAS_API_KEY
+ *   deepseek   →  DEEPSEEK_API_KEY
  *
- * Groq and Cerebras are OpenAI-compatible endpoints with a fixed base URL, so
- * they use the same transport as `openai-compatible`.
+ * Groq, Cerebras, and DeepSeek are OpenAI-compatible endpoints with a fixed
+ * base URL, so they use the same transport as `openai-compatible`.
  *
  * `kiro` and `copilot-cli` are not HTTP providers: the model transport drives
  * them over ACP (`kiro-cli acp`, `copilot --acp`).
@@ -218,6 +219,7 @@ export type AiProvider =
   | "copilot"
   | "groq"
   | "cerebras"
+  | "deepseek"
   | "kiro"
   | "copilot-cli";
 
@@ -230,6 +232,7 @@ const AI_PROVIDERS: readonly AiProvider[] = [
   "copilot",
   "groq",
   "cerebras",
+  "deepseek",
   "kiro",
   "copilot-cli",
 ];
@@ -246,6 +249,7 @@ const DEFAULT_BASE_URLS: Record<AiProvider, string> = {
   copilot: "https://api.githubcopilot.com",
   groq: "https://api.groq.com/openai/v1",
   cerebras: "https://api.cerebras.ai/v1",
+  deepseek: "https://api.deepseek.com/v1",
   kiro: "",
   "copilot-cli": "",
 };
@@ -259,6 +263,7 @@ const API_KEY_ENV: Record<AiProvider, string | null> = {
   copilot: "GITHUB_COPILOT_TOKEN",
   groq: "GROQ_API_KEY",
   cerebras: "CEREBRAS_API_KEY",
+  deepseek: "DEEPSEEK_API_KEY",
   kiro: null,
   "copilot-cli": null,
 };
@@ -385,16 +390,18 @@ function defaultClassifyModel(p: AiProvider): string {
     case "anthropic":
       return "claude-haiku-4-5";
     case "google":
-      return "gemini-2.0-flash";
+      return "gemini-3.5-flash-lite";
     case "openai-compatible":
       return "gpt-4o-mini";
     case "copilot":
       return "gpt-4o-mini";
-    // Both support strict JSON-schema output, which classify relies on.
+    // Groq and Cerebras support strict JSON-schema output, which classify relies on.
     case "groq":
       return "openai/gpt-oss-20b";
     case "cerebras":
       return "qwen-3.8-27b";
+    case "deepseek":
+      return "deepseek-chat";
     case "kiro":
     case "copilot-cli":
       return "default";
@@ -410,7 +417,7 @@ function defaultDraftModel(p: AiProvider): string {
     case "anthropic":
       return "claude-sonnet-4-5";
     case "google":
-      return "gemini-2.0-flash";
+      return "gemini-3.5-flash-lite";
     case "openai-compatible":
       return "gpt-4o";
     case "copilot":
@@ -420,6 +427,8 @@ function defaultDraftModel(p: AiProvider): string {
     // gpt-oss-120b is 5 requests a minute on the Cerebras free trial; Qwen is 300.
     case "cerebras":
       return "qwen-3.8-27b";
+    case "deepseek":
+      return "deepseek-chat";
     case "kiro":
     case "copilot-cli":
       return "default";

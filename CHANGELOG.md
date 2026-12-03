@@ -7,6 +7,19 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Added
+
+- DeepSeek is now a first-class AI provider (`provider: "deepseek"` in
+  `ai.yml`, or "DeepSeek" in the extension's provider picker). It uses the
+  OpenAI-compatible endpoint at `https://api.deepseek.com/v1` with
+  `deepseek-chat` as the default classify and draft model, and reads its key
+  from `DEEPSEEK_API_KEY` (or `apiKey` in `ai.yml`).
+
+### Fixed
+
+- The Google provider's default model was `gemini-2.0-flash`, which Google
+  has retired; the default is now `gemini-3.5-flash-lite`.
+
 ## [0.0.4] - 2026-12-02
 
 ### Added
