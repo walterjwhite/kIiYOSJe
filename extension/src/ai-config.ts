@@ -81,7 +81,7 @@ const PROVIDER_CHOICES: Array<{
     description: "Cloud, free tier with daily limits. Key in GROQ_API_KEY",
     provider: "groq",
     needsKey: true,
-    defaultModel: "openai/gpt-oss-20b",
+    defaultModel: "qwen/qwen3.8-27b",
   },
   {
     label: "Cerebras",

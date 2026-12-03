@@ -20,6 +20,17 @@ versions while the project is `0.x`).
   `resilience.yml` `maxPerMinute` remains an upper bound the provider limits can
   only tighten.
 
+### Fixed
+
+- Groq structured output (#104): Groq's strict `json_schema` mode rejects any
+  schema whose `required` omits a `properties` key, so every classify call
+  400'd and fell back to the zero-confidence stub — every signal escalated.
+  `generateStructured` now sends a fully-required JSON schema to providers
+  that demand it (Groq); other providers are unchanged. The Groq classify
+  default also moves from `openai/gpt-oss-20b` to `qwen/qwen3.8-27b`, which
+  scored far better on the eval fixtures (gpt-oss over-absorbs on every
+  provider tested).
+
 ## [0.0.4] - 2026-12-02
 
 ### Added

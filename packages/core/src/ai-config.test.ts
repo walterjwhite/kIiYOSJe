@@ -88,7 +88,7 @@ describe("providers", () => {
     writeAiConfig({ provider: "groq" });
     expect(aiConfigured()).toBe(false);
     expect(aiBaseUrl()).toBe("https://api.groq.com/openai/v1");
-    expect(classifyModel()).toBe("openai/gpt-oss-20b");
+    expect(classifyModel()).toBe("qwen/qwen3.8-27b");
     expect(draftModel()).toBe("openai/gpt-oss-120b");
     expect(isCliProvider()).toBe(false);
     process.env["GROQ_API_KEY"] = "gsk-test";
