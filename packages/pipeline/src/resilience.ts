@@ -40,6 +40,13 @@ import {
   wrap,
 } from "cockatiel";
 import { CallQueue, CallQueueFullError, currentPriority } from "./call-queue.js";
+import {
+  currentRateLimitKey,
+  dailyLimitReached,
+  noteModelCall,
+  providerGate,
+  providerRequestsPerMinute,
+} from "./rate-limits.js";
 
 /** A provider pause longer than this defers the call instead of holding it. */
 const MAX_PAUSE_WAIT_MS = 60_000;
@@ -123,7 +130,11 @@ function build(settings: ResilienceSettings): Built {
 
 function policyFor(settings: ResilienceSettings): Built {
   if (!current || current.key !== JSON.stringify(settings)) current = build(settings);
-  queue.configure({ maxConcurrent: settings.maxConcurrent, maxPerMinute: settings.maxPerMinute });
+  queue.configure({
+    maxConcurrent: settings.maxConcurrent,
+    maxPerMinute: settings.maxPerMinute,
+    providerRate: providerRequestsPerMinute,
+  });
   return current;
 }
 
@@ -170,8 +181,25 @@ export async function withResilience<T>(
       : { ...settings, timeoutSeconds: timeoutOverrideMs / 1000 };
   const { policy, limit } = policyFor(effective);
   const priority = currentPriority();
+  const key = currentRateLimitKey();
   try {
     return await policy.execute(async () => {
+      // The provider's own allowance, ahead of the queue: a spent daily cap or
+      // an exhausted rate-limit window defers the call like any model failure.
+      if (dailyLimitReached(key)) {
+        throw new ModelUnavailableError(
+          "rate_limited",
+          "The model provider's daily limit is used up; this call will be tried later.",
+        );
+      }
+      const gate = providerGate(key);
+      if (gate.pauseMs > MAX_PAUSE_WAIT_MS) {
+        throw new ModelUnavailableError(
+          "rate_limited",
+          "The model provider asked mind to slow down, so this call will be tried later.",
+        );
+      }
+      if (gate.pauseMs > 0) queue.pauseForProvider(key, gate.pauseMs);
       if (queue.pausedForMs() > MAX_PAUSE_WAIT_MS) {
         throw new ModelUnavailableError(
           "rate_limited",
@@ -181,6 +209,7 @@ export async function withResilience<T>(
       return queue.run(priority, () =>
         limit.execute(async ({ signal }) => {
           try {
+            noteModelCall(key);
             return await call(signal);
           } catch (err) {
             // The call failed because the timeout aborted it. Say so, whatever the
