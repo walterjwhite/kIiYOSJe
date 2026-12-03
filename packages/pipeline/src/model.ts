@@ -25,6 +25,13 @@ import { generateText, jsonSchema, type LanguageModel, Output, type Schema } fro
 import { z } from "zod";
 import { acpAgent, acpPrompt } from "./acp.js";
 import { type CallPriority, currentPriority, currentSignalId } from "./call-queue.js";
+import {
+  currentRateLimitKey,
+  observeRateLimitHeaders,
+  providerExpectsRateLimitHeaders,
+  rateLimitKeyFor,
+  rateLimitSnapshot,
+} from "./rate-limits.js";
 import { describeModelError, withResilience } from "./resilience.js";
 
 export interface ModelRequest {
@@ -75,6 +82,8 @@ export interface ModelTrace {
   /** Sampling settings sent with an HTTP call, so runs can be compared. */
   temperature?: number;
   reasoningEffort?: string;
+  /** Latest provider rate-limit headers seen on this provider's responses, when it sends them. */
+  rateLimit?: { limit?: number; remaining?: number; resetAt?: number };
   inputTokens?: number;
   outputTokens?: number;
 }
@@ -172,6 +181,7 @@ async function traced<T>(
       responseChars: r.responseChars,
       ...(r.inputTokens !== undefined ? { inputTokens: r.inputTokens } : {}),
       ...(r.outputTokens !== undefined ? { outputTokens: r.outputTokens } : {}),
+      ...rateLimitTraceField(cli),
     });
     return r.value;
   } catch (err) {
@@ -190,6 +200,7 @@ async function traced<T>(
       ok: false,
       error: String(err instanceof Error ? err.message : err).slice(0, 300),
       responseChars: 0,
+      ...rateLimitTraceField(cli),
     });
     throw err;
   }
@@ -200,6 +211,17 @@ function safeBaseUrl(): string | null {
     return aiBaseUrl();
   } catch {
     return null;
+  }
+}
+
+/** The provider's latest rate-limit headers as a trace field, or nothing. Never throws. */
+function rateLimitTraceField(cli: boolean): { rateLimit?: NonNullable<ModelTrace["rateLimit"]> } {
+  if (cli) return {};
+  try {
+    const snapshot = rateLimitSnapshot(currentRateLimitKey());
+    return snapshot ? { rateLimit: snapshot } : {};
+  } catch {
+    return {};
   }
 }
 
@@ -347,12 +369,30 @@ async function httpModel(modelId: string): Promise<LanguageModel> {
           "Editor-Version": "mind/1.0.0",
         }
       : undefined;
+  // Providers that report their live quota on x-ratelimit-* headers (OpenRouter,
+  // Groq, Cerebras, DeepSeek, custom gateways) get a fetch wrapper that records
+  // them for the adaptive gate. Observation must never break the call.
+  const fetchImpl: typeof fetch | undefined = providerExpectsRateLimitHeaders(provider)
+    ? async (input, init) => {
+        const res = await fetch(input, init);
+        try {
+          observeRateLimitHeaders(
+            rateLimitKeyFor(provider, safeBaseUrl() ?? undefined),
+            res.headers,
+          );
+        } catch {
+          // A header we cannot parse is not a reason to fail the model call.
+        }
+        return res;
+      }
+    : undefined;
   // `.chat()` pins the chat-completions endpoint; OpenAI-compatible servers
   // (Ollama, Copilot, custom gateways) do not implement the Responses API.
   return createOpenAI({
     apiKey: key ?? "local",
     baseURL: aiBaseUrl(),
     ...(headers ? { headers } : {}),
+    ...(fetchImpl ? { fetch: fetchImpl } : {}),
   }).chat(modelId);
 }
 

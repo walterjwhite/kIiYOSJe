@@ -7,6 +7,19 @@ versions while the project is `0.x`).
 
 ## [Unreleased]
 
+### Added
+
+- Adaptive provider rate limits (#102): a static per-provider requests-per-minute/day
+  table covers every provider (the only source for Google, which sends no quota
+  headers); OpenAI-compatible providers that do send `x-ratelimit-*` headers
+  (OpenRouter, Groq, Cerebras, DeepSeek, custom gateways) have those headers
+  captured through a custom fetch, recorded on `ModelTrace.rateLimit`, and fed
+  back into the call queue — the effective per-minute rate tightens as the
+  provider's window drains, calls pause until reset when it is exhausted, and a
+  spent daily cap defers the call as `rate_limited` instead of eating a 429.
+  `resilience.yml` `maxPerMinute` remains an upper bound the provider limits can
+  only tighten.
+
 ### Fixed
 
 - Groq structured output (#104): Groq's strict `json_schema` mode rejects any

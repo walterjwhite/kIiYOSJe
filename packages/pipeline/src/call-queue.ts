@@ -57,6 +57,12 @@ export interface QueueLimits {
   readonly maxConcurrent: number;
   /** 0 means no per-minute limit. */
   readonly maxPerMinute: number;
+  /**
+   * Per-provider requests-per-minute ceiling (rate-limits.ts), keyed by the
+   * provider's rate-limit key. Can only tighten `maxPerMinute`, never loosen
+   * it. Undefined or absent means no provider-level cap.
+   */
+  readonly providerRate?: ((provider: string) => number | undefined) | undefined;
 }
 
 export type QueueCapacity = Record<CallPriority, number>;
@@ -74,6 +80,8 @@ export class CallQueueFullError extends Error {
 }
 
 interface Waiter {
+  /** The provider's rate-limit key, when the caller knows it (resilience.ts). */
+  provider?: string | undefined;
   start(): void;
 }
 
@@ -90,7 +98,9 @@ export class CallQueue {
   private running = 0;
   private readonly waiting: Record<CallPriority, Waiter[]> = { interactive: [], background: [] };
   private starts: number[] = [];
+  private readonly startsByProvider = new Map<string, number[]>();
   private pausedUntil = 0;
+  private readonly providerPausedUntil = new Map<string, number>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private held = 0;
 
@@ -105,16 +115,22 @@ export class CallQueue {
     this.pump();
   }
 
-  run<T>(priority: CallPriority, fn: () => Promise<T>): Promise<T> {
+  run<T>(priority: CallPriority, fn: () => Promise<T>, provider?: string): Promise<T> {
     const line = this.waiting[priority];
     if (line.length >= this.capacity[priority]) {
       return Promise.reject(new CallQueueFullError(priority));
     }
     return new Promise<T>((resolve, reject) => {
       line.push({
+        provider,
         start: () => {
           this.running++;
           this.starts.push(Date.now());
+          if (provider !== undefined) {
+            const list = this.startsByProvider.get(provider) ?? [];
+            list.push(Date.now());
+            this.startsByProvider.set(provider, list);
+          }
           fn()
             .then(resolve, reject)
             .finally(() => {
@@ -130,6 +146,19 @@ export class CallQueue {
   /** Hold every new call for `ms`. A shorter pause never cuts a longer one short. */
   pauseFor(ms: number): void {
     this.pausedUntil = Math.max(this.pausedUntil, Date.now() + Math.max(0, ms));
+    this.pump();
+  }
+
+  /**
+   * Hold new calls to `provider` for `ms` — a pause that provider asked for
+   * (exhausted rate-limit window, daily cap). Other providers are unaffected.
+   */
+  pauseForProvider(provider: string, ms: number): void {
+    const until = Date.now() + Math.max(0, ms);
+    this.providerPausedUntil.set(
+      provider,
+      Math.max(this.providerPausedUntil.get(provider) ?? 0, until),
+    );
     this.pump();
   }
 
@@ -168,30 +197,67 @@ export class CallQueue {
 
   private pump(): void {
     while (this.running < this.limits.maxConcurrent && this.hasWaiting()) {
-      const wait = this.waitBeforeNextStart();
-      if (wait > 0) {
-        this.wakeIn(wait);
+      // A call blocked on its own provider's limit does not hold up calls to
+      // other providers; priority order is kept among the calls that can start.
+      const queues = [this.waiting.interactive, this.waiting.background];
+      let started = false;
+      for (const line of queues) {
+        for (let i = 0; i < line.length; i++) {
+          if (this.waitBeforeNextStart(line[i]?.provider) === 0) {
+            line.splice(i, 1)[0]?.start();
+            started = true;
+            break;
+          }
+        }
+        if (started) break;
+      }
+      if (!started) {
+        this.wakeIn(this.nextWait());
         return;
       }
-      const next = this.waiting.interactive.shift() ?? this.waiting.background.shift();
-      next?.start();
     }
+  }
+
+  /** The soonest any waiting call can start — the next pump should run then. */
+  private nextWait(): number {
+    let wait = Number.POSITIVE_INFINITY;
+    for (const line of [this.waiting.interactive, this.waiting.background]) {
+      for (const waiter of line) {
+        wait = Math.min(wait, this.waitBeforeNextStart(waiter.provider));
+      }
+    }
+    return wait === Number.POSITIVE_INFINITY ? 0 : wait;
   }
 
   private hasWaiting(): boolean {
     return this.waiting.interactive.length > 0 || this.waiting.background.length > 0;
   }
 
-  private waitBeforeNextStart(): number {
+  private waitBeforeNextStart(provider?: string): number {
     const now = Date.now();
-    const paused = this.pausedUntil - now;
-    if (paused > 0) return paused;
+    let wait = Math.max(0, this.pausedUntil - now);
+
+    if (provider !== undefined) {
+      const providerPause = (this.providerPausedUntil.get(provider) ?? 0) - now;
+      if (providerPause > 0) wait = Math.max(wait, providerPause);
+
+      const providerStarts = (this.startsByProvider.get(provider) ?? []).filter(
+        (t) => now - t < WINDOW_MS,
+      );
+      this.startsByProvider.set(provider, providerStarts);
+      const providerMax = this.limits.providerRate?.(provider);
+      if (providerMax !== undefined && providerMax > 0 && providerStarts.length >= providerMax) {
+        const windowStart = providerStarts[providerStarts.length - Math.ceil(providerMax)] ?? now;
+        wait = Math.max(wait, windowStart + WINDOW_MS - now);
+      }
+    }
+
     this.starts = this.starts.filter((t) => now - t < WINDOW_MS);
     const max = this.limits.maxPerMinute;
     if (max > 0 && this.starts.length >= max) {
-      return (this.starts[this.starts.length - max] ?? now) + WINDOW_MS - now;
+      wait = Math.max(wait, (this.starts[this.starts.length - max] ?? now) + WINDOW_MS - now);
     }
-    return 0;
+    return wait;
   }
 
   private wakeIn(ms: number): void {
