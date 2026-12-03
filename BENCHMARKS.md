@@ -11,17 +11,17 @@ completed without gate violations.
 
 ## Results
 
-| Provider / model | Prompt | Recall | Precision | False-absorb | Fails | Runtime | Verdict |
-|---|---|---|---|---|---|---|---|
-| OpenRouter `qwen/qwen3-32b` | v4 | 100% | 74.2% | 0% | 8 | ~25 min | Best overall |
-| Cerebras `qwen-3.8-27b` | v5 | 100% | 74.2% | 0% | 9 | ~2 min | Best speed; ties OR on quality |
-| Cerebras `qwen-3.8-27b` | v4 | 100% | 63.9% | 0% | 15 | ~2 min | Superseded by v5 |
-| OpenRouter `llama-3.3-70b` | v4 | 95.7% | 75.9% | 7.1% | 9 | ~5 min | Good precision, unsafe absorbs |
-| Cerebras `gpt-oss-120b` | v4 | 69.6% | 94.1%* | 26.9% | 8 | ~100 min | Disqualified — swallows boss mail |
-| Cloudflare `@cf/qwen/qwen3.8-27b` | v4 | 65.2% | 75% | 0% | 16 | ~40 min | Mostly stub fallbacks (reasoning model) |
-| OpenRouter `gpt-oss-20b`/`120b` | v4 | 60.9% | 70% | 39% | 16 | ~12 min | Disqualified — absorbs decisions |
-| OpenRouter `deepseek-chat-v3.1`, `kimi-k2` | v4 | — | — | — | 20 | — | Structured output rejected upstream → all stubs |
-| Gemini `3.8-flash` (native) | v4 | 13% | — | — | 23 | ~2 min | Thinking model breaks `generateObject` |
+| Provider / model                           | Prompt | Recall | Precision | False-absorb | Fails | Runtime  | Verdict                                         |
+| ------------------------------------------ | ------ | ------ | --------- | ------------ | ----- | -------- | ----------------------------------------------- |
+| OpenRouter `qwen/qwen3-32b`                | v4     | 100%   | 74.2%     | 0%           | 8     | ~25 min  | Best overall                                    |
+| Cerebras `qwen-3.8-27b`                    | v5     | 100%   | 74.2%     | 0%           | 9     | ~2 min   | Best speed; ties OR on quality                  |
+| Cerebras `qwen-3.8-27b`                    | v4     | 100%   | 63.9%     | 0%           | 15    | ~2 min   | Superseded by v5                                |
+| OpenRouter `llama-3.3-70b`                 | v4     | 95.7%  | 75.9%     | 7.1%         | 9     | ~5 min   | Good precision, unsafe absorbs                  |
+| Cerebras `gpt-oss-120b`                    | v4     | 69.6%  | 94.1%*    | 26.9%        | 8     | ~100 min | Disqualified — swallows boss mail               |
+| Cloudflare `@cf/qwen/qwen3.8-27b`          | v4     | 65.2%  | 75%       | 0%           | 16    | ~40 min  | Mostly stub fallbacks (reasoning model)         |
+| OpenRouter `gpt-oss-20b`/`120b`            | v4     | 60.9%  | 70%       | 39%          | 16    | ~12 min  | Disqualified — absorbs decisions                |
+| OpenRouter `deepseek-chat-v3.1`, `kimi-k2` | v4     | —      | —         | —            | 20    | —        | Structured output rejected upstream → all stubs |
+| Gemini `3.8-flash` (native)                | v4     | 13%    | —         | —            | 23    | ~2 min   | Thinking model breaks `generateObject`          |
 
 \* gpt-oss-120b's precision is misleading: it absorbs nearly everything, so it
 rarely escalates. High precision + low recall + high false-absorb = worst
@@ -65,12 +65,38 @@ here; the prompt fix benefits every provider.
 - OR results depend on which upstream provider OR routes to on a given day;
   a rerun could pick a different backend.
 
+## Addendum — 2026-12-03 (Groq free tier, Gemini flash-lite)
+
+62 fixtures / 60 counted, live calls, prompt v5. Groq results below are after
+the strict-schema fix (#104): Groq 400s any `json_schema` whose `required`
+omits a `properties` key, so `generateStructured` now sends a fully-required
+schema to Groq — without it every call fell back to the stub and scored like
+the stub, not the model.
+
+| Provider / model                                        | Recall | Precision | False-absorb | Fails     | Notes                                                                   |
+| ------------------------------------------------------- | ------ | --------- | ------------ | --------- | ----------------------------------------------------------------------- |
+| Groq `qwen/qwen3.8-27b` classify + `gpt-oss-120b` draft | 89.7%  | 89.7%     | 9.7%         | 7         | Best Groq combo; misses recall/false-absorb targets                     |
+| Groq `gpt-oss-20b` classify                             | 55.2%  | 84.2%     | 31.7%        | 33        | Over-absorbs; consistent with the OR gpt-oss verdict above              |
+| Groq `gpt-oss-120b` classify (8-fixture probe)          | —      | —         | —            | 4/8       | Fixed the sensitive-topic absorbs of 20b but missed routine surfacing   |
+| Groq `llama-3.3-70b-versatile`                          | —      | —         | —            | all stubs | Model no longer in Groq's catalog; probe answers then every call failed |
+| Gemini `gemini-3.5-flash-lite` (both roles)             | 100%   | 76.3%     | 0%           | ~10–12    | Two full runs, identical metrics; still the best free-tier score        |
+| Gemini `gemini-3.5-flash`                               | 10.3%  | —         | —            | —         | Collapsed mid-run: quota/"high demand" on free tier, not viable         |
+
+Takeaways: Groq's free tier is real and fast, and `qwen3.8-27b` is a credible
+classifier — but it still trails `gemini-3.5-flash-lite` on the two safety
+metrics (recall 89.7 vs 100, false-absorb 9.7% vs 0%). gpt-oss models remain
+disqualified for classify on every provider tested. Groq's remaining chat
+models are `qwen3.8-27b` and the two gpt-oss sizes; llama is gone.
+
 ## Providers not viable (for now)
 
-- **Gemini**: 3.x thinking models return unparseable structured output through
-  `@ai-sdk/google` `generateObject`. Would need a provider-compat fix.
-- **Groq**: signup blocked by anti-abuse during this session; `gpt-oss` models
-  are its strength but the same family scored poorly via OR/Cerebras anyway.
+- **Gemini**: 3.x _thinking_ models return unparseable structured output
+  through `@ai-sdk/google` `generateObject`. `gemini-3.5-flash-lite` via the
+  provider's OpenAI-compatible endpoint works fine (see addendum) — the old
+  "not viable" verdict applied only to the thinking models.
+- **Groq**: signup was blocked on 2026-11-28 but worked on 2026-12-03. Its
+  gpt-oss chat models over-absorb (see addendum); `qwen/qwen3.8-27b` is the
+  viable classifier but trails Gemini flash-lite on recall/false-absorb.
 - **Mistral**: API requires paid billing activation; key is valid and backed
   up (`ai-key-mistral`) for a future run.
 - **Together / Fireworks / DeepInfra**: no meaningful free tier; OpenRouter

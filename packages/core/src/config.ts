@@ -390,9 +390,10 @@ function defaultClassifyModel(p: AiProvider): string {
       return "gpt-4o-mini";
     case "copilot":
       return "gpt-4o-mini";
-    // Both support strict JSON-schema output, which classify relies on.
+    // gpt-oss-20b over-absorbs on the eval fixtures (31.7% false-absorb); the
+    // Qwen3 classifier is the best Groq chat model measured (89.7% recall).
     case "groq":
-      return "openai/gpt-oss-20b";
+      return "qwen/qwen3.8-27b";
     case "cerebras":
       return "qwen-3.8-27b";
     case "kiro":

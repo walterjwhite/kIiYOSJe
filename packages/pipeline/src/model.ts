@@ -21,7 +21,7 @@ import {
   modelReasoningEffort,
   modelTemperature,
 } from "@mind/core";
-import { generateText, type LanguageModel, Output } from "ai";
+import { generateText, jsonSchema, type LanguageModel, Output, type Schema } from "ai";
 import { z } from "zod";
 import { acpAgent, acpPrompt } from "./acp.js";
 import { type CallPriority, currentPriority, currentSignalId } from "./call-queue.js";
@@ -221,7 +221,7 @@ export async function generateStructured<T>(
         model: await httpModel(model),
         system: request.system,
         prompt: request.prompt,
-        output: Output.object({ schema }),
+        output: Output.object({ schema: outputSchema(schema) }),
         ...samplingOptions(model),
         abortSignal: signal,
         maxRetries: 0,
@@ -261,6 +261,43 @@ export async function generateReply(request: ModelRequest): Promise<string> {
       };
     }),
   );
+}
+
+/**
+ * Providers whose strict `json_schema` mode rejects optional properties.
+ * Groq 400s with "every key in properties must be listed in required" — its
+ * structured-output validation is stricter than OpenAI's or Cerebras'. For
+ * these, the request schema lists every property as required (recursively);
+ * the zod schema still governs parsing, so optional fields stay optional in
+ * the contract — the model simply always emits them.
+ */
+function providerRequiresAllRequiredSchema(provider: string): boolean {
+  return provider === "groq";
+}
+
+/** Set `required` to every key of `properties`, recursively, in a JSON schema. */
+function requireAllProperties(node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const child of node) requireAllProperties(child);
+    return;
+  }
+  if (typeof node !== "object" || node === null) return;
+  const obj = node as Record<string, unknown>;
+  if (obj.type === "object" && typeof obj.properties === "object" && obj.properties !== null) {
+    obj.required = Object.keys(obj.properties as Record<string, unknown>);
+  }
+  for (const value of Object.values(obj)) requireAllProperties(value);
+}
+
+/**
+ * The schema `Output.object` sends to the provider: the zod schema itself for
+ * most providers, a fully-required JSON schema for strict ones (see above).
+ */
+function outputSchema<T>(schema: z.ZodType<T>): z.ZodType<T> | Schema<unknown> {
+  if (!providerRequiresAllRequiredSchema(aiProvider())) return schema;
+  const json = z.toJSONSchema(schema) as Record<string, unknown>;
+  requireAllProperties(json);
+  return jsonSchema(json);
 }
 
 /** The pinned temperature and reasoning effort for `model` (config.ts). */
