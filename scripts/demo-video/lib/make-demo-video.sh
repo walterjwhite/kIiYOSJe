@@ -70,6 +70,7 @@ SKIP_SEED=0
 USE_RUNNING=0
 SKIP_VSCODE=0
 ALLOW_STALE_FRAMES=0
+ALLOW_NOTIFICATIONS=0
 SKIP_BUILD=0
 NO_AUDIO=0
 ENGINE=""
@@ -96,6 +97,7 @@ while [[ $# -gt 0 ]]; do
     --use-running-server) USE_RUNNING=1; shift ;;
     --skip-vscode) SKIP_VSCODE=1; shift ;;
     --allow-stale-frames) ALLOW_STALE_FRAMES=1; shift ;;
+    --allow-notifications) ALLOW_NOTIFICATIONS=1; shift ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     --no-audio) NO_AUDIO=1; shift ;;
     --espeak) ENGINE="espeak"; shift ;;
@@ -266,6 +268,7 @@ if [[ "$USE_RUNNING" == "0" && "$REAL" == "1" ]]; then
   # ai.yml, or learnings.
   setsid env MIND_PORT="$DEMO_PORT" MIND_DB_PATH="$DEMO_DB" MIND_ADAPTERS=none \
     MIND_DATA_DIR="$HOME/.data/kIiYOSJe/mind-demo" MIND_DIRECTIONS_DIR="$ROOT/directions/demo" \
+    MIND_POLICIES_DIR="$ROOT/policies/demo" MIND_EFFECTORS_DIR="$ROOT/effectors/demo" \
     MIND_CONFIG_DIR="$DEMO_DATA_DIR/config" MIND_AI_CONFIG="$DEMO_DATA_DIR/config/ai.yml" \
     MIND_LEARNINGS_DIR="$ROOT/learnings/demo" MIND_RETENTION_DAYS=36500 \
     node packages/server/dist/main.js >"$OUT/server.log" 2>&1 &
@@ -336,6 +339,7 @@ if [[ "$SKIP_VSCODE" == "0" && "$REAL" == "1" ]]; then
   echo "==> recording your VS Code against the sample server, played by the demo director"
   rec_args=(--server "$SERVER_URL" --db "$DEMO_DB")
   if [[ "$FORCE" == "1" ]]; then rec_args+=(--force); fi
+  if [[ "$ALLOW_NOTIFICATIONS" == "1" ]]; then rec_args+=(--allow-notifications); fi
   bash "$HERE/record-vscode.sh" "${rec_args[@]}"
 elif [[ "$SKIP_VSCODE" == "0" ]]; then
   capture_args=(--install)

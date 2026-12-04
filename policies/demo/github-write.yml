@@ -1,0 +1,13 @@
+# Demo policy: GitHub writes that are not merges — review comments and
+# review requests. Per-repo scope cap keeps one repo from eating the budget.
+name: github-write
+governs: net:write:github
+enabled: true
+limits:
+  - kind: rate
+    per: day
+    max: 30
+  - kind: scope
+    key: repo
+    per: day
+    max: 10

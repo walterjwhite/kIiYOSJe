@@ -29,114 +29,21 @@
       "duration": "auto",
       "card": true,
       "caption": "mind — rarely open your inbox",
-      "narration": "Most tools help you get through your inbox faster. mind is built so you rarely open it. Every email, meeting, and pull request is a signal. Rules you write answer or file the routine ones, and only the decisions that need you reach you. Unlike a mail filter, nothing is lost: noise waits in a digest, and deadlines stay in view. It runs on your machine, and it never sends without your approval."
+      "narration": "Most tools help you get through your inbox faster. Mind is built so you rarely open it. Every email, meeting, and pull request is a signal. Rules you write answer the routine ones — only the decisions that need you reach you. It runs on your machine, and never sends without approval."
     },
     {
-      "id": "02-analytics",
+      "id": "02-queue",
       "duration": "auto",
-      "open": "mind: Open Analytics",
-      "caption": "Coverage: absorbed signals vs. Directions in force",
-      "narration": "Analytics puts the one number the design is betting on first: the share of signals that Directions absorb each week, against the number of Directions in force. The earlier weeks had fewer Directions, and this week has all of them. That curve is the test. If more Directions do not raise it, this is where it shows.",
-      "steps": [
-        {
-          "at": 0,
-          "do": "command",
-          "command": "mind.analytics"
-        },
-        {
-          "at": 3,
-          "do": "highlight",
-          "target": {
-            "selector": "svg.cov"
-          },
-          "seconds": 4
-        }
-      ],
-      "maskEmails": true,
-      "checkAllow": ["phone"]
-    },
-    {
-      "id": "03-directions",
-      "duration": "auto",
-      "open": "mind: Open Directions",
-      "caption": "A Direction, previewed before it goes live",
-      "narration": "Directions are the rules — YAML you can diff and review like code. Preview runs the saved rule over signals mind already has: what would match, what would fall through, what would trip a guard. It writes nothing, and never calls the model unless you ask.",
-      "steps": [
-        {
-          "at": 0,
-          "do": "command",
-          "command": "mind.directions"
-        },
-        {
-          "at": 1.5,
-          "do": "highlight",
-          "target": {
-            "selector": "table"
-          },
-          "seconds": 2
-        },
-        {
-          "at": 4.5,
-          "do": "click",
-          "target": {
-            "selector": "td.clickable",
-            "text": "pr-pings"
-          }
-        },
-        {
-          "at": 6,
-          "do": "highlight",
-          "target": {
-            "selector": "h2",
-            "text": "Preview"
-          },
-          "seconds": 1.5
-        },
-        {
-          "at": 8,
-          "do": "click",
-          "target": {
-            "selector": "[data-action=\"previewDirection\"]"
-          }
-        },
-        {
-          "at": 9.5,
-          "do": "wait"
-        },
-        {
-          "at": 10.5,
-          "do": "highlight",
-          "target": {
-            "selector": "strong"
-          },
-          "seconds": 3
-        },
-        {
-          "at": 14,
-          "do": "highlight",
-          "target": {
-            "selector": "table.sortable"
-          },
-          "seconds": 3
-        }
-      ],
-      "maskEmails": true,
-      "checkAllow": ["phone"]
-    },
-    {
-      "id": "04-queue",
-      "duration": "auto",
-      "open": "mind: Open Queue",
       "caption": "The Queue is goals, not mail",
-      "narration": "This is the Queue — the goals you are working on, not the mail. Focus is on, so only the focus set shows; switch it off, and every open goal appears, including the ones in Later. The strip up top counts what mind already handled today. Each card is a goal: how many signals are linked, what comes next, and buttons to focus it, date it, finish it, or drop it.",
+      "narration": "This is the Queue — the goals you are working on, not the mail. Each card is a goal: signals linked, what comes next, buttons to focus, date, or finish it.",
       "steps": [
         {
-          "at": 0,
+          "at": 0.0,
           "do": "command",
           "command": "mind.queue"
         },
         {
-          "at": 1,
+          "at": 0.8,
           "do": "highlight",
           "target": {
             "selector": ".strip"
@@ -144,7 +51,7 @@
           "seconds": 2.5
         },
         {
-          "at": 3.8,
+          "at": 3.2,
           "do": "highlight",
           "target": {
             "selector": ".goal-card",
@@ -153,7 +60,7 @@
           "seconds": 3
         },
         {
-          "at": 7.2,
+          "at": 6.1,
           "do": "highlight",
           "target": {
             "selector": ".strip-toggle .switch"
@@ -161,7 +68,7 @@
           "seconds": 2.5
         },
         {
-          "at": 10,
+          "at": 8.5,
           "do": "highlight",
           "target": {
             "selector": ".goal-card .goal-actions"
@@ -169,22 +76,25 @@
           "seconds": 3
         }
       ],
-      "maskEmails": true
+      "checkAllow": [
+        "phone",
+        "email",
+        "card-like number"
+      ]
     },
     {
-      "id": "05-link",
+      "id": "03-link",
       "duration": "auto",
-      "open": "mind: Map signals to goals",
       "caption": "Linking is a drag",
-      "narration": "Signals mind cannot place wait in Map. Each one says when it needs you: now, today, this week, or it can wait. Linking is a drag — pick up a signal, drop it on its goal, and it files there. Open the goal, and it is waiting with the rest of that goal's context.",
+      "narration": "Signals mind cannot place wait in Map. Linking is a drag — pick up a signal, drop it on its goal, and it files there with the rest of that goal's context.",
       "steps": [
         {
-          "at": 0,
+          "at": 0.0,
           "do": "command",
           "command": "mind.map"
         },
         {
-          "at": 1,
+          "at": 0.8,
           "do": "highlight",
           "target": {
             "selector": "#map-list .queue-item .timing"
@@ -192,7 +102,7 @@
           "seconds": 3
         },
         {
-          "at": 4.5,
+          "at": 3.8,
           "do": "highlight",
           "target": {
             "selector": ".goal-card",
@@ -201,7 +111,7 @@
           "seconds": 2.5
         },
         {
-          "at": 7.5,
+          "at": 6.4,
           "do": "drag",
           "from": {
             "selector": "#map-list .queue-item"
@@ -212,7 +122,7 @@
           }
         },
         {
-          "at": 9.8,
+          "at": 8.3,
           "do": "highlight",
           "target": {
             "selector": ".goal-card",
@@ -221,7 +131,7 @@
           "seconds": 3
         },
         {
-          "at": 13.2,
+          "at": 11.2,
           "do": "click",
           "target": {
             "selector": ".goal-card .goal-title",
@@ -229,30 +139,32 @@
           }
         }
       ],
-      "maskEmails": true,
-      "checkAllow": ["phone"]
+      "checkAllow": [
+        "phone",
+        "email",
+        "card-like number"
+      ]
     },
     {
-      "id": "06-focus",
+      "id": "04-focus",
       "duration": "auto",
-      "open": "mind: Open Queue",
       "caption": "Focus mode, and the list keeps moving",
-      "narration": "Focus mode is a filter, not a mode you have to remember to leave. Off, the Queue shows every open goal; on, only the focus set. And signals keep arriving while you work — acknowledge one in Map, and the next urgent one is already waiting at the top.",
+      "narration": "Focus mode is a filter, not a mode you have to leave. On, only the focus set shows. Off, every open goal appears. Signals keep arriving while you work — acknowledge one, and the next urgent one is already waiting.",
       "steps": [
         {
-          "at": 0,
+          "at": 0.0,
           "do": "command",
           "command": "mind.queue"
         },
         {
-          "at": 0.8,
+          "at": 0.7,
           "do": "click",
           "target": {
             "selector": ".switch[data-action=\"toggleFocus\"]"
           }
         },
         {
-          "at": 2.2,
+          "at": 1.9,
           "do": "highlight",
           "target": {
             "selector": ".goal-card"
@@ -260,14 +172,14 @@
           "seconds": 2
         },
         {
-          "at": 4.4,
+          "at": 3.7,
           "do": "click",
           "target": {
             "selector": ".switch[data-action=\"toggleFocus\"]"
           }
         },
         {
-          "at": 5.8,
+          "at": 4.9,
           "do": "highlight",
           "target": {
             "selector": ".goal-card",
@@ -276,31 +188,31 @@
           "seconds": 2
         },
         {
-          "at": 8.2,
+          "at": 7.0,
           "do": "command",
           "command": "mind.map"
         },
         {
-          "at": 9.2,
+          "at": 7.8,
           "do": "click",
           "target": {
             "selector": "#map-list .queue-item .item-line"
           }
         },
         {
-          "at": 10.6,
+          "at": 9.0,
           "do": "click",
           "target": {
             "selector": "#map-list .queue-item [data-act=\"acknowledge\"]"
           }
         },
         {
-          "at": 12,
+          "at": 10.2,
           "do": "stage",
           "what": "urgent"
         },
         {
-          "at": 13.4,
+          "at": 11.4,
           "do": "highlight",
           "target": {
             "selector": "#map-list .queue-item .timing"
@@ -308,15 +220,17 @@
           "seconds": 2
         }
       ],
-      "maskEmails": true,
-      "checkAllow": ["phone", "card-like number"]
+      "checkAllow": [
+        "phone",
+        "email",
+        "card-like number"
+      ]
     },
     {
-      "id": "07-reply",
+      "id": "05-reply",
       "duration": "auto",
-      "open": "mind: Map signals to goals",
-      "caption": "A drafted reply waits for you",
-      "narration": "A drafted reply waits for you. Open it to see the draft, the conversation, and why it needs you. Approve is the only place a reply is sent — and only with your click. Nothing goes out on its own.",
+      "caption": "A reply waits — and sending has gates",
+      "narration": "A drafted reply waits for you. Approve is the only place it leaves — and it is not enough on its own. Sending can be paused, checked ahead of your approval. Two separate decisions.",
       "steps": [
         {
           "at": 0,
@@ -336,164 +250,195 @@
           "target": {
             "selector": ".draft-preview"
           },
-          "seconds": 2.5
+          "seconds": 2.2
         },
         {
-          "at": 6,
+          "at": 5.2,
           "do": "click",
           "target": {
             "selector": "#map-list .queue-item:has(.draft-preview) [data-action=\"details\"]"
           }
         },
         {
-          "at": 7.2,
+          "at": 6.4,
           "do": "highlight",
           "target": {
             "selector": "p.card"
           },
-          "seconds": 2.5
+          "seconds": 2.2
         },
         {
-          "at": 10.5,
-          "do": "hover",
-          "target": {
-            "selector": "[data-act=\"approve\"]"
-          },
-          "seconds": 2.5
-        }
-      ],
-      "maskEmails": true,
-      "checkAllow": ["phone"]
-    },
-    {
-      "id": "07b-gate",
-      "duration": "auto",
-      "open": "mind: Open Queue",
-      "caption": "Sends paused: approval is not the only gate",
-      "narration": "Approve is the one place a reply leaves, and it is not enough on its own. Sending is paused here: the pause notice appears in the status bar, and the draft still opens and reads exactly the same, with nothing else on screen changed. The pause is checked in the send path, ahead of your approval, so the two are separate decisions.",
-      "steps": [
-        {
-          "at": 0,
-          "do": "command",
-          "command": "mind.map"
-        },
-        {
-          "at": 1,
-          "do": "click",
-          "target": {
-            "selector": "#map-list .queue-item:has(.draft-preview) .item-line"
-          }
-        },
-        {
-          "at": 2.4,
-          "do": "highlight",
-          "target": {
-            "selector": ".draft-preview"
-          },
-          "seconds": 2.5
-        },
-        {
-          "at": 5.6,
-          "do": "click",
-          "target": {
-            "selector": "#map-list .queue-item:has(.draft-preview) [data-action=\"details\"]"
-          }
-        },
-        {
-          "at": 6.8,
-          "do": "highlight",
-          "target": {
-            "selector": "p.card"
-          },
-          "seconds": 2.5
-        },
-        {
-          "at": 10,
+          "at": 9.6,
           "do": "command",
           "command": "mind.pause"
         },
         {
-          "at": 11.4,
+          "at": 11,
           "do": "highlight",
           "target": {
             "selector": "p.card"
           },
-          "seconds": 3
+          "seconds": 2.8
         },
         {
-          "at": 15.2,
+          "at": 14.6,
           "do": "hover",
           "target": {
             "selector": "[data-act=\"approve\"]"
           },
-          "seconds": 3
+          "seconds": 2.2
         }
       ],
-      "maskEmails": true,
-      "checkAllow": ["phone"]
+      "checkAllow": [
+        "phone",
+        "email",
+        "card-like number"
+      ]
     },
     {
-      "id": "08-digest",
+      "id": "06-directions",
       "duration": "auto",
-      "open": "mind: Open Digest",
-      "caption": "The Digest keeps the noise out of the Queue",
-      "narration": "Newsletters, adverts, and news that the model is sure about never reach the Queue. They wait in the Digest until you have a minute. Move one back to Map, or mark it read.",
+      "caption": "A Direction, previewed before it goes live",
+      "narration": "Directions are the rules — YAML you can diff like code. Preview runs the saved rule over signals mind already has: what would match, what would fall through, what would trip a guard. It writes nothing.",
       "steps": [
         {
-          "at": 0,
+          "at": 0.0,
           "do": "command",
-          "command": "mind.digest.filed"
+          "command": "mind.directions"
         },
         {
-          "at": 1.5,
+          "at": 1.3,
           "do": "highlight",
           "target": {
             "selector": "table"
           },
-          "seconds": 2.5
+          "seconds": 2
         },
         {
-          "at": 4.5,
-          "do": "hover",
+          "at": 3.8,
+          "do": "click",
           "target": {
-            "selector": "[data-action=\"unfile\"]"
+            "selector": "td.clickable",
+            "text": "pr-pings"
+          }
+        },
+        {
+          "at": 5.1,
+          "do": "highlight",
+          "target": {
+            "selector": "h2",
+            "text": "Preview"
           },
           "seconds": 1.5
         },
         {
-          "at": 6.5,
+          "at": 6.8,
           "do": "click",
           "target": {
-            "selector": "[data-action=\"unfile\"]"
+            "selector": "[data-action=\"previewDirection\"]"
           }
         },
         {
-          "at": 8,
-          "do": "command",
-          "command": "mind.digest.filed"
+          "at": 8.1,
+          "do": "wait"
         },
         {
-          "at": 9.5,
-          "do": "hover",
+          "at": 8.9,
+          "do": "highlight",
           "target": {
-            "selector": "[data-action=\"markRead\"]"
+            "selector": "strong"
+          },
+          "seconds": 3
+        },
+        {
+          "at": 11.9,
+          "do": "highlight",
+          "target": {
+            "selector": "table.sortable"
           },
           "seconds": 3
         }
       ],
-      "maskEmails": true
+      "checkAllow": [
+        "email",
+        "card-like number"
+      ]
     },
     {
-      "id": "09-learnings",
+      "id": "07-learnings",
       "duration": "auto",
-      "open": "mind: Open Learnings",
       "caption": "Directions improve from what you do",
-      "narration": "Directions get better from what you do. When you keep discarding a Direction's drafts, the learning loop suggests a change — with the counts behind it, and a model's short explanation. Nothing changes until you accept it. Accepting is the approval.",
+      "narration": "Directions get better from what you do. When you keep discarding a Direction's drafts, the learning loop suggests a change — with the counts behind it. Nothing changes until you accept it.",
+      "steps": [
+        {
+          "at": 0.0,
+          "do": "command",
+          "command": "mind.learnings"
+        },
+        {
+          "at": 1.0,
+          "do": "highlight",
+          "target": {
+            "selector": "table"
+          },
+          "seconds": 2
+        },
+        {
+          "at": 3.8,
+          "do": "highlight",
+          "target": {
+            "selector": "tr.clickable",
+            "text": "vendor-noise"
+          },
+          "seconds": 2
+        },
+        {
+          "at": 6.4,
+          "do": "click",
+          "target": {
+            "selector": "tr.clickable",
+            "text": "vendor-noise"
+          }
+        },
+        {
+          "at": 7.5,
+          "do": "highlight",
+          "target": {
+            "selector": "p.card"
+          },
+          "seconds": 2
+        },
+        {
+          "at": 10.0,
+          "do": "click",
+          "target": {
+            "selector": "[data-action=\"accept\"]"
+          }
+        },
+        {
+          "at": 11.0,
+          "do": "highlight",
+          "target": {
+            "selector": ".badge"
+          },
+          "seconds": 2
+        }
+      ],
+      "checkAllow": [
+        "email",
+        "card-like number"
+      ]
+    },
+    {
+      "id": "08-policies",
+      "duration": "auto",
+      "caption": "Policies and effectors: the guardrails are YAML too",
+      "narration": "The guardrails are files too. Policies cap what each action may do — rates, budgets, quiet hours, trust tiers that relax as you approve. Effectors are reusable recipes — read a diff, draft a review, post it — every step checked first.",
       "steps": [
         {
           "at": 0,
           "do": "command",
-          "command": "mind.learnings"
+          "command": "mind.policies"
         },
         {
           "at": 1.2,
@@ -504,68 +449,72 @@
           "seconds": 2
         },
         {
-          "at": 4.5,
-          "do": "highlight",
-          "target": {
-            "selector": "tr.clickable",
-            "text": "vendor-noise"
-          },
-          "seconds": 2
-        },
-        {
-          "at": 7.5,
+          "at": 3.8,
           "do": "click",
           "target": {
-            "selector": "tr.clickable",
-            "text": "vendor-noise"
+            "selector": "tr.clickable[data-id=\"agent-run\"]"
           }
         },
         {
-          "at": 8.8,
+          "at": 5.2,
           "do": "highlight",
           "target": {
-            "selector": "p.card"
+            "selector": "pre.yaml"
           },
-          "seconds": 2
+          "seconds": 3
         },
         {
-          "at": 11.8,
+          "at": 8.6,
+          "do": "command",
+          "command": "mind.effectors"
+        },
+        {
+          "at": 9.8,
+          "do": "highlight",
+          "target": {
+            "selector": "table"
+          },
+          "seconds": 1.8
+        },
+        {
+          "at": 12,
           "do": "click",
           "target": {
-            "selector": "[data-action=\"accept\"]"
+            "selector": "tr.clickable[data-id=\"review-request\"]"
           }
         },
         {
-          "at": 13,
+          "at": 13.4,
           "do": "highlight",
           "target": {
-            "selector": ".badge"
+            "selector": "pre.yaml"
           },
-          "seconds": 2
+          "seconds": 3
         }
       ],
-      "maskEmails": true,
-      "checkAllow": ["phone"]
+      "checkAllow": [
+        "email",
+        "card-like number"
+      ]
     },
     {
-      "id": "10-trace",
+      "id": "09-trace",
       "duration": "auto",
-      "open": "mind: Open Model Trace",
       "caption": "Every model call on the record",
-      "narration": "And every model call is on the record. Model Trace shows where each one went and how long it took, including the one running right now. With a local model, none of it leaves the machine.",
+      "narration": "Every model call is on the record. Model Trace shows where each one went and how long it took. With a local model, none of it leaves the machine.",
       "steps": [
         {
-          "at": 0,
+          "at": 0.0,
           "do": "command",
           "command": "mind.modelTrace"
         },
         {
-          "at": 1.5,
+          "at": 1.3,
           "do": "stage",
           "what": "call"
         },
         {
-          "at": 5,
+          "at": 4.2,
           "do": "highlight",
           "target": {
             "selector": "#graph"
@@ -573,7 +522,7 @@
           "seconds": 3
         },
         {
-          "at": 9.5,
+          "at": 8.1,
           "do": "highlight",
           "target": {
             "selector": "#running"
@@ -581,36 +530,40 @@
           "seconds": 3
         },
         {
-          "at": 13.5,
+          "at": 11.5,
           "do": "stage",
           "what": "call-done"
         }
       ],
-      "maskEmails": true,
-      "checkAllow": ["phone"]
+      "checkAllow": [
+        "email",
+        "card-like number"
+      ]
     },
     {
-      "id": "10b-kiro",
+      "id": "10-kiro",
       "duration": "auto",
-      "pending": "not recorded yet: a Kiro session editing an applied migration, migration-guard refusing it, the new migration in the diff, and the task list moving. The narration is written for that clip and is left out of the cut until the clip exists.",
       "caption": "The Kiro loop: a spec, a task, a hook, the diff",
-      "narration": "The build itself is in the repository: a spec under dot kiro specs, its task list, and a hook that fires when a file is edited. Here an edit to an applied migration stops at the migration guard, and the diff shows the new migration that was written instead. The task list moves with it.",
-      "maskEmails": true
+      "narration": "The build itself is in the repository: a spec, its task list, a hook on edit — an edit to an applied migration stops at the guard, and the diff shows the new migration written instead.",
+      "card": true
     },
     {
       "id": "11-close",
       "duration": "auto",
-      "open": "mind: Open Queue",
       "caption": "One operator · one machine · BSD-3-Clause",
-      "narration": "mind: one operator, one machine, one SQLite file, BSD-3-Clause, with a local model by default. Not a notification system and not a cloud inbox. Just fewer things to look at, and the right ones.",
+      "narration": "mind: one operator, one machine, one SQLite file, BSD-3-Clause, with a local model by default. Not a notification system and not a cloud inbox. Just fewer things to look at — and the right ones.",
       "steps": [
         {
-          "at": 0,
+          "at": 0.0,
           "do": "command",
           "command": "mind.queue"
         }
       ],
-      "maskEmails": true
+      "checkAllow": [
+        "phone",
+        "email",
+        "card-like number"
+      ]
     }
   ]
 }

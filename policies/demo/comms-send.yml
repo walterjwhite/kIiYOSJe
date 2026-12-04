@@ -1,0 +1,9 @@
+# Demo policy: comms sends. Composes with — can only tighten — the existing
+# send gates; absent this file those gates apply unchanged.
+name: comms-send
+governs: comms:send
+enabled: true
+limits:
+  - kind: rate
+    per: hour
+    max: 12

@@ -28,7 +28,10 @@ const width = 1920;
 const height = 1080;
 
 // The pitch plays over the title card; the rest of the video is live recording.
-const cards = [{ id: "01-title", file: path.join(here, "cards/title.html") }];
+const cards = [
+  { id: "01-title", file: path.join(here, "cards/title.html") },
+  { id: "10-kiro", file: path.join(here, "cards/kiro.html") },
+];
 
 mkdirSync(frameDir, { recursive: true });
 

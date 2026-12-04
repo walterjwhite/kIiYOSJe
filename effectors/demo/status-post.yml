@@ -1,0 +1,11 @@
+# Demo effector: post a short status line to an external webhook.
+name: status-post
+description: POST a status message to a webhook URL.
+params:
+  url: ""
+steps:
+  - kind: httpRequest
+    capability: effector:webhook
+    policy: webhook-outbound
+    params:
+      template: status-line

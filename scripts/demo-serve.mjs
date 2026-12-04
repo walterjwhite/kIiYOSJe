@@ -27,6 +27,8 @@ process.env.MIND_RETENTION_DAYS = "36500";
 process.env.MIND_ADAPTERS = "none";
 process.env.MIND_DIRECTIONS_DIR = process.env.MIND_DIRECTIONS_DIR ?? resolve("directions/demo");
 process.env.MIND_LEARNINGS_DIR = process.env.MIND_LEARNINGS_DIR ?? resolve("learnings/demo");
+process.env.MIND_POLICIES_DIR = process.env.MIND_POLICIES_DIR ?? resolve("policies/demo");
+process.env.MIND_EFFECTORS_DIR = process.env.MIND_EFFECTORS_DIR ?? resolve("effectors/demo");
 process.env.MIND_CONFIG_DIR = process.env.MIND_CONFIG_DIR ?? join(DATA_DIR, "config");
 // Activity files are notes and normally sit outside the data dir
 // (~/.data/mind/activity); the demo's belong in its own data dir, or the

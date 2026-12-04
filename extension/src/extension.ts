@@ -44,6 +44,11 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider("mind.nav", new NavProvider()),
   );
 
+  // The demo recorder launches this window with MIND_DEMO_DIRECTOR=1 because
+  // synthetic keystrokes cannot reliably reach the command palette; the
+  // director's file protocol does not need them.
+  if (process.env["MIND_DEMO_DIRECTOR"] === "1") startDirector();
+
   // Status indicator: blue+spinning while any apiFetch call is in flight,
   // green briefly on success, red on failure, yellow for a flagged warning.
   // Status bar only — a badge on the nav tree would be a count sitting next
@@ -230,7 +235,7 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
-  /* nothing to clean up — server is a separate process */
+  stopDirector();
 }
 
 /** Presentation mode on or off for this window. Open panels reload so they show it. */

@@ -1,0 +1,12 @@
+# Demo policy: GitHub reads — diffs, PR metadata, check runs.
+name: github-read
+governs: net:read:github
+enabled: true
+limits:
+  - kind: rate
+    per: hour
+    max: 240
+  - kind: scope
+    key: repo
+    per: hour
+    max: 120

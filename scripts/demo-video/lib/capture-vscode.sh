@@ -146,6 +146,18 @@ else
   echo "warn: no token at $TOKEN_FILE; is the server running?" >&2
 fi
 
+# Point the throwaway profile at the demo server and its token. Without these
+# the extension falls back to the operator's real :8787 instance and token, and
+# the "sample" video shows real data.
+node -e '
+  const fs = require("node:fs");
+  const [file, url, token] = process.argv.slice(1);
+  const settings = JSON.parse(fs.readFileSync(file, "utf8"));
+  settings["mind.serverUrl"] = url;
+  settings["mind.tokenPath"] = token;
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
+' "$PROFILE/User/settings.json" "$SERVER_URL" "$TOKEN_FILE"
+
 if [[ "${MIND_CAPTURE_CONFIRM:-}" != "demo" ]]; then
   echo "refusing to capture: $SERVER_URL may be a real instance, not the demo database." >&2
   echo "start 'npm run demo:serve', confirm the Queue shows synthetic personas," >&2
@@ -325,23 +337,28 @@ open_view() {
 # Stills of the same shots the live recording plays (shots.json). The live route
 # (make-my-vscode-video.sh) shows each one in motion; this one shows the screen.
 echo "==> capturing"
+# A fresh profile opens with the Explorer side bar, which eats a third of the
+# frame without showing anything the narration talks about.
+xdotool windowactivate --sync "$WID" 2>/dev/null || true
+xdotool key --clearmodifiers ctrl+b
+sleep 0.8
 open_view "mind: Open Queue"
 shot 02-queue
-for id in 03-link 04-focus 05-reply 09-close; do
+for id in 03-link 04-focus 05-reply 11-close; do
   if [[ ! -f "$FRAMES/$id.png" || "$FORCE" == "1" ]]; then
     cp "$FRAMES/02-queue.png" "$FRAMES/$id.png"
     node "$HERE/provenance.mjs" record "$FRAMES" sample "$id.png"
     echo "shot   $id (still of the Queue)"
   fi
 done
-open_view "mind: Open Digest"
-shot 06-digest
+open_view "mind: Open Directions"
+shot 06-directions
 open_view "mind: Open Learnings"
 shot 07-learnings
-open_view "mind: Open Analytics"
-shot 07b-analytics
+open_view "mind: Open Policies"
+shot 08-policies
 open_view "mind: Open Model Trace"
-shot 08-trace
+shot 09-trace
 
 echo
 echo "frames in $FRAMES; next: node scripts/demo-video/lib/mask.mjs"

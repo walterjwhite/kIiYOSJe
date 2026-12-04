@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>mind — the Kiro loop</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    background: radial-gradient(circle at 70% 10%, #1b2434 0%, #0d0f13 60%, #090a0d 100%);
+    color: #e6e9ef;
+    font-family: "DejaVu Sans", system-ui, sans-serif;
+    box-sizing: border-box;
+    padding: 90px 120px;
+  }
+  h1 { font-size: 54px; font-weight: 600; margin: 0 0 14px; letter-spacing: -1px; }
+  .sub { color: #aab4c4; font-size: 28px; margin: 0 0 70px; }
+  .flow { display: flex; align-items: stretch; gap: 0; }
+  .box {
+    flex: 1;
+    border: 2px solid #2c3648;
+    border-top: 4px solid #3b82f6;
+    border-radius: 14px;
+    padding: 30px 28px;
+    background: #121620;
+    min-height: 300px;
+  }
+  .box h2 { font-size: 30px; margin: 0 0 16px; }
+  .box .path { color: #7dd3fc; font-size: 22px; font-family: monospace; margin: 0 0 14px; }
+  .box p { color: #9aa7ba; font-size: 22px; line-height: 1.5; margin: 0; }
+  .arrow { display: flex; align-items: center; justify-content: center; width: 96px; color: #3b82f6; font-size: 44px; }
+  .note { margin-top: 64px; color: #6f7d92; font-size: 24px; letter-spacing: 1px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+  <h1>The Kiro loop</h1>
+  <p class="sub">The build itself lives in the repository — spec, tasks, hooks, diff.</p>
+  <div class="flow">
+    <div class="box">
+      <h2>Spec</h2>
+      <p class="path">.kiro/specs/</p>
+      <p>Requirements and design, reviewed before any code is written.</p>
+    </div>
+    <div class="arrow">→</div>
+    <div class="box">
+      <h2>Tasks</h2>
+      <p class="path">tasks.md</p>
+      <p>A checked list that tracks the work slice by slice.</p>
+    </div>
+    <div class="arrow">→</div>
+    <div class="box">
+      <h2>Hook</h2>
+      <p class="path">edit guard</p>
+      <p>An applied migration cannot be edited — the guard stops it cold.</p>
+    </div>
+    <div class="arrow">→</div>
+    <div class="box">
+      <h2>Diff</h2>
+      <p class="path">git diff</p>
+      <p>The new migration is written instead. The diff is the proof.</p>
+    </div>
+  </div>
+  <p class="note">Agent work you can audit</p>
+</body>
+</html>

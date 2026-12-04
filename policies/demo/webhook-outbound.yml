@@ -1,0 +1,12 @@
+# Demo policy: outbound webhooks — tight by default.
+name: webhook-outbound
+governs: effector:webhook
+enabled: true
+limits:
+  - kind: rate
+    per: minute
+    max: 1
+  - kind: scope
+    key: host
+    per: day
+    max: 20

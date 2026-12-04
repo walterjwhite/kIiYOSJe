@@ -1,0 +1,30 @@
+# Demo policy: model/agent invocations. Budgeted per day, concurrency 1,
+# no runs during business hours (deferred to 18:00), and trust tiers that
+# relax the budget as approved runs accumulate.
+name: agent-run
+governs: agent:run
+enabled: true
+limits:
+  - kind: budget
+    unit: tokens
+    per: day
+    max: 50000
+  - kind: concurrency
+    max: 1
+  - kind: schedule
+    deny:
+      - ["08:00", "18:00"]
+tiers:
+  - after:
+      approvedActions: 20
+      overrideRateBelow: 0.1
+    limits:
+      - kind: budget
+        unit: tokens
+        per: day
+        max: 200000
+      - kind: concurrency
+        max: 2
+      - kind: schedule
+        deny:
+          - ["08:00", "18:00"]

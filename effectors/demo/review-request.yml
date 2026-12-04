@@ -1,0 +1,20 @@
+# Demo effector: read a PR's diff, draft a review with the model, post it.
+# No merge step — net:write:github:merge stays unreachable.
+name: review-request
+description: Review an open PR and post the review as a comment.
+steps:
+  - kind: httpRequest
+    capability: net:read:github
+    policy: github-read
+    params:
+      what: pr-diff
+  - kind: modelCall
+    capability: agent:run
+    policy: agent-run
+    params:
+      prompt: review-draft
+  - kind: httpRequest
+    capability: net:write:github
+    policy: github-write
+    params:
+      what: review-comment

@@ -135,7 +135,7 @@ fi
 DIRECTOR_FILE="$(dirname "${MIND_TOKEN_FILE:-${MIND_CONFIG_DIR:-$DEMO_DATA_DIR/config}/token}")/demo-director.json"
 ACK_FILE="${DIRECTOR_FILE%.json}.ack"
 SEQ="$(date +%s)"
-ACK_WAIT=5             # seconds to wait for the director to confirm a shot
+ACK_WAIT=20            # seconds to wait for the director to confirm a shot
 
 # ── desktop notifications ─────────────────────────────────────────────────────
 NOTIFY_RESTORE=""
@@ -393,7 +393,7 @@ JSON
     --disable-workspace-trust --skip-welcome --skip-release-notes)
   # Under Xvfb (or any headless X) Electron must not probe Wayland or GL.
   [[ "$BACKEND" == "x11" ]] && code_args+=(--ozone-platform=x11 --disable-gpu)
-  code_env=(MIND_CONFIG_DIR="$DEMO_DATA_DIR/config")
+  code_env=(MIND_CONFIG_DIR="$DEMO_DATA_DIR/config" MIND_DEMO_DIRECTOR=1)
   echo "==> opening a dedicated VS Code window ($BACKEND)"
 else
   code_args=(--new-window)
@@ -436,7 +436,7 @@ else
   xdotool windowsize "$WID" "$WINDOW_WIDTH" "$WINDOW_HEIGHT" 2>/dev/null || true
   xdotool windowmove "$WID" 0 0 2>/dev/null || true
 fi
-sleep 3
+sleep 8
 focus
 keys_escape
 pause_notifications
