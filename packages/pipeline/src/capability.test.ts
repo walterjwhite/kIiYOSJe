@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
 import type { Capability, Effector, Policy } from "@mind/core";
+import { describe, expect, it } from "vitest";
 import { checkCapability } from "./capability.js";
 import { PolicyRuntime } from "./policy-limits.js";
 import type { PolicyStore } from "./policy-store.js";

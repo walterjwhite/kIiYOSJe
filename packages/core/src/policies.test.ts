@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DirectionConfigSchema } from "./schemas.js";
 import {
   CAPABILITIES,
   EffectorSchema,
-  impactAutonomyCeiling,
   IRREVERSIBLE_CAPABILITIES,
+  impactAutonomyCeiling,
   PolicySchema,
 } from "./policies.js";
+import { DirectionConfigSchema } from "./schemas.js";
 
 const baseDirection = {
   name: "test",

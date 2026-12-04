@@ -9,8 +9,8 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { configDir, EffectorSchema, logger, PolicySchema } from "@mind/core";
 import type { Effector, Policy } from "@mind/core";
+import { configDir, EffectorSchema, logger, PolicySchema } from "@mind/core";
 import { parse as parseYaml } from "yaml";
 
 export function policiesDir(): string {
@@ -62,17 +62,23 @@ function loadKind<T>(
   const problems: PolicyProblem[] = [];
   for (const file of collectYaml(dir)) {
     const id = file.slice(dir.length + 1).replace(/\.ya?ml$/, "");
+    let content: string;
     let stat: ReturnType<typeof statSync>;
     try {
+      content = readFileSync(file, "utf8");
       stat = statSync(file);
     } catch {
       continue;
     }
+    // The file may have changed between listing and reading; only trust the
+    // pair when the bytes we parsed match the stat we cache under. A mismatch
+    // skips this round — the next load re-reads.
+    if (stat.size !== Buffer.byteLength(content)) continue;
     let entry = cache.get(file);
     if (!entry || entry.mtimeMs !== stat.mtimeMs || entry.size !== stat.size) {
       let result: CacheEntry["result"];
       try {
-        const parsed = schema.safeParse(parseYaml(readFileSync(file, "utf8")));
+        const parsed = schema.safeParse(parseYaml(content));
         result = parsed.success ? pick(parsed.data) : { problem: "schema validation failed" };
       } catch {
         result = { problem: "could not be read or parsed" };

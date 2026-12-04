@@ -14,13 +14,17 @@
  * answerable from the event alone. Callers write the `events` row.
  */
 
-import { IRREVERSIBLE_CAPABILITIES, impactAutonomyCeiling, logger } from "@mind/core";
 import type { Capability, DirectionAutonomy, ImpactTag, TierStats } from "@mind/core";
-import { DirectionAutonomy as A } from "@mind/core";
-import { getPolicyRuntime, PolicyRuntime } from "./policy-limits.js";
+import {
+  DirectionAutonomy as A,
+  IRREVERSIBLE_CAPABILITIES,
+  impactAutonomyCeiling,
+  logger,
+} from "@mind/core";
 import type { LimitContext, LimitVerdict } from "./policy-limits.js";
-import { getPolicyStore } from "./policy-store.js";
+import { getPolicyRuntime, type PolicyRuntime } from "./policy-limits.js";
 import type { PolicyStore } from "./policy-store.js";
+import { getPolicyStore } from "./policy-store.js";
 
 export type DecisionLayer = "direction" | "policy" | "effector";
 
