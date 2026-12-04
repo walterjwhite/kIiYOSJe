@@ -28,6 +28,7 @@ import { goalsRouter } from "./routes/goals.js";
 import { healthRouter } from "./routes/health.js";
 import { learningsRouter } from "./routes/learnings.js";
 import { metricsRouter } from "./routes/metrics.js";
+import { effectorsRouter, policiesRouter } from "./routes/policy-stores.js";
 import { proposalsRouter } from "./routes/proposals.js";
 import { questionsRouter } from "./routes/questions.js";
 import { queueRouter } from "./routes/queue.js";
@@ -89,6 +90,8 @@ export function buildApp(
   app.route("/admin", adminRouter(db));
   app.route("/proposals", proposalsRouter(db));
   app.route("/learnings", learningsRouter());
+  app.route("/policies", policiesRouter());
+  app.route("/effectors", effectorsRouter());
   app.route("/activity", activityRouter());
   app.route("/events", eventsRouter(db));
   app.route("/queue", queueRouter(db));

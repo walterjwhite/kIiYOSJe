@@ -20,9 +20,13 @@ versions while the project is `0.x`).
   capabilities unreachable) and `effectors` bindings. `checkCapability`
   beside `decide.ts` is the single decision point: tighten-only precedence
   (direction → policy → effector), fail-closed on missing/disabled policy,
-  layer-attributed verdicts. Store reloads at startup and SIGHUP. Nothing is
-  wired into the action path yet — comms gates are unchanged; effector
-  execution, routes, and panels are follow-up work.
+  layer-attributed verdicts. Store reloads at startup and SIGHUP.
+- `GET/PUT /policies` and `GET/PUT /effectors` admin routes write the YAML
+  files under `configDir()` (validated, comments preserved, `settings`
+  device scope for writes), and the extension gains Policies and Effectors
+  sidebar panels — list → detail with an enabled toggle, YAML view/edit,
+  and open-file. Comms gates are unchanged; effector execution and the
+  decision-path wiring are follow-up work.
 
 - Adaptive provider rate limits (#102): a static per-provider requests-per-minute/day
   table covers every provider (the only source for Google, which sends no quota

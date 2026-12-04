@@ -7,7 +7,7 @@
  * Spec: .kiro/specs/policies-effectors.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Effector, Policy } from "@mind/core";
 import { configDir, EffectorSchema, logger, PolicySchema } from "@mind/core";
@@ -128,4 +128,86 @@ export function getPolicyStore(): PolicyStore {
 export function reloadPolicyStore(): PolicyStore {
   current = loadPolicyStore();
   return current;
+}
+
+// ── File write-back ─────────────────────────────────────────────────────────
+// The YAML files are the source of truth (same contract as directions/): a
+// PUT writes the file, then reloadPolicyStore() makes it live. The operator's
+// text is written verbatim so comments and formatting survive an edit.
+
+const STORE_ID = /^[A-Za-z0-9._-]+$/;
+
+export function isValidStoreId(id: string): boolean {
+  return STORE_ID.test(id) && !id.includes("..");
+}
+
+function dirFor(kind: "policy" | "effector"): string {
+  return kind === "policy" ? policiesDir() : effectorsDir();
+}
+
+function schemaFor(kind: "policy" | "effector") {
+  return kind === "policy" ? PolicySchema : EffectorSchema;
+}
+
+/** The existing file for an id (.yml preferred, .yaml accepted), else null. */
+export function existingStoreFile(kind: "policy" | "effector", id: string): string | null {
+  if (!isValidStoreId(id)) return null;
+  const dir = dirFor(kind);
+  for (const ext of [".yml", ".yaml"]) {
+    const file = join(dir, id + ext);
+    if (existsSync(file)) return file;
+  }
+  return null;
+}
+
+/** Raw YAML text of a stored document, or null when the id is unknown. */
+export function readStoreYaml(kind: "policy" | "effector", id: string): string | null {
+  const file = existingStoreFile(kind, id);
+  if (!file) return null;
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+export type WriteStoreResult =
+  | { ok: true; doc: Policy | Effector }
+  | { ok: false; status: 400 | 404; reason: string };
+
+/**
+ * Validates YAML text against the kind's schema and writes it to
+ * <dir>/<id>.yml (or the existing .yaml). Returns the parsed document on
+ * success; the caller reloads the store to make it live.
+ */
+export function writeStoreDocument(
+  kind: "policy" | "effector",
+  id: string,
+  text: string,
+): WriteStoreResult {
+  if (!isValidStoreId(id)) {
+    return { ok: false, status: 400, reason: `invalid ${kind} id: ${id}` };
+  }
+  let raw: unknown;
+  try {
+    raw = parseYaml(text);
+  } catch {
+    return { ok: false, status: 400, reason: "invalid YAML" };
+  }
+  const parsed = schemaFor(kind).safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return {
+      ok: false,
+      status: 400,
+      reason: issue
+        ? `${issue.path.join(".") || "document"}: ${issue.message}`
+        : "schema validation failed",
+    };
+  }
+  const dir = dirFor(kind);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = existingStoreFile(kind, id) ?? join(dir, id + ".yml");
+  writeFileSync(file, text);
+  return { ok: true, doc: parsed.data as Policy | Effector };
 }

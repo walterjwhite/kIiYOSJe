@@ -1,9 +1,11 @@
 # Tasks — policies and effectors
 
-Status: partial — tasks 1–2 landed (schemas, loaders, limit evaluator,
-capability check with layer attribution). Tasks 3–5a have their evaluators
-(`PolicyRuntime.effectiveLimits`, `demote`, `checkCapability`) but no event
-writes or decision-path wiring yet; 5–18 pending. Order is deliberate:
+Status: partial — tasks 1–2 and 11–13 landed (schemas, loaders, limit
+evaluator, capability check, admin routes, Policy/Effectors panels).
+Tasks 3–5a have their evaluators (`PolicyRuntime.effectiveLimits`,
+`demote`, `checkCapability`) but no event writes or decision-path wiring
+yet; task 11's `/policies/:id/decisions` route waits on that wiring;
+5–10, 14–18 pending. Order is deliberate:
 schema and decision plumbing before any effector that can touch the
 network. Every task that touches send gates, auth, or device scopes needs
 an issue labelled `human-approved-scope` before work starts (AGENTS.md
@@ -57,13 +59,18 @@ hard limits).
 
 ## Server + extension
 
-- [ ] 11. Admin routes `GET/PUT /policies`, `GET/PUT /effectors` (YAML
+- [x] 11. Admin routes `GET/PUT /policies`, `GET/PUT /effectors` (YAML
       read/write, same pattern as directions); `GET /policies/:id/decisions`
-      for the recent-decisions table.
-- [ ] 12. Extension Policy panel: list → detail (toggle, limit rows, tiers,
-      used-by, decisions).
-- [ ] 13. Extension Effectors panel: list → detail (params, step verdicts,
-      bound directions).
+      for the recent-decisions table. (Decisions route deferred — it needs
+      the capability check wired into the action path first.)
+- [x] 12. Extension Policy panel: list → detail (toggle, limit rows, tiers,
+      used-by, decisions). (v1: list → detail with enabled toggle, YAML
+      view + edit, open-file; typed limit rows, tiers display, used-by, and
+      the decisions table are follow-ups.)
+- [x] 13. Extension Effectors panel: list → detail (params, step verdicts,
+      bound directions). (v1: list → detail with YAML view + edit,
+      open-file; step verdicts and bound directions need the decision-path
+      wiring.)
 - [ ] 14. Directions panel shows bound effectors + impact pills (read-only
       badges; editing stays in YAML or the detail screens).
 

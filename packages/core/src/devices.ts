@@ -223,6 +223,8 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     (m === "PUT" || m === "PATCH" || m === "DELETE") &&
     (path.startsWith("/admin/") ||
       path.startsWith("/directions") ||
+      path.startsWith("/policies") ||
+      path.startsWith("/effectors") ||
       path.startsWith("/signals/") ||
       path.startsWith("/queue/") ||
       path.startsWith("/proposals"))
