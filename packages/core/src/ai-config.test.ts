@@ -27,6 +27,7 @@ const KEY_VARS = [
   "GITHUB_COPILOT_TOKEN",
   "GROQ_API_KEY",
   "CEREBRAS_API_KEY",
+  "DEEPSEEK_API_KEY",
   "MIND_AI_API_KEY",
   "MIND_AI_PROVIDER",
   "MIND_AI_BASE_URL",
@@ -105,6 +106,17 @@ describe("providers", () => {
     process.env["CEREBRAS_API_KEY"] = "csk-test";
     expect(aiConfigured()).toBe(true);
     expect(loadApiKey()).toBe("csk-test");
+  });
+
+  it("reaches DeepSeek at its OpenAI-compatible endpoint with DEEPSEEK_API_KEY", () => {
+    writeAiConfig({ provider: "deepseek" });
+    expect(aiConfigured()).toBe(false);
+    expect(aiBaseUrl()).toBe("https://api.deepseek.com/v1");
+    expect(classifyModel()).toBe("deepseek-chat");
+    expect(draftModel()).toBe("deepseek-chat");
+    process.env["DEEPSEEK_API_KEY"] = "sk-test";
+    expect(aiConfigured()).toBe(true);
+    expect(loadApiKey()).toBe("sk-test");
   });
 
   it("takes a Groq or Cerebras key from ai.yml before the environment", () => {

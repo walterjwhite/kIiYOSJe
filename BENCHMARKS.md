@@ -1,5 +1,18 @@
 # Model provider benchmarks — 2026-11-28
 
+> **2026-12-03 addendum:** fixture set has grown to 62 (60 counted), so fail
+> counts are not comparable to the table below. A live run of
+> `gemini-3.5-flash-lite` (Google free tier) scored **100% recall, 76.3%
+> precision, 0% false-absorb, 0 gate violations** — at or above every target
+> and comparable to Cerebras `qwen-3.8-27b` v5, and it repeated identically
+> with rapid-fire retries (250 ms backoff). Structured output worked, so the
+> "Gemini not viable" note below is outdated **for flash-lite only**.
+> `gemini-3.5-flash` collapsed on the same run: a few calls succeeded, then
+> the free-tier quota/demand cap failed every remaining call (10.3% recall,
+> stub fallbacks). The bigger Gemini models remain impractical on the free
+> tier — flash-lite is the only reliable Google option. Draft prose quality
+> is not measured by this harness.
+
 Live eval of `packages/pipeline/eval/fixtures.json` (45 fixtures, 43 counted)
 through each provider with a local `sensitive.yml` (never committed). Same harness,
 same fixtures, same call queue — only provider/model/baseURL changed via a

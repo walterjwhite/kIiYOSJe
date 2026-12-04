@@ -19,6 +19,7 @@ interface AiConfigResponse {
     | "copilot"
     | "groq"
     | "cerebras"
+    | "deepseek"
     | "kiro"
     | "copilot-cli";
   classifyModel: string;
@@ -60,7 +61,7 @@ const PROVIDER_CHOICES: Array<{
     description: "Cloud — requires an API key",
     provider: "google",
     needsKey: true,
-    defaultModel: "gemini-2.0-flash",
+    defaultModel: "gemini-3.5-flash-lite",
   },
   {
     label: "OpenAI-compatible endpoint",
@@ -89,6 +90,13 @@ const PROVIDER_CHOICES: Array<{
     provider: "cerebras",
     needsKey: true,
     defaultModel: "qwen-3.8-27b",
+  },
+  {
+    label: "DeepSeek",
+    description: "Cloud, pay-per-token with a low-cost chat model. Key in DEEPSEEK_API_KEY",
+    provider: "deepseek",
+    needsKey: true,
+    defaultModel: "deepseek-chat",
   },
   {
     label: "Kiro CLI (ACP)",

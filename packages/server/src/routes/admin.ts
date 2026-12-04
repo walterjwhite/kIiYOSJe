@@ -86,6 +86,7 @@ const AiConfigRequestSchema = z.object({
     "copilot",
     "groq",
     "cerebras",
+    "deepseek",
     "kiro",
     "copilot-cli",
   ]),

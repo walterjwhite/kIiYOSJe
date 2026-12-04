@@ -668,7 +668,7 @@ Environment overrides: `MIND_AI_PROVIDER`, `MIND_AI_API_KEY`, `MIND_AI_BASE_URL`
 (the `kiro-cli` and `copilot` programs for the ACP providers), `MIND_COPILOT_INTEGRATION_ID`,
 `MIND_GITHUB_POLL_MS` and `MIND_JIRA_POLL_MS` (poll intervals). The provider API key may also come
 from `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`,
-`CEREBRAS_API_KEY` or `GITHUB_COPILOT_TOKEN`. Source credentials have their own variables, listed in
+`CEREBRAS_API_KEY`, `DEEPSEEK_API_KEY` or `GITHUB_COPILOT_TOKEN`. Source credentials have their own variables, listed in
 [`.env.example`](.env.example). `MIND_RETENTION_DAYS` defaults to 30.
 
 **Secret files.** The server will not start if `token`, `credentials.yml` or `ai.yml` is readable by
