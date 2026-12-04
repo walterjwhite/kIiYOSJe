@@ -1,6 +1,7 @@
 import type { ResilienceSettings } from "@mind/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { asInteractive } from "./call-queue.js";
+import { currentRateLimitKey, observeRateLimitHeaders, resetRateLimits } from "./rate-limits.js";
 import {
   deferralReason,
   isRetryableModelError,
@@ -23,6 +24,7 @@ const fast: ResilienceSettings = {
 afterEach(() => {
   vi.useRealTimers();
   resetResilience();
+  resetRateLimits();
 });
 
 const transient = () => Object.assign(new Error("server error"), { statusCode: 503 });
@@ -239,5 +241,23 @@ describe("withResilience", () => {
     expect(calls).toBe(1);
     const err = await run.catch((e: unknown) => e);
     expect(deferralReason(err)).toBe("rate_limited");
+  });
+
+  it("defers without calling when the provider's rate-limit window is exhausted", async () => {
+    observeRateLimitHeaders(
+      currentRateLimitKey(),
+      new Headers({
+        "x-ratelimit-requests-remaining": "0",
+        "x-ratelimit-requests-reset": String(Math.floor(Date.now() / 1000) + 120),
+      }),
+    );
+    let calls = 0;
+    await expect(
+      withResilience(async () => {
+        calls++;
+        return "ok";
+      }, fast),
+    ).rejects.toMatchObject({ code: "rate_limited" });
+    expect(calls).toBe(0);
   });
 });

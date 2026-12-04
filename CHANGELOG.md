@@ -9,6 +9,17 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Adaptive provider rate limits (#102): a static per-provider requests-per-minute/day
+  table covers every provider (the only source for Google, which sends no quota
+  headers); OpenAI-compatible providers that do send `x-ratelimit-*` headers
+  (OpenRouter, Groq, Cerebras, DeepSeek, custom gateways) have those headers
+  captured through a custom fetch, recorded on `ModelTrace.rateLimit`, and fed
+  back into the call queue — the effective per-minute rate tightens as the
+  provider's window drains, calls pause until reset when it is exhausted, and a
+  spent daily cap defers the call as `rate_limited` instead of eating a 429.
+  `resilience.yml` `maxPerMinute` remains an upper bound the provider limits can
+  only tighten.
+
 - DeepSeek is now a first-class AI provider (`provider: "deepseek"` in
   `ai.yml`, or "DeepSeek" in the extension's provider picker). It uses the
   OpenAI-compatible endpoint at `https://api.deepseek.com/v1` with
@@ -16,6 +27,15 @@ versions while the project is `0.x`).
   from `DEEPSEEK_API_KEY` (or `apiKey` in `ai.yml`).
 
 ### Fixed
+
+- Groq structured output (#104): Groq's strict `json_schema` mode rejects any
+  schema whose `required` omits a `properties` key, so every classify call
+  400'd and fell back to the zero-confidence stub — every signal escalated.
+  `generateStructured` now sends a fully-required JSON schema to providers
+  that demand it (Groq); other providers are unchanged. The Groq classify
+  default also moves from `openai/gpt-oss-20b` to `qwen/qwen3.8-27b`, which
+  scored far better on the eval fixtures (gpt-oss over-absorbs on every
+  provider tested).
 
 - The Google provider's default model was `gemini-2.0-flash`, which Google
   has retired; the default is now `gemini-3.5-flash-lite`.

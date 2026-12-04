@@ -21,10 +21,17 @@ import {
   modelReasoningEffort,
   modelTemperature,
 } from "@mind/core";
-import { generateText, type LanguageModel, Output } from "ai";
+import { generateText, jsonSchema, type LanguageModel, Output, type Schema } from "ai";
 import { z } from "zod";
 import { acpAgent, acpPrompt } from "./acp.js";
 import { type CallPriority, currentPriority, currentSignalId } from "./call-queue.js";
+import {
+  currentRateLimitKey,
+  observeRateLimitHeaders,
+  providerExpectsRateLimitHeaders,
+  rateLimitKeyFor,
+  rateLimitSnapshot,
+} from "./rate-limits.js";
 import { describeModelError, withResilience } from "./resilience.js";
 
 export interface ModelRequest {
@@ -75,6 +82,8 @@ export interface ModelTrace {
   /** Sampling settings sent with an HTTP call, so runs can be compared. */
   temperature?: number;
   reasoningEffort?: string;
+  /** Latest provider rate-limit headers seen on this provider's responses, when it sends them. */
+  rateLimit?: { limit?: number; remaining?: number; resetAt?: number };
   inputTokens?: number;
   outputTokens?: number;
 }
@@ -172,6 +181,7 @@ async function traced<T>(
       responseChars: r.responseChars,
       ...(r.inputTokens !== undefined ? { inputTokens: r.inputTokens } : {}),
       ...(r.outputTokens !== undefined ? { outputTokens: r.outputTokens } : {}),
+      ...rateLimitTraceField(cli),
     });
     return r.value;
   } catch (err) {
@@ -190,6 +200,7 @@ async function traced<T>(
       ok: false,
       error: String(err instanceof Error ? err.message : err).slice(0, 300),
       responseChars: 0,
+      ...rateLimitTraceField(cli),
     });
     throw err;
   }
@@ -200,6 +211,17 @@ function safeBaseUrl(): string | null {
     return aiBaseUrl();
   } catch {
     return null;
+  }
+}
+
+/** The provider's latest rate-limit headers as a trace field, or nothing. Never throws. */
+function rateLimitTraceField(cli: boolean): { rateLimit?: NonNullable<ModelTrace["rateLimit"]> } {
+  if (cli) return {};
+  try {
+    const snapshot = rateLimitSnapshot(currentRateLimitKey());
+    return snapshot ? { rateLimit: snapshot } : {};
+  } catch {
+    return {};
   }
 }
 
@@ -221,7 +243,7 @@ export async function generateStructured<T>(
         model: await httpModel(model),
         system: request.system,
         prompt: request.prompt,
-        output: Output.object({ schema }),
+        output: Output.object({ schema: outputSchema(schema) }),
         ...samplingOptions(model),
         abortSignal: signal,
         maxRetries: 0,
@@ -261,6 +283,43 @@ export async function generateReply(request: ModelRequest): Promise<string> {
       };
     }),
   );
+}
+
+/**
+ * Providers whose strict `json_schema` mode rejects optional properties.
+ * Groq 400s with "every key in properties must be listed in required" — its
+ * structured-output validation is stricter than OpenAI's or Cerebras'. For
+ * these, the request schema lists every property as required (recursively);
+ * the zod schema still governs parsing, so optional fields stay optional in
+ * the contract — the model simply always emits them.
+ */
+function providerRequiresAllRequiredSchema(provider: string): boolean {
+  return provider === "groq";
+}
+
+/** Set `required` to every key of `properties`, recursively, in a JSON schema. */
+function requireAllProperties(node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const child of node) requireAllProperties(child);
+    return;
+  }
+  if (typeof node !== "object" || node === null) return;
+  const obj = node as Record<string, unknown>;
+  if (obj.type === "object" && typeof obj.properties === "object" && obj.properties !== null) {
+    obj.required = Object.keys(obj.properties as Record<string, unknown>);
+  }
+  for (const value of Object.values(obj)) requireAllProperties(value);
+}
+
+/**
+ * The schema `Output.object` sends to the provider: the zod schema itself for
+ * most providers, a fully-required JSON schema for strict ones (see above).
+ */
+function outputSchema<T>(schema: z.ZodType<T>): z.ZodType<T> | Schema<unknown> {
+  if (!providerRequiresAllRequiredSchema(aiProvider())) return schema;
+  const json = z.toJSONSchema(schema) as Record<string, unknown>;
+  requireAllProperties(json);
+  return jsonSchema(json);
 }
 
 /** The pinned temperature and reasoning effort for `model` (config.ts). */
@@ -310,12 +369,30 @@ async function httpModel(modelId: string): Promise<LanguageModel> {
           "Editor-Version": "mind/1.0.0",
         }
       : undefined;
+  // Providers that report their live quota on x-ratelimit-* headers (OpenRouter,
+  // Groq, Cerebras, DeepSeek, custom gateways) get a fetch wrapper that records
+  // them for the adaptive gate. Observation must never break the call.
+  const fetchImpl: typeof fetch | undefined = providerExpectsRateLimitHeaders(provider)
+    ? async (input, init) => {
+        const res = await fetch(input, init);
+        try {
+          observeRateLimitHeaders(
+            rateLimitKeyFor(provider, safeBaseUrl() ?? undefined),
+            res.headers,
+          );
+        } catch {
+          // A header we cannot parse is not a reason to fail the model call.
+        }
+        return res;
+      }
+    : undefined;
   // `.chat()` pins the chat-completions endpoint; OpenAI-compatible servers
   // (Ollama, Copilot, custom gateways) do not implement the Responses API.
   return createOpenAI({
     apiKey: key ?? "local",
     baseURL: aiBaseUrl(),
     ...(headers ? { headers } : {}),
+    ...(fetchImpl ? { fetch: fetchImpl } : {}),
   }).chat(modelId);
 }
 
