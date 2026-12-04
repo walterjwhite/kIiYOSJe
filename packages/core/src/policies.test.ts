@@ -38,9 +38,38 @@ describe("PolicySchema", () => {
         { kind: "concurrency", max: 2 },
         { kind: "approvalAbove", metric: "count", value: 3 },
         { kind: "scope", key: "repo", per: "day", max: 5 },
+        { kind: "schedule", deny: [["08:00", "18:00"]] },
       ],
     });
-    expect(p.limits).toHaveLength(5);
+    expect(p.limits).toHaveLength(6);
+    expect(p.limits[5]).toMatchObject({ kind: "schedule", mode: "defer" });
+  });
+
+  it("rejects a schedule range with equal start and end", () => {
+    expect(() =>
+      PolicySchema.parse({
+        name: "p",
+        governs: "agent:run",
+        limits: [{ kind: "schedule", deny: [["09:00", "09:00"]] }],
+      }),
+    ).toThrow();
+  });
+
+  it("rejects malformed schedule times", () => {
+    expect(() =>
+      PolicySchema.parse({
+        name: "p",
+        governs: "agent:run",
+        limits: [{ kind: "schedule", deny: [["9am", "17:00"]] }],
+      }),
+    ).toThrow();
+    expect(() =>
+      PolicySchema.parse({
+        name: "p",
+        governs: "agent:run",
+        limits: [{ kind: "schedule", deny: [["25:00", "17:00"]] }],
+      }),
+    ).toThrow();
   });
 
   it("rejects a tier with no conditions", () => {

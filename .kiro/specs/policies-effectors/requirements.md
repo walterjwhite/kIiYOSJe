@@ -19,7 +19,8 @@ learnings, all diffable and operator-owned:
 
 - **Policy** — a named constraint document on a class of action: on/off plus
   a closed set of typed limits (rate, budget, concurrency, approval
-  threshold, per-target scope) and optional trust tiers.
+  threshold, per-target scope, wall-clock schedule) and optional trust
+  tiers.
 - **Effector** — a reusable action recipe: ordered steps, each declaring a
   capability and the policy that governs it, plus parameters. Bound by
   Directions, never invoked directly by a signal.
@@ -56,11 +57,19 @@ Effectors list/detail as extension panels, Directions unchanged.
 1. `limits` entries SHALL be one of: `rate` (N per minute/hour/day, windowed
    like `rate-limits.ts`), `budget` (tokens or currency per day/week),
    `concurrency` (max parallel), `approvalAbove` (size threshold forcing
-   propose-mode), `scope` (per-target cap, e.g. per repo or per host).
+   propose-mode), `scope` (per-target cap, e.g. per repo or per host),
+   `schedule` (wall-clock `deny` windows of `"HH:MM"` ranges in an IANA
+   timezone — the limit's own `timezone`, else the operator's `time.yml`
+   setting, else system local; a range ending before it starts wraps
+   midnight).
 2. The set SHALL NOT grow an expression language. A need that doesn't fit is
    a sign of a missing policy, not a missing operator.
 3. Exceeding a limit SHALL defer or deny the action deterministically and
-   emit an audit event; it SHALL NOT error the pipeline.
+   emit an audit event; it SHALL NOT error the pipeline. A `schedule`
+   violation SHALL `defer` until the window's end by default — the action
+   is legitimate, just not now — and SHALL `deny` only when the limit sets
+   `mode: "deny"` (for actions whose context expires before the window
+   does). An invalid timezone SHALL fail closed.
 
 ## Requirement 3 — Trust tiers are optional and evidence-gated
 

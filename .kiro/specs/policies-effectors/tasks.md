@@ -21,6 +21,11 @@ hard limits).
 - [x] 2. Limit evaluator (`policy-limits.ts`): the five closed shapes —
       rate (reuse `rate-limits.ts` window machinery), budget, concurrency,
       approvalAbove, scope. Unit tests per shape plus composition (tightest wins).
+- [x] 2a. `schedule` limit shape: `deny` wall-clock `"HH:MM"` ranges
+      (midnight-wrapping), IANA `timezone` falling back to `time.yml` →
+      system local, `defer`-to-window-end default with `mode: "deny"`
+      opt-out, invalid zone fails closed. `GET/PUT /admin/time` +
+      Settings → Time & scheduling for the operator zone.
 - [ ] 3. Tier evaluator: closed condition vocabulary, highest-satisfied-tier
       wins, auto-demotion triggers (guard trip, override spike, denial burst),
       `policy.tier_suggested` / `policy.tier_demoted` / `policy.tier_changed`

@@ -55,7 +55,9 @@ import {
   sendingSettings,
   sendingState,
   sensitiveSettings,
+  TimeSettingsSchema,
   TriageSettingsSchema,
+  timeSettings,
   triageSettings,
   writeAiConfig,
   writeAudioSettings,
@@ -71,6 +73,7 @@ import {
   writeResilienceSettings,
   writeSendingSettings,
   writeSensitiveSettings,
+  writeTimeSettings,
   writeTriageSettings,
 } from "@mind/core";
 import { Hono } from "hono";
@@ -204,6 +207,14 @@ export function adminRouter(db: Db) {
   app.get("/focus", (c) => c.json(focusSettings()));
   app.put("/focus", zValidator("json", FocusSettingsSchema), (c) => {
     writeFocusSettings(c.req.valid("json"));
+    return c.json({ ok: true });
+  });
+
+  // GET/PUT /admin/time — the operator timezone wall-clock policy `schedule`
+  // limits evaluate against; null means the system local zone.
+  app.get("/time", (c) => c.json(timeSettings()));
+  app.put("/time", zValidator("json", TimeSettingsSchema), (c) => {
+    writeTimeSettings(c.req.valid("json"));
     return c.json({ ok: true });
   });
 

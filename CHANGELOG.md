@@ -27,6 +27,12 @@ versions while the project is `0.x`).
   sidebar panels — list → detail with an enabled toggle, YAML view/edit,
   and open-file. Comms gates are unchanged; effector execution and the
   decision-path wiring are follow-up work.
+- `schedule` policy limit: wall-clock `deny` windows of `"HH:MM"` ranges
+  (midnight-wrapping) evaluated in an IANA timezone — the limit's own
+  `timezone`, else the new operator setting `GET/PUT /admin/time`
+  (`time.yml`, Settings → Time & scheduling), else system local.
+  Violations defer to the window's end by default; `mode: "deny"` fails
+  closed. An invalid timezone denies rather than evaluating wrongly.
 
 - Adaptive provider rate limits (#102): a static per-provider requests-per-minute/day
   table covers every provider (the only source for Google, which sends no quota

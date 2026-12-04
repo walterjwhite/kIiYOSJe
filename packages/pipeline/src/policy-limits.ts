@@ -15,6 +15,7 @@
  */
 
 import type { Policy, PolicyLimit, TierStats, TrustTier } from "@mind/core";
+import { operatorTimeZone } from "@mind/core";
 
 const WINDOW_MS = {
   minute: 60_000,
@@ -34,6 +35,9 @@ export interface LimitContext {
   actionSize?: number | undefined;
   /** Units this action will consume, for `budget` limits. */
   budgetUnits?: { tokens?: number; cents?: number } | undefined;
+  /** IANA zone for `schedule` limits; defaults to the limit's own
+   *  `timezone`, then the operator's `time.yml` setting, then system local. */
+  timezone?: string | undefined;
 }
 
 export type LimitVerdict =
@@ -90,6 +94,100 @@ function budgetRetryAfter(
     if (freed >= needed) return Math.max(0, windowMs - (now - e.t));
   }
   return windowMs;
+}
+
+// ── schedule (wall-clock windows) ─────────────────────────────────────────
+
+interface LocalParts {
+  year: number;
+  month: number;
+  day: number;
+  /** Minutes since local midnight. */
+  minutes: number;
+  second: number;
+}
+
+const dtfCache = new Map<string, Intl.DateTimeFormat>();
+
+function dtfFor(tz: string | undefined): Intl.DateTimeFormat {
+  const key = tz ?? "";
+  let f = dtfCache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    dtfCache.set(key, f);
+  }
+  return f;
+}
+
+/** Wall-clock reading of `epochMs` in `tz` (undefined = system local). */
+function localParts(tz: string | undefined, epochMs: number): LocalParts {
+  const parts = Object.fromEntries(
+    dtfFor(tz)
+      .formatToParts(epochMs)
+      .filter((p) => p.type !== "literal")
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    year: Number(parts["year"]),
+    month: Number(parts["month"]),
+    day: Number(parts["day"]),
+    minutes: Number(parts["hour"]) * 60 + Number(parts["minute"]),
+    second: Number(parts["second"]),
+  };
+}
+
+const hhmm = (s: string): number => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+
+/** Is local minute-of-day `m` inside `[start, end)`; end < start wraps midnight. */
+function inScheduleRange(m: number, start: string, end: string): boolean {
+  const s = hhmm(start);
+  const e = hhmm(end);
+  return s < e ? m >= s && m < e : m >= s || m < e;
+}
+
+/**
+ * Epoch ms of a wall-clock time `wallUtcMs` (a Date.UTC timestamp treated as
+ * local wall time) in `tz`. Fixed-point on the zone offset; three passes is
+ * exact except inside a DST transition, where it lands within the shift.
+ */
+function zonedEpochMs(tz: string | undefined, wallUtcMs: number): number {
+  let guess = wallUtcMs;
+  for (let i = 0; i < 3; i++) {
+    const p = localParts(tz, guess);
+    const shownWall = Date.UTC(p.year, p.month - 1, p.day, 0, p.minutes, p.second);
+    const diff = wallUtcMs - shownWall;
+    if (diff === 0) break;
+    guess += diff;
+  }
+  return guess;
+}
+
+/**
+ * Epoch ms when the deny range `[start, end)` containing `parts` ends.
+ * The end falls on the local date the range finishes: same day for a
+ * non-wrapping range or the morning half of a wrap, next day for the
+ * evening half.
+ */
+function scheduleEndEpoch(
+  tz: string | undefined,
+  parts: LocalParts,
+  start: string,
+  end: string,
+): number {
+  const s = hhmm(start);
+  const e = hhmm(end);
+  const nextDay = s > e && parts.minutes >= s;
+  const wall = Date.UTC(parts.year, parts.month - 1, parts.day + (nextDay ? 1 : 0), 0, e);
+  return zonedEpochMs(tz, wall);
 }
 
 function tierSatisfied(tier: TrustTier, stats: TierStats | undefined): boolean {
@@ -223,6 +321,30 @@ export class PolicyRuntime {
           };
         }
         return { kind: "allow" };
+      }
+      case "schedule": {
+        const tz = ctx.timezone ?? limit.timezone ?? operatorTimeZone();
+        let parts: LocalParts;
+        try {
+          parts = localParts(tz, now);
+        } catch {
+          // An invalid IANA name in the policy or settings fails closed.
+          return { kind: "deny", reason: "schedule: invalid timezone" };
+        }
+        const containing = limit.deny.filter(([s, e]) => inScheduleRange(parts.minutes, s, e));
+        if (containing.length === 0) return { kind: "allow" };
+        if (limit.mode === "deny") {
+          return { kind: "deny", reason: "schedule: inside denied window" };
+        }
+        let retryAfterMs = Number.POSITIVE_INFINITY;
+        for (const [s, e] of containing) {
+          retryAfterMs = Math.min(retryAfterMs, scheduleEndEpoch(tz, parts, s, e) - now);
+        }
+        return {
+          kind: "defer",
+          reason: "schedule: inside denied window",
+          retryAfterMs: Math.max(1_000, retryAfterMs),
+        };
       }
     }
   }

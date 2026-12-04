@@ -31,4 +31,5 @@ export * from "./sensitive-settings.js";
 export * from "./settings-file.js";
 export * from "./snapshot.js";
 export * from "./status.js";
+export * from "./time-settings.js";
 export * from "./types.js";

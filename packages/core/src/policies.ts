@@ -117,6 +117,31 @@ export const PolicyLimitSchema = z.discriminatedUnion("kind", [
     per: z.enum(["minute", "hour", "day"]),
     max: z.number().int().positive(),
   }),
+  /**
+   * Wall-clock windows the action may not run inside — "never during
+   * business hours", "overnight only". `deny` ranges are `"HH:MM"` 24-hour
+   * times in `timezone` (an IANA name; omitted = the operator's `time.yml`
+   * setting, then system local). A range whose start is after its end wraps
+   * midnight. `mode: "defer"` (default) waits for the window's end;
+   * `"deny"` fails closed for actions whose context expires before then.
+   */
+  z
+    .object({
+      kind: z.literal("schedule"),
+      timezone: z.string().min(1).optional(),
+      deny: z
+        .array(
+          z.tuple([
+            z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+            z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+          ]),
+        )
+        .min(1),
+      mode: z.enum(["defer", "deny"]).default("defer"),
+    })
+    .refine((o) => o.deny.every(([start, end]) => start !== end), {
+      message: "a schedule range must have distinct start and end times",
+    }),
 ]);
 export type PolicyLimit = z.infer<typeof PolicyLimitSchema>;
 

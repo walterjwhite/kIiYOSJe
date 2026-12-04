@@ -32,6 +32,12 @@ Policy  (policies/*.yml)          Effector (effectors/*.yml)
   the default for every capability introduced by this spec.
 - An **effector step** names capability + governing policy + params. The
   policy need not exist — a missing policy means denied (fail-closed).
+- A **`schedule` limit** denies wall-clock windows (`deny: [["08:00",
+  "18:00"]]`, `"HH:MM"` ranges that wrap midnight when end < start). Times
+  evaluate in the limit's `timezone`, else the operator's `time.yml`
+  setting (Settings → Time & scheduling), else system local. Violations
+  `defer` to the window's end by default; `mode: "deny"` fails closed for
+  actions whose context would be stale by then.
 
 ## Decision flow
 

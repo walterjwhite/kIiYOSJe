@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "@mind/core";
-import { displaySettingsPath, notificationsConfigPath } from "@mind/core";
+import { displaySettingsPath, notificationsConfigPath, timeSettingsPath } from "@mind/core";
 import { AdapterRegistry } from "@mind/pipeline";
 import Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
@@ -1112,6 +1112,57 @@ describe("/admin/display (display settings)", () => {
     const body = (await getRes.json()) as { showCc: boolean; preferHtmlBody: boolean };
     expect(body.showCc).toBe(false);
     expect(body.preferHtmlBody).toBe(false);
+  });
+});
+
+describe("/admin/time (operator timezone)", () => {
+  afterEach(() => {
+    try {
+      unlinkSync(timeSettingsPath());
+    } catch {
+      /* already absent */
+    }
+  });
+
+  it("defaults to system local and round-trips an IANA zone", async () => {
+    const db = openTestDb();
+    const app = buildApp(db, new AdapterRegistry());
+    const token = auth.getToken();
+
+    const getRes = await app.request("/admin/time", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(((await getRes.json()) as { timezone: string | null }).timezone).toBeNull();
+
+    const putRes = await app.request("/admin/time", {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ timezone: "America/Chicago" }),
+    });
+    expect(putRes.status).toBe(200);
+
+    const get2 = await app.request("/admin/time", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(((await get2.json()) as { timezone: string | null }).timezone).toBe("America/Chicago");
+  });
+
+  it("rejects a non-IANA timezone", async () => {
+    const db = openTestDb();
+    const app = buildApp(db, new AdapterRegistry());
+    const token = auth.getToken();
+    const res = await app.request("/admin/time", {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ timezone: "Not/AZone" }),
+    });
+    expect(res.status).toBe(400);
   });
 });
 
