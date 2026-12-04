@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mind — Policy &amp; Effectors (mockup v3)</title>
+<style>
+  :root {
+    --accent: #3b82f6;
+    --green: #3fb950;
+    --green-fill: #1a7f37;
+    --yellow: #d29922;
+    --red: #f85149;
+    --red-fill: #c0362c;
+    --purple: #a371f7;
+    --border: #30363d;
+    --surface: #161b22;
+    --row-alt: rgba(255,255,255,0.03);
+    --radius: 8px;
+    --mono: ui-monospace, "Cascadia Code", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    margin: 0; padding: 0;
+    font-size: 14px; line-height: 1.5;
+    display: flex; min-height: 100vh;
+  }
+  .mock-banner {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    font-family: var(--mono); font-size: 11px; color: var(--yellow);
+    background: rgba(13,17,23,.92); border-bottom: 1px dashed var(--yellow);
+    padding: 6px 14px; text-align: center;
+  }
+  /* left nav — like the extension's section panel */
+  nav {
+    width: 190px; flex: none; border-right: 1px solid var(--border);
+    padding: 52px 0 20px; background: #010409;
+  }
+  nav .brand { font-size: 12px; color: #8b949e; padding: 0 16px 14px; font-family: var(--mono); }
+  nav button {
+    display: block; width: 100%; text-align: left; padding: 8px 16px;
+    background: none; border: none; color: #8b949e; font: inherit; font-size: 13px;
+    cursor: pointer; border-left: 2px solid transparent;
+  }
+  nav button:hover { color: #e6edf3; }
+  nav button.on { color: #e6edf3; border-left-color: var(--accent); background: rgba(59,130,246,.08); }
+  nav .sep { height: 1px; background: var(--border); margin: 10px 8px; }
+  nav .dim { opacity: .45; cursor: default; }
+  /* main */
+  main { flex: 1; padding: 52px 36px 60px; max-width: 980px; }
+  h1 { font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .sub { color: #8b949e; margin-bottom: 22px; max-width: 72ch; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8b949e; margin: 26px 0 10px; }
+  .screen { display: none; }
+  .screen.on { display: block; }
+  .back { font-size: 12px; color: var(--accent); background: none; border: none; cursor: pointer; padding: 0; font-family: var(--mono); margin-bottom: 8px; }
+  .back:hover { text-decoration: underline; }
+  /* list rows */
+  .rows { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .row {
+    display: flex; align-items: center; gap: 14px; padding: 11px 14px;
+    border-bottom: 1px solid var(--border); cursor: pointer; background: var(--surface);
+  }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: var(--row-alt); }
+  .row .name { font-family: var(--mono); font-size: 13px; color: var(--accent); min-width: 170px; }
+  .row .desc { flex: 1; color: #8b949e; font-size: 12.5px; }
+  .row .meta { font-family: var(--mono); font-size: 11px; color: #8b949e; white-space: nowrap; }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip { font-family: var(--mono); font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--border); color: #8b949e; white-space: nowrap; }
+  .chip.on { color: var(--green); border-color: var(--green); }
+  .chip.gated { color: var(--yellow); border-color: var(--yellow); }
+  .chip.never { color: var(--red); border-color: var(--red); }
+  /* toggle */
+  .switch { width: 32px; height: 17px; border-radius: 9px; background: #30363d; position: relative; flex: none; cursor: pointer; border: none; padding: 0; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #8b949e; transition: all .15s; }
+  .switch.on { background: var(--green-fill); }
+  .switch.on::after { left: 17px; background: #fff; }
+  .switch.locked { background: #21262d; cursor: not-allowed; }
+  .switch.locked::after { left: 2px; background: #6e7681; }
+  /* detail */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 4px; font-size: 15px; font-family: var(--mono); }
+  .card .kind { font-size: 11px; color: #6e7681; font-family: var(--mono); margin-bottom: 12px; }
+  /* constraint fields */
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px; }
+  .field label { display: block; font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+  .field .ctl { display: flex; align-items: center; gap: 8px; }
+  .field input[type=number], .field input[type=text], .field select {
+    background: #0d1117; border: 1px solid var(--border); color: #e6edf3;
+    border-radius: 6px; padding: 5px 9px; font: inherit; font-size: 13px; width: 110px;
+  }
+  .field input:disabled, .field select:disabled { opacity: .35; }
+  .field .unit { font-size: 12px; color: #8b949e; }
+  .fields.disabled-look .field input, .fields.disabled-look .field select { opacity: .35; }
+  /* limit rows + trust tiers */
+  .limit-rows { display: flex; flex-direction: column; gap: 6px; }
+  .limit-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .limit-row select, .limit-row input {
+    background: #0d1117; border: 1px solid var(--border); color: #e6edf3;
+    border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12.5px;
+  }
+  .limit-row input { width: 90px; }
+  .limit-row input:disabled, .limit-row select:disabled { opacity: .35; }
+  .limit-row .unit { font-size: 12px; color: #8b949e; min-width: 86px; }
+  .limit-row .x { color: #6e7681; cursor: pointer; padding: 0 4px; }
+  .limit-row .x:hover { color: var(--red); }
+  .add-row { font-size: 12px; color: var(--accent); background: none; border: 1px dashed var(--border); border-radius: 6px; padding: 5px 12px; cursor: pointer; margin-top: 6px; }
+  .tiers { display: flex; flex-direction: column; gap: 0; margin-top: 4px; }
+  .tier { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px; font-size: 13px; }
+  .tier .tname { font-family: var(--mono); font-size: 12px; color: var(--accent); min-width: 52px; }
+  .tier .tcond { flex: 1; color: #c9d1d9; font-size: 12.5px; }
+  .tier .tlim { font-family: var(--mono); font-size: 12px; color: var(--yellow); }
+  .tier .tsuggest { font-size: 10.5px; font-family: var(--mono); color: var(--green); border: 1px solid var(--green); border-radius: 9px; padding: 0 7px; white-space: nowrap; }
+  .tier.current { border-color: var(--green); }
+  .scope-note { font-size: 11.5px; color: #8b949e; font-family: var(--mono); }
+  .toggle-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .toggle-row .lbl { font-weight: 600; }
+  .toggle-row .help { font-size: 12px; color: #8b949e; }
+  /* used-by */
+  .usedby { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .usedby .u { font-family: var(--mono); font-size: 12px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 12px; color: #c9d1d9; }
+  /* effector composition */
+  .steps { margin: 10px 0 0; padding: 0; list-style: none; }
+  .steps li { display: flex; align-items: baseline; gap: 10px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px; font-size: 13px; }
+  .steps li .cap-chip { font-family: var(--mono); font-size: 11px; color: var(--accent); flex: none; width: 190px; }
+  .steps li .pol { font-family: var(--mono); font-size: 10.5px; color: #8b949e; }
+  .steps li .verdict { margin-left: auto; font-family: var(--mono); font-size: 11px; flex: none; }
+  .v-ok { color: var(--green); } .v-gate { color: var(--yellow); } .v-deny { color: var(--red); }
+  .steps li.blocked-step { opacity: .55; }
+  .steps li.blocked-step .cap-chip { text-decoration: line-through; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv dt { color: #8b949e; } .kv dd { margin: 0; }
+  .note { font-size: 12px; color: #8b949e; border-left: 3px solid var(--accent); padding: 6px 12px; margin-top: 14px; }
+  code { font-family: var(--mono); font-size: 12px; background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); margin-right: 4px; white-space: nowrap; }
+  .pill.ext { color: var(--accent); border-color: var(--accent); }
+  .pill.sec { color: var(--red); border-color: var(--red); }
+  .pill.fin { color: var(--yellow); border-color: var(--yellow); }
+  .pill.irr { color: var(--red); border-color: var(--red); }
+</style>
+</head>
+<body>
+  <div class="mock-banner">MOCKUP v3 — Policy and Effectors are separate lists with detail screens, like Directions/Learnings. Policies = constraints on action classes; Effectors = reusable action recipes; Directions bind them.</div>
+
+  <nav>
+    <div class="brand">◈ mind</div>
+    <button data-go="policies" class="on">Policy</button>
+    <button data-go="effectors">Effectors</button>
+    <div class="sep"></div>
+    <button class="dim" title="unchanged — lives in the Directions panel">Directions ↗</button>
+    <button class="dim" title="unchanged">Learnings ↗</button>
+    <button class="dim" title="unchanged">Settings ↗</button>
+  </nav>
+
+  <main>
+
+  <!-- ══════════ POLICY LIST ══════════ -->
+  <section class="screen on" id="policies">
+    <h1><span class="dot"></span> Policy</h1>
+    <p class="sub">Constraints on classes of action — the "how far" half of authority. A policy can be on, off, or on-with-limits; Directions and Effectors reference them. Everything resolves to YAML.</p>
+    <div class="rows">
+      <div class="row" data-go="policy-comms"><span class="name">comms-send</span><span class="desc">Outbound replies via adapters</span><span class="chips"><span class="chip on">on</span><span class="chip">4 directions</span></span></div>
+      <div class="row" data-go="policy-ghwrite"><span class="name">github-write</span><span class="desc">PR comments, review requests, labels</span><span class="chips"><span class="chip gated">on · 20/hr · always approve</span><span class="chip">2 effectors</span></span></div>
+      <div class="row" data-go="policy-ghmerge"><span class="name">github-merge</span><span class="desc">Merge, close, approve — irreversible class</span><span class="chips"><span class="chip never">never</span><span class="chip">0 bound</span></span></div>
+      <div class="row" data-go="policy-agentrun"><span class="name">agent-run</span><span class="desc">Model/agent calls — token &amp; time budgeted</span><span class="chips"><span class="chip gated">on · 500k tok/day · tier 3</span><span class="chip">3 effectors</span></span></div>
+      <div class="row" data-go="policy-fs"><span class="name">fs-workspace</span><span class="desc">Workspace file read; write requires approval</span><span class="chips"><span class="chip gated">read on · write gated</span><span class="chip">2 effectors</span></span></div>
+      <div class="row" data-go="policy-webhook"><span class="name">webhook-post</span><span class="desc">POST to allowlisted endpoints (Teams, status)</span><span class="chips"><span class="chip gated">on · 2 hosts</span><span class="chip">1 effector</span></span></div>
+    </div>
+    <div class="note">A policy answers "may this class of action happen, how often, and does it need me?" It is not tied to any one signal type — that's what Directions are for.</div>
+  </section>
+
+  <!-- ══════════ POLICY DETAIL ══════════ -->
+  <section class="screen" id="policy-detail">
+    <button class="back" data-go="policies">← Policy</button>
+    <h1><span class="dot"></span> <span id="pd-name">agent-run</span></h1>
+    <p class="sub">Spawning model or agent calls on your behalf — the budgeted middle of the autonomy ladder.</p>
+
+    <div class="card">
+      <div class="toggle-row">
+        <button class="switch on" id="pd-toggle"></button>
+        <div><span class="lbl">Enabled</span><br><span class="help">Off = fail-closed. No agent call starts; in-flight ones finish.</span></div>
+      </div>
+
+      <h2 style="margin-top:0">Limits <span style="text-transform:none;color:#6e7681">(closed set of typed shapes — rate, budget, concurrency, approval, scope — not a policy language)</span></h2>
+      <div class="limit-rows" id="pd-fields">
+        <div class="limit-row">
+          <select><option>rate</option><option>budget</option><option>concurrency</option><option>approval above</option><option>scope</option></select>
+          <input type="number" value="500000"><span class="unit">tokens / day</span><span class="x">×</span>
+        </div>
+        <div class="limit-row">
+          <select><option>rate</option><option>budget</option><option>concurrency</option><option selected>approval above</option><option>scope</option></select>
+          <input type="number" value="100000"><span class="unit">tokens / call</span><span class="x">×</span>
+        </div>
+        <div class="limit-row">
+          <select><option>rate</option><option>budget</option><option selected>concurrency</option><option>approval above</option><option>scope</option></select>
+          <input type="number" value="2"><span class="unit">parallel runs</span><span class="x">×</span>
+        </div>
+        <div class="limit-row">
+          <select><option>rate</option><option>budget</option><option>concurrency</option><option>approval above</option><option selected>scope</option></select>
+          <input type="text" value="per repo: 20/day"><span class="unit">per target</span><span class="x">×</span>
+        </div>
+        <button class="add-row">+ add limit</button>
+      </div>
+
+      <h2>Trust tiers <span style="text-transform:none;color:#6e7681">(optional ramp — limits relax as the record earns it; promotion is yours or suggested)</span></h2>
+      <div class="tiers">
+        <div class="tier current">
+          <span class="tname">tier 3</span>
+          <span class="tcond">current — after 100 approved runs, override rate &lt; 5%</span>
+          <span class="tlim">500k tok/day · auto under caps</span>
+        </div>
+        <div class="tier">
+          <span class="tname">tier 2</span>
+          <span class="tcond">after 20 approved runs, override rate &lt; 10%</span>
+          <span class="tlim">100k tok/day · propose large calls</span>
+          <span class="tsuggest">suggested by learning loop</span>
+        </div>
+        <div class="tier">
+          <span class="tname">tier 1</span>
+          <span class="tcond">initial — no track record</span>
+          <span class="tlim">10k tok/day · always propose</span>
+        </div>
+      </div>
+      <p style="color:#8b949e;font-size:12px;margin:12px 0 0">
+        Tiers make "earn autonomy" mechanical: the same evidence the learning loop already collects
+        (approvals, overrides, coverage) can <em>suggest</em> a promotion; you confirm it, and the YAML
+        diff records when trust changed. Windowed rates reuse the provider <code>rate-limits.ts</code>
+        machinery — same window/reset semantics, different source. Promotion is always yours to confirm;
+        <strong>demotion is automatic</strong> — a guard trip, override spike, or denial burst drops the
+        effective tier without asking (the YAML records granted trust; runtime records current).
+      </p>
+
+      <h2>policies/agent-run.yml <span style="text-transform:none;color:#6e7681">— what this screen edits</span></h2>
+      <pre style="font-family:var(--mono);font-size:12px;background:#010409;border:1px solid var(--border);border-radius:6px;padding:12px 14px;overflow-x:auto;margin:0">name: agent-run
+governs: agent:run
+enabled: true
+limits:
+  - budget: { unit: tokens, per: day, max: 500000 }
+  - concurrency: 2
+  - approvalAbove: { tokens: 100000 }
+  - scope: { per: repo, max: 20, per: day }
+tiers:
+  - after: { approvedActions: 20, overrideRateBelow: 0.10 }
+    limits: [{ budget: { unit: tokens, per: day, max: 100000 } }]
+  - after: { approvedActions: 100, overrideRateBelow: 0.05 }
+    limits: [{ budget: { unit: tokens, per: day, max: 500000 } }]</pre>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:13px">Used by</h3>
+      <div class="usedby">
+        <span class="u">effector: review-request</span>
+        <span class="u">effector: status-draft</span>
+        <span class="u">effector: triage-suggest</span>
+      </div>
+      <h3 style="font-size:13px;margin-top:16px">Recent decisions</h3>
+      <table>
+        <tr><th>When</th><th>Action</th><th>Decision</th></tr>
+        <tr><td style="font-family:var(--mono);font-size:12px">06:12</td><td>review-request on PR #318</td><td class="v-gate" style="font-family:var(--mono);font-size:12px">proposed → awaiting you</td></tr>
+        <tr><td style="font-family:var(--mono);font-size:12px">05:48</td><td>status-draft for vendor thread</td><td style="font-family:var(--mono);font-size:12px">allowed · 41k tokens</td></tr>
+        <tr><td style="font-family:var(--mono);font-size:12px">05:31</td><td>triage-suggest batch (12 signals)</td><td class="v-deny" style="font-family:var(--mono);font-size:12px">denied · over daily budget</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══════════ EFFECTORS LIST ══════════ -->
+  <section class="screen" id="effectors">
+    <h1><span class="dot"></span> Effectors</h1>
+    <p class="sub">Reusable action recipes — what a matched signal can <em>do</em>. An effector declares the policies it needs; Directions bind it. Same YAML-file philosophy as Directions and Learnings.</p>
+    <div class="rows">
+      <div class="row" data-go="eff-review"><span class="name">review-request</span><span class="desc">Read a PR, draft a review, post it — never merges</span><span class="chips"><span class="chip">needs: net-read, agent-run, gh-write</span><span class="chip">2 directions</span></span></div>
+      <div class="row" data-go="eff-ack"><span class="name">ack-reply</span><span class="desc">Drafted acknowledgement through the adapter</span><span class="chips"><span class="chip">needs: comms-send</span><span class="chip">5 directions</span></span></div>
+      <div class="row" data-go="eff-status"><span class="name">status-post</span><span class="desc">Summarize linked signals, POST to Teams/status webhook</span><span class="chips"><span class="chip">needs: agent-run, webhook</span><span class="chip">1 direction</span></span></div>
+      <div class="row" data-go="eff-hold"><span class="name">schedule-hold</span><span class="desc">Propose a calendar hold for a deadline signal</span><span class="chips"><span class="chip">needs: fs-read, comms-send</span><span class="chip">1 direction</span></span></div>
+    </div>
+    <div class="note">An effector is shared infrastructure: fixing <code>review-request</code>'s prompt fixes it for every Direction bound to it. Its capability needs are checked against the Policies — the effector asks, the policy decides.</div>
+  </section>
+
+  <!-- ══════════ EFFECTOR DETAIL ══════════ -->
+  <section class="screen" id="eff-detail">
+    <button class="back" data-go="effectors">← Effectors</button>
+    <h1><span class="dot"></span> review-request</h1>
+    <p class="sub">On a PR-review signal: read the diff, draft a review comment, post it as a review — request changes or comment, never approve/merge.</p>
+
+    <div class="card">
+      <h3 style="font-size:13px">Parameters</h3>
+      <div class="kv" style="margin-top:8px">
+        <dt>repo</dt><dd><code>{{signal.prRepo}}</code> — from the signal, not configurable</dd>
+        <dt>reviewers</dt><dd><code>{{direction.guidance}}</code> — optional override list</dd>
+        <dt>body template</dt><dd><code>prompts/review-request.md</code></dd>
+        <dt>max diff lines</dt><dd>400 — larger PRs degrade to comment-only</dd>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:13px">Composition — each step checked against a Policy</h3>
+      <ul class="steps">
+        <li><span class="cap-chip">net:read:github</span><span class="pol">policy: github-read</span> fetch diff + checks <span class="verdict v-ok">allowed</span></li>
+        <li><span class="cap-chip">fs:read:workspace</span><span class="pol">policy: fs-workspace</span> linked goal/thread context <span class="verdict v-ok">allowed</span></li>
+        <li><span class="cap-chip">agent:run</span><span class="pol">policy: agent-run</span> draft review (budgeted) <span class="verdict v-gate">approval &gt; 100k tok</span></li>
+        <li><span class="cap-chip">net:write:github</span><span class="pol">policy: github-write</span> post review / request changes <span class="verdict v-gate">always approve (policy)</span></li>
+        <li class="blocked-step"><span class="cap-chip">net:write:github:merge</span><span class="pol">policy: github-merge</span> merge or approve <span class="verdict v-deny">never — policy off</span></li>
+      </ul>
+      <p style="color:#8b949e;font-size:12px;margin:12px 0 0">
+        At <code>autonomy: draft</code> the whole composition lands in the Queue as one proposed action with
+        this trace attached — you approve once, not per step. Denials emit
+        <code>action.capability_denied</code> events like <code>action.send_refused</code> today.
+      </p>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:13px">Bound by</h3>
+      <div class="usedby">
+        <span class="u">direction: pr-pings <span class="pill ext">external-comms</span></span>
+        <span class="u">direction: dependabot-pings</span>
+      </div>
+      <p style="color:#8b949e;font-size:12px;margin:10px 0 0">
+        Impact tags on the <em>binding Direction</em> clamp further: <code>external-comms</code> on pr-pings
+        means the posted review is treated as external communication. The effector itself is impact-agnostic —
+        context comes from whoever bound it.
+      </p>
+    </div>
+  </section>
+
+  </main>
+
+<script>
+  const nav = document.querySelectorAll('nav button[data-go]');
+  const rows = document.querySelectorAll('[data-go]:not(nav button)');
+  const screens = {
+    policies: 'policies', effectors: 'effectors',
+    'policy-detail': 'policy-detail', 'eff-detail': 'eff-detail'
+  };
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+    nav.forEach(b => b.classList.toggle('on', b.dataset.go === id || (id.startsWith('policy') && b.dataset.go === 'policies') || (id.startsWith('eff-') && b.dataset.go === 'effectors')));
+    window.scrollTo(0, 0);
+  }
+  nav.forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+  rows.forEach(r => r.addEventListener('click', () => show(r.dataset.go)));
+  // policy detail: demo the toggle dimming its constraint fields
+  const t = document.getElementById('pd-toggle'), f = document.getElementById('pd-fields');
+  t.addEventListener('click', () => {
+    t.classList.toggle('on');
+    f.classList.toggle('disabled-look', !t.classList.contains('on'));
+    f.querySelectorAll('input,select').forEach(i => i.disabled = !t.classList.contains('on'));
+  });
+  // seed policy detail per-row (tiny demo: all policy rows open same detail shape)
+  document.querySelectorAll('.row[data-go^="policy-"]').forEach(r => r.addEventListener('click', () => {
+    document.getElementById('pd-name').textContent = r.querySelector('.name').textContent;
+  }));
+  show('policies');
+</script>
+</body>
+</html>
