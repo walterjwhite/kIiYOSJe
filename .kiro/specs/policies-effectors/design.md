@@ -81,9 +81,11 @@ Rules:
 
 Open questions carried from the mockup discussion:
 
-1. **Device scope for effectors.** `send` scope covers comms. Agentic
-   execution probably wants an `act` scope so a paired device can approve
-   comms but not trigger agent runs. Decide before the routes land.
+1. **Device scope for effectors — DECIDED: `act`.** A paired device may
+   hold `send` (approve comms) without `act` (trigger effectors), so a
+   phone can approve replies but not kick off agent runs. `act` is in
+   `DEVICE_SCOPES` but in no default set; effector execution routes map to
+   it when they land.
 2. **agent:run budget accounting.** Per-policy daily token budget needs a
    counter — reuse the rate-limits window machinery or a simple
    `policy_usage` table. Table = new migration; windows = no schema change.
