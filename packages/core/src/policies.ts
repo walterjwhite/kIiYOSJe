@@ -63,6 +63,21 @@ export const ImpactTagSchema = z.enum(IMPACT_TAGS);
 export type ImpactTag = z.infer<typeof ImpactTagSchema>;
 
 /**
+ * Effort — how thoroughly an action may spend (model tier, tokens, steps).
+ * A request on a Direction or effector step; a policy's `maxEffort` is the
+ * ceiling. Effective effort is min(request, ceiling) under tighten-only
+ * precedence. Inert until the runner maps it to concrete knobs.
+ */
+export const EFFORT_LEVELS = ["low", "medium", "high"] as const;
+export const EffortSchema = z.enum(EFFORT_LEVELS);
+export type Effort = z.infer<typeof EffortSchema>;
+
+/** Rank for min() comparisons: low=0, medium=1, high=2. */
+export function effortRank(effort: Effort): number {
+  return EFFORT_LEVELS.indexOf(effort);
+}
+
+/**
  * The autonomy ceiling an impact tag imposes on its Direction. Every tag
  * caps effective autonomy at `draft` — nothing tagged is ever auto-sent.
  * `irreversible` additionally makes irreversible-class capabilities
@@ -191,6 +206,8 @@ export const PolicySchema = z.object({
    * the existing comms gates and can only tighten them.
    */
   enabled: z.boolean().default(false),
+  /** Ceiling on the effort its capability may spend; requests clamp down. */
+  maxEffort: EffortSchema.optional(),
   limits: z.array(PolicyLimitSchema).default([]),
   tiers: z.array(TrustTierSchema).optional(),
 });

@@ -26,6 +26,10 @@ hard limits).
       system local, `defer`-to-window-end default with `mode: "deny"`
       opt-out, invalid zone fails closed. `GET/PUT /admin/time` +
       Settings → Time & scheduling for the operator zone.
+- [x] 2b. `effort`/`maxEffort` schema fields (inert): `EffortSchema`
+      (`low|medium|high`), `effort` on DirectionConfig, `maxEffort` on
+      Policy. Req 6 specifies the clamp, the single effort→knobs mapping,
+      and comms-draft metering.
 - [ ] 3. Tier evaluator: closed condition vocabulary, highest-satisfied-tier
       wins, auto-demotion triggers (guard trip, override spike, denial burst),
       `policy.tier_suggested` / `policy.tier_demoted` / `policy.tier_changed`
@@ -34,6 +38,13 @@ hard limits).
       `checkCapability(capability, policyName, context)` → allow / propose /
       deny + reason. Existing comms actions declare `comms:send` and flow
       through it; `action.capability_denied` events mirror `send_refused`.
+- [ ] 4a. Effort resolution in `checkCapability`: `min(request, maxEffort)`
+      clamp with layer-attributed verdict; one `effort → knobs` map
+      (model tier, `maxTokens`, step budget) the runner consumes. `low`
+      never silently upgrades model tier — defer/deny instead.
+- [ ] 4b. Comms-draft metering: draft-phase model calls commit token usage
+      to `agent:run` counters with no capability verdict (propose step,
+      not an effect).
 
 ## Effectors
 

@@ -17,7 +17,9 @@ versions while the project is `0.x`).
   `effectors/*.yml` (reusable step recipes bound only through Directions).
   Directions gain optional `impact` tags (operator-declared ceilings; every
   tag caps autonomy at draft, `irreversible` makes irreversible-class
-  capabilities unreachable) and `effectors` bindings. `checkCapability`
+  capabilities unreachable) and `effectors` bindings, plus inert `effort`
+  (Direction request) / `maxEffort` (policy ceiling) fields for the
+  effort-allocation axis. `checkCapability`
   beside `decide.ts` is the single decision point: tighten-only precedence
   (direction → policy → effector), fail-closed on missing/disabled policy,
   layer-attributed verdicts. Store reloads at startup and SIGHUP.

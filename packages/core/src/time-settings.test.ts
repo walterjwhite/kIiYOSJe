@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_TIME_SETTINGS,
   operatorTimeZone,
-  timeSettings,
   TimeSettingsSchema,
+  timeSettings,
   writeTimeSettings,
 } from "./time-settings.js";
 

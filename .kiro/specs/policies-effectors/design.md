@@ -6,19 +6,20 @@
 Direction (existing, extended)
   ├── effectors: [review-request, ack-reply]   NEW — binding list
   ├── impact: [external-comms]                  NEW — ceilings
+  ├── effort: low                               NEW — request, clamped
   └── posture / autonomy / confidenceMin / guards (unchanged)
 
 Policy  (policies/*.yml)          Effector (effectors/*.yml)
   name: github-write                name: review-request
   governs: net:write:github         params: { reviewers?, maxDiffLines }
   enabled: true                     steps:
-  limits:                             - capability: net:read:github
-    - rate: {per: hour, max: 20}         policy: github-read
-    - approvalAbove: {count: 1}          params: { pr: "{{signal.pr}}" }
-  tiers:                            - capability: agent:run
-    - after: {approvedActions: 20}        policy: agent-run
-      limits: [ ... ]                 - capability: net:write:github
-                                        policy: github-write
+  maxEffort: medium                   - capability: net:read:github
+  limits:                               policy: github-read
+    - rate: {per: hour, max: 20}         params: { pr: "{{signal.pr}}" }
+    - approvalAbove: {count: 1}        - capability: agent:run
+  tiers:                                policy: agent-run
+    - after: {approvedActions: 20}      - capability: net:write:github
+      limits: [ ... ]                     policy: github-write
                                       - capability: net:write:github:merge
                                         policy: github-merge   # never enabled
 ```
@@ -38,6 +39,14 @@ Policy  (policies/*.yml)          Effector (effectors/*.yml)
   setting (Settings → Time & scheduling), else system local. Violations
   `defer` to the window's end by default; `mode: "deny"` fails closed for
   actions whose context would be stale by then.
+- **Effort** is the third axis after authority and quantity: `low` /
+  `medium` / `high`, requested on a Direction (`effort:`) or effector step
+  param, capped by the governing policy's `maxEffort`. Effective effort is
+  `min(request, ceiling)` — a request can only spend less. The enum maps
+  to concrete knobs (model tier, `maxTokens`, step budget) in exactly one
+  place at run time; `low` never silently upgrades to a stronger model.
+  Comms drafting _meters_ `agent:run` usage without a verdict — drafting
+  is the propose step, and gating it would fail-close the core loop.
 
 ## Decision flow
 

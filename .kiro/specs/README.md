@@ -4,7 +4,7 @@ The build record: one folder per spec, with requirements, design where it was
 needed, and a task list. Checked boxes are shipped code; an unchecked box is
 either deferred with a reason in the list or not started.
 
-31 specs, 283 tasks checked, 118 open. Regenerate this
+31 specs, 284 tasks checked, 120 open. Regenerate this
 page with `node scripts/spec-index.mjs`.
 
 - `adapter-packs` — in progress, 10 checked, 2 open
@@ -29,7 +29,7 @@ page with `node scripts/spec-index.mjs`.
 - `learnings-files` — in progress, 13 checked, 3 open
 - `map-and-queue` — complete, 8 checked, 0 open
 - `operations` — in progress, 6 checked, 5 open
-- `policies-effectors` — in progress, 6 checked, 14 open
+- `policies-effectors` — in progress, 7 checked, 16 open
 - `pr-resolution` — in progress, 12 checked, 1 open
 - `review-queue-extension` — in progress, 30 checked, 6 open
 - `safety-send-gating` — in progress, 7 checked, 3 open

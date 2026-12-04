@@ -114,7 +114,31 @@ Effectors list/detail as extension panels, Directions unchanged.
    autonomy per a documented table (for example `external-comms` caps at
    draft+approve).
 
-## Requirement 6 — One decision point, one audit trail
+## Requirement 6 — Effort is a bounded request, not a vibe
+
+Authority (may it happen) and quantity (how much over time) are not the
+whole story: an action also has an _effort_ — which model tier, how many
+tokens per call, how many steps. "This signal is routine, spend less on it"
+is a first-class operator control.
+
+1. `effort` SHALL be a closed enum (`low`, `medium`, `high`) requestable
+   on a Direction binding and on effector step params. It SHALL map to
+   concrete knobs in exactly one place (model tier, `maxTokens`, step
+   budget) — never scattered through callers.
+2. A policy MAY declare `maxEffort` — the ceiling for its capability.
+   Effective effort SHALL be `min(request, ceiling)` under the same
+   tighten-only precedence as every other layer, and a clamp SHALL name
+   the deciding layer in the verdict.
+3. `low` effort SHALL mean the cheapest configured model tier and tight
+   token/step budgets; it SHALL NOT silently fall back to a stronger
+   model when the cheap tier is unavailable — the call is deferred or
+   denied instead.
+4. Comms drafting SHALL _meter_ usage against `agent:run` budget counters
+   (commit without a verdict) so per-signal token burn is measured even
+   though drafting itself is not capability-gated — drafting is the
+   propose step, gating it would fail-close the core loop.
+
+## Requirement 7 — One decision point, one audit trail
 
 1. Capability checks SHALL happen in one place beside `decide.ts`, for every
    action kind — existing comms actions declare `comms:send` and are checked
@@ -135,7 +159,7 @@ Effectors list/detail as extension panels, Directions unchanged.
 6. Whether effector execution needs a new device scope (alongside `send`) is
    an open design question — recorded in `design.md`, decided before build.
 
-## Requirement 7 — UI is list/detail, consistent with existing panels
+## Requirement 8 — UI is list/detail, consistent with existing panels
 
 1. The extension SHALL gain Policy and Effectors panels following the
    Directions/Learnings pattern: list rows → detail screen.
@@ -148,7 +172,7 @@ Effectors list/detail as extension panels, Directions unchanged.
 4. All edits SHALL write the YAML files — the screens never own a parallel
    store.
 
-## Requirement 8 — Explicit non-goals
+## Requirement 9 — Explicit non-goals
 
 1. No arbitrary policy language, no CEL/Rego/Opa-style engine — the closed
    limit set is the product.

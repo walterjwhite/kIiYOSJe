@@ -72,6 +72,14 @@ describe("PolicySchema", () => {
     ).toThrow();
   });
 
+  it("accepts maxEffort and rejects unknown levels", () => {
+    const p = PolicySchema.parse({ name: "p", governs: "agent:run", maxEffort: "medium" });
+    expect(p.maxEffort).toBe("medium");
+    expect(() =>
+      PolicySchema.parse({ name: "p", governs: "agent:run", maxEffort: "extreme" }),
+    ).toThrow();
+  });
+
   it("rejects a tier with no conditions", () => {
     expect(() =>
       PolicySchema.parse({
@@ -126,9 +134,15 @@ describe("DirectionConfigSchema impact/effectors", () => {
       ...baseDirection,
       impact: ["external-comms", "irreversible"],
       effectors: ["review-request"],
+      effort: "low",
     });
     expect(d.impact).toEqual(["external-comms", "irreversible"]);
     expect(d.effectors).toEqual(["review-request"]);
+    expect(d.effort).toBe("low");
+  });
+
+  it("rejects an unknown effort level", () => {
+    expect(() => DirectionConfigSchema.parse({ ...baseDirection, effort: "max" })).toThrow();
   });
 
   it("rejects an unknown impact tag", () => {

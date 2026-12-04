@@ -3,7 +3,7 @@
  */
 
 import { z } from "zod";
-import { IMPACT_TAGS, ImpactTagSchema } from "./policies.js";
+import { EffortSchema, IMPACT_TAGS, ImpactTagSchema } from "./policies.js";
 
 /** A malformed request or config value; the server reports it as 400. */
 export class ValidationError extends Error {
@@ -121,6 +121,10 @@ export const DirectionConfigSchema = z.preprocess(
     // Effector ids this Direction may run. Bound only through here — no
     // route, signal, or adapter invokes an effector directly.
     effectors: z.array(z.string().min(1)).max(10).optional(),
+    // Effort this Direction requests for its actions (policies-effectors
+    // spec). A request, not a grant: the governing policy's `maxEffort`
+    // ceiling clamps it down. Inert until the runner maps it to knobs.
+    effort: EffortSchema.optional(),
   }),
 );
 
