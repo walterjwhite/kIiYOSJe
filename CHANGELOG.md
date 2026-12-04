@@ -9,6 +9,33 @@ versions while the project is `0.x`).
 
 ### Added
 
+- Policies and effectors groundwork (#108, spec `.kiro/specs/policies-effectors`):
+  the capability vocabulary (`comms:send`, `net:*:github`, `fs:*:workspace`,
+  `agent:run`, `effector:webhook`) and YAML schemas for `policies/*.yml`
+  (enabled flag, closed limit shapes — rate, budget, concurrency,
+  approvalAbove, scope — and evidence-gated trust tiers) and
+  `effectors/*.yml` (reusable step recipes bound only through Directions).
+  Directions gain optional `impact` tags (operator-declared ceilings; every
+  tag caps autonomy at draft, `irreversible` makes irreversible-class
+  capabilities unreachable) and `effectors` bindings, plus inert `effort`
+  (Direction request) / `maxEffort` (policy ceiling) fields for the
+  effort-allocation axis. `checkCapability`
+  beside `decide.ts` is the single decision point: tighten-only precedence
+  (direction → policy → effector), fail-closed on missing/disabled policy,
+  layer-attributed verdicts. Store reloads at startup and SIGHUP.
+- `GET/PUT /policies` and `GET/PUT /effectors` admin routes write the YAML
+  files under `configDir()` (validated, comments preserved, `settings`
+  device scope for writes), and the extension gains Policies and Effectors
+  sidebar panels — list → detail with an enabled toggle, YAML view/edit,
+  and open-file. Comms gates are unchanged; effector execution and the
+  decision-path wiring are follow-up work.
+- `schedule` policy limit: wall-clock `deny` windows of `"HH:MM"` ranges
+  (midnight-wrapping) evaluated in an IANA timezone — the limit's own
+  `timezone`, else the new operator setting `GET/PUT /admin/time`
+  (`time.yml`, Settings → Time & scheduling), else system local.
+  Violations defer to the window's end by default; `mode: "deny"` fails
+  closed. An invalid timezone denies rather than evaluating wrongly.
+
 - Adaptive provider rate limits (#102): a static per-provider requests-per-minute/day
   table covers every provider (the only source for Google, which sends no quota
   headers); OpenAI-compatible providers that do send `x-ratelimit-*` headers

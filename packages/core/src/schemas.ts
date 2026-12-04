@@ -3,6 +3,7 @@
  */
 
 import { z } from "zod";
+import { EffortSchema, IMPACT_TAGS, ImpactTagSchema } from "./policies.js";
 
 /** A malformed request or config value; the server reports it as 400. */
 export class ValidationError extends Error {
@@ -113,6 +114,17 @@ export const DirectionConfigSchema = z.preprocess(
       .optional(),
     // Read from the file when a pull request or issue closes; see ResolveRuleSchema.
     resolve: z.array(ResolveRuleSchema).max(10).optional(),
+    // Operator-declared stakes ceilings (policies-effectors spec). The
+    // classifier never sets these; every tag caps autonomy at draft and
+    // `irreversible` makes irreversible capabilities unreachable.
+    impact: z.array(ImpactTagSchema).max(IMPACT_TAGS.length).optional(),
+    // Effector ids this Direction may run. Bound only through here — no
+    // route, signal, or adapter invokes an effector directly.
+    effectors: z.array(z.string().min(1)).max(10).optional(),
+    // Effort this Direction requests for its actions (policies-effectors
+    // spec). A request, not a grant: the governing policy's `maxEffort`
+    // ceiling clamps it down. Inert until the runner maps it to knobs.
+    effort: EffortSchema.optional(),
   }),
 );
 

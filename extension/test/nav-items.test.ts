@@ -13,6 +13,8 @@ describe("nav structure", () => {
       "signals",
       "directions",
       "learnings",
+      "policies",
+      "effectors",
       "activity",
       "analytics",
       "journal",

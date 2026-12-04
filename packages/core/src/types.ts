@@ -3,6 +3,7 @@
  * Plain TypeScript — no runtime dependencies.
  */
 
+import type { ImpactTag } from "./policies.js";
 import type { ResolveRule } from "./schemas.js";
 
 // ── Enums ────────────────────────────────────────────────────────────────────
@@ -287,4 +288,12 @@ export interface DirectionConfig {
   signalActions?: SignalAction[] | undefined;
   /** What to do when a pull request or issue closes, or when an email is absorbed. Validated by ResolveRuleSchema. */
   resolve?: ResolveRule[] | undefined;
+  /**
+   * Operator-declared stakes ceilings (policies-effectors spec). Every tag
+   * caps effective autonomy at `draft`; `irreversible` also makes
+   * irreversible-class capabilities unreachable. Never set by the classifier.
+   */
+  impact?: ImpactTag[] | undefined;
+  /** Effector ids this Direction may run, bound only through the Direction. */
+  effectors?: string[] | undefined;
 }

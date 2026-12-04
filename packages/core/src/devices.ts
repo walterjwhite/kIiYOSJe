@@ -27,11 +27,13 @@ import { z } from "zod";
  *   send      approve or discard a drafted reply, edit a draft
  *   render    audio summary (the one route that asks for more than plain read)
  *   settings  change admin settings, Directions, goal links, queue order
+ *   act       trigger agentic effectors (reviews, posts, agent runs) — the
+ *             non-comms counterpart of `send`; comms approval stays `send`
  *
  * Device management (`/devices*`) is never available to a device token, so a
  * stolen phone cannot revoke or re-scope the editor; only the master token can.
  */
-export const DEVICE_SCOPES = ["read", "capture", "send", "render", "settings"] as const;
+export const DEVICE_SCOPES = ["read", "capture", "send", "render", "settings", "act"] as const;
 export type DeviceScope = (typeof DEVICE_SCOPES)[number];
 export const DeviceScopeSchema = z.enum(DEVICE_SCOPES);
 
@@ -223,6 +225,8 @@ export function deviceAccess(method: string, rawPath: string): DeviceAccess {
     (m === "PUT" || m === "PATCH" || m === "DELETE") &&
     (path.startsWith("/admin/") ||
       path.startsWith("/directions") ||
+      path.startsWith("/policies") ||
+      path.startsWith("/effectors") ||
       path.startsWith("/signals/") ||
       path.startsWith("/queue/") ||
       path.startsWith("/proposals"))

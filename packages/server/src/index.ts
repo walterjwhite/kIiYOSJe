@@ -21,6 +21,7 @@ import {
   ingest,
   loadDirections,
   recoverInterruptedSends,
+  reloadPolicyStore,
   startActivityJob,
   startBackupJob,
   startConversationExpiry,
@@ -73,10 +74,14 @@ export async function startServer(): Promise<void> {
 
   const dRoot = ensureDirectionsRoot();
   loadDirections(db, dRoot);
+  // Policies/effectors are read lazily by the capability check; load once at
+  // startup so parse problems surface in the log before the first signal.
+  reloadPolicyStore();
 
   process.on("SIGHUP", () => {
     logger.info("SIGHUP: reloading directions");
     loadDirections(db, dRoot);
+    reloadPolicyStore();
   });
 
   const adapters = new AdapterRegistry();

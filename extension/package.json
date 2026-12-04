@@ -47,6 +47,14 @@
         "title": "mind: Open Learnings"
       },
       {
+        "command": "mind.policies",
+        "title": "mind: Open Policies"
+      },
+      {
+        "command": "mind.effectors",
+        "title": "mind: Open Effectors"
+      },
+      {
         "command": "mind.activity",
         "title": "mind: Open Activity"
       },

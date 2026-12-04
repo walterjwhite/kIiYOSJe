@@ -155,6 +155,7 @@ const SETTINGS_TABS = [
   { id: "triage", label: "Triage" },
   { id: "model", label: "Model" },
   { id: "safety", label: "Safety" },
+  { id: "time", label: "Time & scheduling" },
   { id: "display", label: "Display & sound" },
 ] as const;
 
@@ -264,6 +265,11 @@ const SETTINGS_SCRIPT = `
   var link = document.getElementById('save-threshold');
   if (link) link.addEventListener('click', function () {
     post({ command: 'saveThreshold', threshold: Number(val('l-threshold')) });
+  });
+  var time = document.getElementById('save-time');
+  if (time) time.addEventListener('click', function () {
+    var tz = val('t-tz').trim();
+    post({ command: 'saveTime', timezone: tz === '' ? null : tz });
   });
 })();
 
@@ -463,6 +469,10 @@ interface DisplaySettings {
   preferHtmlBody: boolean;
 }
 
+interface TimeSettings {
+  timezone: string | null;
+}
+
 /**
  * Settings — which signal fields/attributes the extension shows by
  * default (GET/PUT /admin/display). A signal can carry more than a quick
@@ -486,6 +496,7 @@ export class SettingsPanel extends SectionPanel {
   private triage: TriageSettings | undefined;
   private meetings: MeetingSettings | undefined;
   private digest: DigestPreferences | undefined;
+  private time: TimeSettings | undefined;
   private notice: string | undefined;
   private loadError: string | undefined;
 
@@ -552,6 +563,7 @@ export class SettingsPanel extends SectionPanel {
       maxAgentMessages?: number;
       maxAutoPerDay?: number;
       expireHours?: number;
+      timezone?: string | null;
     };
     if (m.command === "refresh") this.load();
     else if (m.command === "toggleField" && m.field) this.toggleField(m.field);
@@ -708,6 +720,13 @@ export class SettingsPanel extends SectionPanel {
       );
     } else if (m.command === "saveThreshold" && this.autolink) {
       void this.saveAutolink({ ...this.autolink, threshold: Number(m.threshold) });
+    } else if (m.command === "saveTime" && this.time) {
+      void this.save(
+        "/admin/time",
+        { timezone: m.timezone ? String(m.timezone) : null },
+        "Time settings saved.",
+        (v) => (this.time = v),
+      );
     }
   }
 
@@ -782,6 +801,7 @@ export class SettingsPanel extends SectionPanel {
         this.triage,
         this.digest,
         this.meetings,
+        this.time,
       ] = await Promise.all([
         apiFetch<DisplaySettings>("/admin/display"),
         apiFetch<AudioSettings>("/admin/audio"),
@@ -797,6 +817,7 @@ export class SettingsPanel extends SectionPanel {
         apiFetch<TriageSettings>("/admin/triage"),
         apiFetch<DigestPreferences>("/admin/digest"),
         apiFetch<MeetingSettings>("/admin/meetings"),
+        apiFetch<TimeSettings>("/admin/time"),
       ]);
       this.loadError = undefined;
     } catch (err) {
@@ -897,6 +918,7 @@ export class SettingsPanel extends SectionPanel {
     const tr = this.triage;
     const dg = this.digest;
     const mt = this.meetings;
+    const tm = this.time;
     if (
       !s ||
       !a ||
@@ -911,7 +933,8 @@ export class SettingsPanel extends SectionPanel {
       !f ||
       !tr ||
       !dg ||
-      !mt
+      !mt ||
+      !tm
     ) {
       return;
     }
@@ -1154,6 +1177,17 @@ export class SettingsPanel extends SectionPanel {
         <tbody>${topicRows}</tbody>
       </table>
       <div><button id="save-sensitive">Save sensitive topics</button></div>
+      </div>
+
+      <div class="setsec" data-sec="time">
+      <h2>Time &amp; scheduling</h2>
+      <p class="sub">A policy's <code>schedule</code> limit keeps an action out of wall-clock windows — quiet hours or a business-hours blackout. Its times are 24-hour "HH:MM" ranges; a range that ends before it starts wraps midnight. This zone is what those times mean. Leave empty to use this computer's system time zone.</p>
+      <div class="form">
+        <label for="t-tz">Timezone</label>
+        <input id="t-tz" type="text" value="${esc(tm.timezone ?? "")}" placeholder="e.g. America/Chicago" spellcheck="false" />
+        <span></span>
+        <div><button id="save-time">Save time settings</button></div>
+      </div>
       </div>
 
       <div class="setsec" data-sec="display">

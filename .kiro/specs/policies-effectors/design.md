@@ -6,19 +6,20 @@
 Direction (existing, extended)
   ├── effectors: [review-request, ack-reply]   NEW — binding list
   ├── impact: [external-comms]                  NEW — ceilings
+  ├── effort: low                               NEW — request, clamped
   └── posture / autonomy / confidenceMin / guards (unchanged)
 
 Policy  (policies/*.yml)          Effector (effectors/*.yml)
   name: github-write                name: review-request
   governs: net:write:github         params: { reviewers?, maxDiffLines }
   enabled: true                     steps:
-  limits:                             - capability: net:read:github
-    - rate: {per: hour, max: 20}         policy: github-read
-    - approvalAbove: {count: 1}          params: { pr: "{{signal.pr}}" }
-  tiers:                            - capability: agent:run
-    - after: {approvedActions: 20}        policy: agent-run
-      limits: [ ... ]                 - capability: net:write:github
-                                        policy: github-write
+  maxEffort: medium                   - capability: net:read:github
+  limits:                               policy: github-read
+    - rate: {per: hour, max: 20}         params: { pr: "{{signal.pr}}" }
+    - approvalAbove: {count: 1}        - capability: agent:run
+  tiers:                                policy: agent-run
+    - after: {approvedActions: 20}      - capability: net:write:github
+      limits: [ ... ]                     policy: github-write
                                       - capability: net:write:github:merge
                                         policy: github-merge   # never enabled
 ```
@@ -32,6 +33,20 @@ Policy  (policies/*.yml)          Effector (effectors/*.yml)
   the default for every capability introduced by this spec.
 - An **effector step** names capability + governing policy + params. The
   policy need not exist — a missing policy means denied (fail-closed).
+- A **`schedule` limit** denies wall-clock windows (`deny: [["08:00",
+  "18:00"]]`, `"HH:MM"` ranges that wrap midnight when end < start). Times
+  evaluate in the limit's `timezone`, else the operator's `time.yml`
+  setting (Settings → Time & scheduling), else system local. Violations
+  `defer` to the window's end by default; `mode: "deny"` fails closed for
+  actions whose context would be stale by then.
+- **Effort** is the third axis after authority and quantity: `low` /
+  `medium` / `high`, requested on a Direction (`effort:`) or effector step
+  param, capped by the governing policy's `maxEffort`. Effective effort is
+  `min(request, ceiling)` — a request can only spend less. The enum maps
+  to concrete knobs (model tier, `maxTokens`, step budget) in exactly one
+  place at run time; `low` never silently upgrades to a stronger model.
+  Comms drafting _meters_ `agent:run` usage without a verdict — drafting
+  is the propose step, and gating it would fail-close the core loop.
 
 ## Decision flow
 
@@ -51,7 +66,7 @@ signal → classify → direction match
 Pre-flight is what makes compositions safe: policy checks run before any
 step executes, so a gated or denied last step can't leave half-run side
 effects (spent agent budget, a posted comment without its review). At
-`autonomy: send` the effector acts only when *every* step is allowed;
+`autonomy: send` the effector acts only when _every_ step is allowed;
 otherwise it degrades to a proposal — all-or-nothing, never partial.
 
 ## Precedence: three layers, tighten-only
@@ -81,9 +96,11 @@ Rules:
 
 Open questions carried from the mockup discussion:
 
-1. **Device scope for effectors.** `send` scope covers comms. Agentic
-   execution probably wants an `act` scope so a paired device can approve
-   comms but not trigger agent runs. Decide before the routes land.
+1. **Device scope for effectors — DECIDED: `act`.** A paired device may
+   hold `send` (approve comms) without `act` (trigger effectors), so a
+   phone can approve replies but not kick off agent runs. `act` is in
+   `DEVICE_SCOPES` but in no default set; effector execution routes map to
+   it when they land.
 2. **agent:run budget accounting.** Per-policy daily token budget needs a
    counter — reuse the rate-limits window machinery or a simple
    `policy_usage` table. Table = new migration; windows = no schema change.

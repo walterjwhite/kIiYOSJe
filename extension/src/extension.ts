@@ -18,6 +18,7 @@ import { MapPanel } from "./map-panel.js";
 import { ModelTracePanel } from "./model-trace-panel.js";
 import { NavProvider } from "./nav-provider.js";
 import { configureNotificationQuietPeriod } from "./notifications-config.js";
+import { EffectorsPanel, PoliciesPanel } from "./policy-panels.js";
 import { presentationMode, setPresentationMode } from "./presentation.js";
 import { QueueDetailPanel } from "./queue-detail-panel.js";
 import { QueuePanel } from "./queue-panel.js";
@@ -91,6 +92,8 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("mind.learnings", () => LearningsPanel.show()),
+    vscode.commands.registerCommand("mind.policies", () => PoliciesPanel.show()),
+    vscode.commands.registerCommand("mind.effectors", () => EffectorsPanel.show()),
     vscode.commands.registerCommand("mind.activity", () => ActivityPanel.show()),
   );
   context.subscriptions.push(

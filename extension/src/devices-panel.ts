@@ -35,7 +35,7 @@ interface PairingStart {
   readonly scopes: readonly string[];
 }
 
-const SCOPES = ["read", "capture", "send", "render", "settings"] as const;
+const SCOPES = ["read", "capture", "send", "render", "settings", "act"] as const;
 const DEFAULT_NAME = "My Android phone";
 /** The least a new phone needs to show the Queue and add a thought. */
 const DEFAULT_SCOPES: readonly string[] = ["read", "capture"];
