@@ -28,14 +28,14 @@
       "id": "01-title",
       "duration": "auto",
       "card": true,
-      "caption": "mind — rarely open your inbox",
-      "narration": "Most tools help you get through your inbox faster. Mind is built so you rarely open it. Every email, meeting, and pull request is a signal. Rules you write answer the routine ones — only the decisions that need you reach you. It runs on your machine, and never sends without approval."
+      "caption": "mind \u2014 rarely open your inbox",
+      "narration": "Most tools help you get through your inbox faster. Mind is built so you rarely open it. Every email, meeting, and pull request is a signal. Rules you write answer the routine ones \u2014 only the decisions that need you reach you. Unlike a mail filter, nothing is lost: noise waits in a digest, and deadlines stay in view. It runs on your machine, and never sends without approval."
     },
     {
       "id": "02-queue",
       "duration": "auto",
       "caption": "The Queue is goals, not mail",
-      "narration": "This is the Queue — the goals you are working on, not the mail. Each card is a goal: signals linked, what comes next, buttons to focus, date, or finish it.",
+      "narration": "This is the Queue \u2014 the goals you are working on, not the mail. Each card is a goal: signals linked, what comes next, buttons to focus, date, or finish it.",
       "steps": [
         {
           "at": 0.0,
@@ -80,13 +80,14 @@
         "phone",
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Open Queue"
     },
     {
       "id": "03-link",
       "duration": "auto",
       "caption": "Linking is a drag",
-      "narration": "Signals mind cannot place wait in Map. Linking is a drag — pick up a signal, drop it on its goal, and it files there with the rest of that goal's context.",
+      "narration": "Signals mind cannot place wait in Map. Linking is a drag \u2014 pick up a signal, drop it on its goal, and it files there with the rest of that goal's context.",
       "steps": [
         {
           "at": 0.0,
@@ -143,13 +144,14 @@
         "phone",
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Map signals to goals"
     },
     {
       "id": "04-focus",
       "duration": "auto",
       "caption": "Focus mode, and the list keeps moving",
-      "narration": "Focus mode is a filter, not a mode you have to leave. On, only the focus set shows. Off, every open goal appears. Signals keep arriving while you work — acknowledge one, and the next urgent one is already waiting.",
+      "narration": "Focus mode is a filter, not a mode you have to leave. On, only the focus set shows. Off, every open goal appears. Signals keep arriving while you work \u2014 acknowledge one, and the next urgent one is already waiting.",
       "steps": [
         {
           "at": 0.0,
@@ -224,13 +226,14 @@
         "phone",
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Open Queue"
     },
     {
       "id": "05-reply",
       "duration": "auto",
-      "caption": "A reply waits — and sending has gates",
-      "narration": "A drafted reply waits for you. Approve is the only place it leaves — and it is not enough on its own. Sending can be paused, checked ahead of your approval. Two separate decisions.",
+      "caption": "A reply waits \u2014 and sending has gates",
+      "narration": "A drafted reply waits for you. Approve is the only place it leaves \u2014 and it is not enough on its own. Sending can be paused, checked ahead of your approval. Two separate decisions.",
       "steps": [
         {
           "at": 0,
@@ -281,25 +284,26 @@
           "seconds": 2.8
         },
         {
-          "at": 14.6,
+          "at": 12.8,
           "do": "hover",
           "target": {
             "selector": "[data-act=\"approve\"]"
           },
-          "seconds": 2.2
+          "seconds": 1.0
         }
       ],
       "checkAllow": [
         "phone",
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Map signals to goals"
     },
     {
       "id": "06-directions",
       "duration": "auto",
       "caption": "A Direction, previewed before it goes live",
-      "narration": "Directions are the rules — YAML you can diff like code. Preview runs the saved rule over signals mind already has: what would match, what would fall through, what would trip a guard. It writes nothing.",
+      "narration": "Directions are the rules \u2014 YAML you can diff like code. Preview runs the saved rule over signals mind already has: what would match, what would fall through, what would trip a guard. It writes nothing.",
       "steps": [
         {
           "at": 0.0,
@@ -362,13 +366,14 @@
       "checkAllow": [
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Open Directions"
     },
     {
       "id": "07-learnings",
       "duration": "auto",
       "caption": "Directions improve from what you do",
-      "narration": "Directions get better from what you do. When you keep discarding a Direction's drafts, the learning loop suggests a change — with the counts behind it. Nothing changes until you accept it.",
+      "narration": "Directions get better from what you do. When you keep discarding a Direction's drafts, the learning loop suggests a change \u2014 with the counts behind it. Nothing changes until you accept it.",
       "steps": [
         {
           "at": 0.0,
@@ -427,13 +432,14 @@
       "checkAllow": [
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Open Learnings"
     },
     {
       "id": "08-policies",
       "duration": "auto",
       "caption": "Policies and effectors: the guardrails are YAML too",
-      "narration": "The guardrails are files too. Policies cap what each action may do — rates, budgets, quiet hours, trust tiers that relax as you approve. Effectors are reusable recipes — read a diff, draft a review, post it — every step checked first.",
+      "narration": "The guardrails are files too. Policies cap what each action may do \u2014 rates, budgets, quiet hours, trust tiers that relax as you approve. Effectors are reusable recipes \u2014 read a diff, draft a review, post it \u2014 every step checked first.",
       "steps": [
         {
           "at": 0,
@@ -495,7 +501,8 @@
       "checkAllow": [
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Open Policies"
     },
     {
       "id": "09-trace",
@@ -538,20 +545,21 @@
       "checkAllow": [
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Open Model Trace"
     },
     {
       "id": "10-kiro",
       "duration": "auto",
       "caption": "The Kiro loop: a spec, a task, a hook, the diff",
-      "narration": "The build itself is in the repository: a spec, its task list, a hook on edit — an edit to an applied migration stops at the guard, and the diff shows the new migration written instead.",
+      "narration": "The build itself is in the repository: a spec, its task list, a hook on edit \u2014 an edit to an applied migration stops at the guard, and the diff shows the new migration written instead.",
       "card": true
     },
     {
       "id": "11-close",
       "duration": "auto",
-      "caption": "One operator · one machine · BSD-3-Clause",
-      "narration": "mind: one operator, one machine, one SQLite file, BSD-3-Clause, with a local model by default. Not a notification system and not a cloud inbox. Just fewer things to look at — and the right ones.",
+      "caption": "One operator \u00b7 one machine \u00b7 BSD-3-Clause",
+      "narration": "mind: one operator, one machine, one SQLite file, BSD-3-Clause, with a local model by default. Not a notification system and not a cloud inbox. Just fewer things to look at \u2014 and the right ones.",
       "steps": [
         {
           "at": 0.0,
@@ -563,7 +571,8 @@
         "phone",
         "email",
         "card-like number"
-      ]
+      ],
+      "open": "mind: Open Queue"
     }
   ]
 }

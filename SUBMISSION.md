@@ -33,18 +33,27 @@ seed (114 signals, 80 Thoughts, Cerebras `qwen-3.8-27b`, 2026-12-02), and
 `npm run demo:serve` restores it on first run with no model and no key. Re-seeding
 is optional and needs a provider (about ten minutes hosted, longer on a local
 model); the commands are in [README.md](README.md#judge-path). The screens
-below are the ones the video walks, and four of them are stills in
-[README.md](README.md#what-it-looks-like):
+below are the ones the video walks; four single frames from an earlier
+recording are stills in [README.md](README.md#what-it-looks-like):
 
-- **Queue** — open goals, not mail, with what arrived for each.
-- **Map** — signals that matched no rule, with a timing and a drag onto a goal.
+- **Queue** — open goals, not mail, with what arrived for each; Focus narrows
+  the view to the goal in play.
+- **Map** — signals that matched no rule, with a timing; drag one onto a goal
+  to link it.
 - **Direction + Preview** — a YAML rule and a dry run over stored signals that
   writes nothing.
 - **Approval** — a drafted reply waits; sending happens only on a click, and
   only while the gates pass.
-- **Digest** — what was filed as noise, so nothing is silently lost.
-- **Analytics** — the coverage curve: answered share against Directions in force.
+- **Learnings** — a suggested rule waits for a yes before it joins the
+  Directions.
+- **Policies + Effectors** — YAML guardrails (rates, budgets, quiet hours,
+  trust tiers) and the named multi-step actions they govern.
 - **Model Trace** — every model call, its latency, and its outcome.
+- **The Kiro loop** — shown as a card, not footage: spec, task list, edit
+  hook, diff.
+
+Digest and Analytics are built and covered by tests but did not fit the
+three-minute cut.
 
 The measured claim: absorb rate has to rise as Directions cover more of what
 arrives. **It is published where it fails: 21% against a 60% bar, with the curve
@@ -110,16 +119,13 @@ default — described in [`.kiro/steering/privacy-data.md`](.kiro/steering/priva
   real seed, not a curated one: its coverage curve falls rather than rises as
   Directions are adopted, and its Digest holds only the three newsletters the
   `digest`-posture Direction filed. The other panels are not checked by CI.
-- **The video.** `out/demo.mp4`, `out/captions.srt` and `out/manifest.json` are
-  attached to the
-  [v0.0.4 release](https://github.com/walterjwhite/kIiYOSJe/releases/tag/v0.0.4),
-  not tracked in git: `out/` is ignored build output. That cut is 3:45 over 12 of
-  the 13 shots, recorded 2026-12-02 against the committed seed, and every clip
-  passed the email and OCR gate. The paused-send beat (`07b-gate`) is in it: it
-  pauses sends with the unchanged draft on screen and never clicks Approve, so no
-  refusal is filmed. The Kiro loop (`10b-kiro`) is not: no Kiro IDE session was
-  available on the recording machine, and the cut leaves the shot out rather than
-  narrating a screen nobody recorded. The two moments a reader
+- **The video.** The cut is 2:40 over 11 shots, recorded 2026-12-04 against the
+  demo server by the in-extension demo director, and hosted on
+  [YouTube](https://youtu.be/g4pPAHri3qc); `out/` is ignored build output, so
+  the file itself is not in the repository. Every clip passed the email and
+  OCR gate. The Kiro loop appears as a rendered card (spec, task list, edit
+  hook, diff), not recorded footage: no Kiro IDE session was available on the
+  recording machine. The two moments a reader
   cannot get from this README — the migration guard refusing an edited migration,
   and an approval refused with `action.send_refused` — are covered by tests, not
   by footage: `scripts/check-migrations.mjs` and
