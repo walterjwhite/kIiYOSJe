@@ -1,75 +1,79 @@
 # Tasks — policies and effectors
 
-Status: not started, spec drafted 2026-12-03. Order is deliberate: schema and
-decision plumbing before any effector that can touch the network. Every task
-that touches send gates, auth, or device scopes needs an issue labelled
-`human-approved-scope` before work starts (AGENTS.md hard limits).
+Status: partial — tasks 1–2 landed (schemas, loaders, limit evaluator,
+capability check with layer attribution). Tasks 3–5a have their evaluators
+(`PolicyRuntime.effectiveLimits`, `demote`, `checkCapability`) but no event
+writes or decision-path wiring yet; 5–18 pending. Order is deliberate:
+schema and decision plumbing before any effector that can touch the
+network. Every task that touches send gates, auth, or device scopes needs
+an issue labelled `human-approved-scope` before work starts (AGENTS.md
+hard limits).
 
 ## Core model
 
-- [ ] 1. `packages/core`: `CapabilitySchema` (closed enum), `PolicySchema`
-  (`policies/*.yml` loader: enabled, limits, tiers), `EffectorSchema`
-  (`effectors/*.yml` loader: params, steps), `impact` on `DirectionConfigSchema`.
-  Loaders follow `directions-loader.ts` conventions: mtime cache, problem
-  list, invalid files skipped.
-- [ ] 2. Limit evaluator (`policy-limits.ts`): the five closed shapes —
-  rate (reuse `rate-limits.ts` window machinery), budget, concurrency,
-  approvalAbove, scope. Unit tests per shape plus composition (tightest wins).
+- [x] 1. `packages/core`: `CapabilitySchema` (closed enum), `PolicySchema`
+      (`policies/*.yml` loader: enabled, limits, tiers), `EffectorSchema`
+      (`effectors/*.yml` loader: params, steps), `impact` on `DirectionConfigSchema`.
+      Loaders follow `directions-loader.ts` conventions: mtime cache, problem
+      list, invalid files skipped.
+- [x] 2. Limit evaluator (`policy-limits.ts`): the five closed shapes —
+      rate (reuse `rate-limits.ts` window machinery), budget, concurrency,
+      approvalAbove, scope. Unit tests per shape plus composition (tightest wins).
 - [ ] 3. Tier evaluator: closed condition vocabulary, highest-satisfied-tier
-  wins, auto-demotion triggers (guard trip, override spike, denial burst),
-  `policy.tier_suggested` / `policy.tier_demoted` / `policy.tier_changed`
-  events. Promotion path writes YAML only on operator confirm.
+      wins, auto-demotion triggers (guard trip, override spike, denial burst),
+      `policy.tier_suggested` / `policy.tier_demoted` / `policy.tier_changed`
+      events. Promotion path writes YAML only on operator confirm.
 - [ ] 4. Capability check in the decision path beside `decide.ts`:
-  `checkCapability(capability, policyName, context)` → allow / propose /
-  deny + reason. Existing comms actions declare `comms:send` and flow
-  through it; `action.capability_denied` events mirror `send_refused`.
+      `checkCapability(capability, policyName, context)` → allow / propose /
+      deny + reason. Existing comms actions declare `comms:send` and flow
+      through it; `action.capability_denied` events mirror `send_refused`.
 
 ## Effectors
 
 - [ ] 5. Effector runner (`effector-run.ts`): pre-flight pass evaluates every
-  step before any executes; all-or-nothing — any needs-approval step degrades
-  the whole composition to one Queue proposal, any denial stops everything.
-  Steps execute in order only when all are allowed (decision recorded in
-  design.md).
+      step before any executes; all-or-nothing — any needs-approval step degrades
+      the whole composition to one Queue proposal, any denial stops everything.
+      Steps execute in order only when all are allowed (decision recorded in
+      design.md).
 - [ ] 5a. Layer attribution: verdicts and `action.capability_denied` events
-  name the deciding layer (policy / effector step / direction binding);
-  multiple policies per capability class supported, step's `policy:` selects.
+      name the deciding layer (policy / effector step / direction binding);
+      multiple policies per capability class supported, step's `policy:` selects.
 - [ ] 6. First effector `webhook-post` behind `effector:webhook` capability +
-  `webhook-post` policy (allowlisted hosts via `scope` limit). No model
-  calls — proves the composition and audit path end to end.
+      `webhook-post` policy (allowlisted hosts via `scope` limit). No model
+      calls — proves the composition and audit path end to end.
 - [ ] 7. Second effector `ack-reply` mapping onto the existing comms path —
-  proves effector/comms unification without new egress.
+      proves effector/comms unification without new egress.
 - [ ] 8. `review-request` effector (net:read → agent:run → net:write:github)
-  — the demo-video beat. Depends on tasks 5–7 and the device-scope decision.
+      — the demo-video beat. Depends on tasks 5–7 and the device-scope decision.
 
 ## Direction integration
 
 - [ ] 9. `effectors:` + `impact:` on DirectionConfig; impact→autonomy clamp
-  table; irreversible-class capability block. Classifier-inert: tags never
-  enter prompts. `decide.ts` tests for each clamp.
+      table; irreversible-class capability block. Classifier-inert: tags never
+      enter prompts. `decide.ts` tests for each clamp.
 - [ ] 10. Queue proposal shape for composed actions: one proposal carrying
-  the step trace; approve executes remaining gated steps (or re-proposes —
-  per open question 1).
+      the step trace; approve executes remaining gated steps (or re-proposes —
+      per open question 1).
 
 ## Server + extension
 
 - [ ] 11. Admin routes `GET/PUT /policies`, `GET/PUT /effectors` (YAML
-  read/write, same pattern as directions); `GET /policies/:id/decisions`
-  for the recent-decisions table.
+      read/write, same pattern as directions); `GET /policies/:id/decisions`
+      for the recent-decisions table.
 - [ ] 12. Extension Policy panel: list → detail (toggle, limit rows, tiers,
-  used-by, decisions).
+      used-by, decisions).
 - [ ] 13. Extension Effectors panel: list → detail (params, step verdicts,
-  bound directions).
+      bound directions).
 - [ ] 14. Directions panel shows bound effectors + impact pills (read-only
-  badges; editing stays in YAML or the detail screens).
+      badges; editing stays in YAML or the detail screens).
 
 ## Docs, eval, gates
 
 - [ ] 15. `privacy-data.md`: effector steps may send signal-derived content
-  to webhook hosts and model providers — document per-policy egress.
+      to webhook hosts and model providers — document per-policy egress.
 - [ ] 16. Eval: fixture signals bound to a test effector; assert denials,
-  clamps, and proposal shape. No live provider calls (AGENTS.md).
+      clamps, and proposal shape. No live provider calls (AGENTS.md).
 - [ ] 17. CHANGELOG + README + steering note that policies/effectors are
-  the agentic-action authority layer; MCP transport explicitly deferred.
+      the agentic-action authority layer; MCP transport explicitly deferred.
 - [ ] 18. Demo beat (optional, pairs with the pitch video): pr-pings →
-  review-request proposal in Queue with capability trace.
+      review-request proposal in Queue with capability trace.

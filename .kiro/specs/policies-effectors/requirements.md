@@ -2,14 +2,15 @@
 
 Status: draft, written 2026-12-03 from the policy-screen design discussion.
 Not built. The mockup this spec is based on is `policy-screen-mockup.html`
-in the repo root (untracked scratch, not part of the build).
+in the repo root (a design sketch kept for reference; the real UI follows
+the Directions/Learnings panel conventions, per Requirement 7).
 
 ## Introduction
 
-Today mind's authority model covers outbound *communication* only: Directions
+Today mind's authority model covers outbound _communication_ only: Directions
 decide posture/autonomy, `decide.ts` resolves dispositions, adapters send
 replies, and `sending.yml` + per-device scopes gate the rest. The next
-capability — signals that trigger *work* (a PR review request, a Teams
+capability — signals that trigger _work_ (a PR review request, a Teams
 status post, an agent run) — needs the same guarantees expressed for actions
 that are not replies.
 

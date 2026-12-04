@@ -51,7 +51,7 @@ signal → classify → direction match
 Pre-flight is what makes compositions safe: policy checks run before any
 step executes, so a gated or denied last step can't leave half-run side
 effects (spent agent budget, a posted comment without its review). At
-`autonomy: send` the effector acts only when *every* step is allowed;
+`autonomy: send` the effector acts only when _every_ step is allowed;
 otherwise it degrades to a proposal — all-or-nothing, never partial.
 
 ## Precedence: three layers, tighten-only

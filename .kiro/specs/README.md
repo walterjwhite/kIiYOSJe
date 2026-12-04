@@ -4,7 +4,7 @@ The build record: one folder per spec, with requirements, design where it was
 needed, and a task list. Checked boxes are shipped code; an unchecked box is
 either deferred with a reason in the list or not started.
 
-31 specs, 277 tasks checked, 123 open. Regenerate this
+31 specs, 279 tasks checked, 121 open. Regenerate this
 page with `node scripts/spec-index.mjs`.
 
 - `adapter-packs` — in progress, 10 checked, 2 open
@@ -29,7 +29,7 @@ page with `node scripts/spec-index.mjs`.
 - `learnings-files` — in progress, 13 checked, 3 open
 - `map-and-queue` — complete, 8 checked, 0 open
 - `operations` — in progress, 6 checked, 5 open
-- `policies-effectors` — not started, 0 checked, 19 open
+- `policies-effectors` — in progress, 2 checked, 17 open
 - `pr-resolution` — in progress, 12 checked, 1 open
 - `review-queue-extension` — in progress, 30 checked, 6 open
 - `safety-send-gating` — in progress, 7 checked, 3 open
@@ -39,4 +39,4 @@ page with `node scripts/spec-index.mjs`.
 - `time-blocks` — complete, 7 checked, 0 open
 - `ux-improvements` — in progress, 10 checked, 1 open
 
-4 specs have no checked task, and each is a disclosed gap rather than an omission: `bitbucket-adapter` (decided: external adapter pack, not built here), `guidance-prompt` (not started; needs an issue with `human-approved-scope`), `jenkins-adapter` (decided: external adapter pack, not built here), `policies-effectors`.
+3 specs have no checked task, and each is a disclosed gap rather than an omission: `bitbucket-adapter` (decided: external adapter pack, not built here), `guidance-prompt` (not started; needs an issue with `human-approved-scope`), `jenkins-adapter` (decided: external adapter pack, not built here).
