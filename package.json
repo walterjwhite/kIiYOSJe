@@ -47,7 +47,7 @@
     "better-sqlite3@13.2.0": true
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@vitest/coverage-v8": "5.1.2"
   }
 }
