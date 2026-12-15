@@ -20,7 +20,7 @@
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.110",
     "@ai-sdk/google": "4.0.128",
-    "@ai-sdk/openai": "4.0.125",
+    "@ai-sdk/openai": "4.0.129",
     "@mind/core": "*",
     "@stackone/defender": "0.9.6",
     "ai": "7.0.183",
